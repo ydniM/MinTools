@@ -57,13 +57,20 @@ to its own folder depth (see above). A page will NOT render correctly opened in 
   per-tool CSS into it makes every page pay for styles most of them never use. A tool's own
   `<style>` block staying local is what lets adding a 5th/10th/20th tool stay free for every
   other page.
-- **When adding a new tool, check whether any of its CSS duplicates 2+ *other* tool pages'
-  local `<style>` blocks** (not shell.css) — if so, migrate the shared rule up to shell.css;
-  if it's still only used by one tool, leave it local. Same reuse threshold as design tokens
-  above: genuinely repeated, not just coincidentally equal.
+- **When adding any new file (a tool page, or otherwise), check whether any of its CSS
+  duplicates 2+ *other* files' local `<style>` blocks** (not shell.css) — if so, migrate the
+  shared rule up to shell.css; if it's still only used by one file, leave it local. Same reuse
+  threshold as design tokens above: genuinely repeated, not just coincidentally equal. This is
+  the narrow, do-it-now version of the fuller "clean up" checklist below — run it right when
+  something new is added, without waiting for a full cleanup pass. The general principle is
+  "check a new file against existing similar files," not specifically about pages — it just
+  happens that pages are the unit loopback adds.
 - **"Clean up" / "consolidate" is a standing request covering CSS, HTML, *and* JavaScript** —
   a short ask like "clean up the CSS" or "consolidate things" should trigger all of the below
-  across all three, the same way earlier passes this project went through each one in turn:
+  across all three, the same way earlier passes this project went through each one in turn.
+  This isn't unique to loopback — the same checklist applies to any project; "tool pages"
+  below just means "the set of pages this particular project has," not something specific to
+  the concept of a tool:
   - *Dead selectors/code*: grep every class/id declared in `shell.css` against all HTML/JS to
     find ones nothing references anymore; same idea for JS — a function or variable in
     `shell.js` or a tool page's inline `<script>` that's no longer called from anywhere.
