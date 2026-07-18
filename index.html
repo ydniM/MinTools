@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>loopback — Free Online Image Tools, No Uploads (Blur, Compress, Convert)</title>
+<meta name="description" content="Free browser-based image tools: blur/redact photos, compress JPG/PNG/WebP, and convert image formats. Nothing is ever uploaded to a server — everything runs on your device.">
+<meta property="og:title" content="loopback — Free Online Image Tools, No Uploads">
+<meta property="og:description" content="Blur, compress, and convert images for free, entirely in your browser. Nothing is ever uploaded to a server.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main>
+  <section class="hero">
+    <h1>Free image tools that never leave your browser.</h1>
+    <p>Every tool runs right in your browser — nothing you drop in ever leaves your device. Pick a tool below and dive in.</p>
+  </section>
+  <nav class="nav-grid" id="tool-grid"></nav>
+
+  <section class="about-section">
+    <p class="about-label">About loopback</p>
+    <p>loopback is a small toolbox of free, private image tools — blur or redact sensitive parts of a photo, shrink JPG/PNG/WebP files down in size, convert between formats, or merge a few images into one, all without your photos ever leaving your device. No accounts, no upload limits, no waiting around.</p>
+  </section>
+</main>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="shell.js"></script>
+<script>
+  Loopback.renderHeader(document.getElementById('shell-header'), {
+    root: './',
+    tagline: 'Local-only tools'
+  });
+  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: './' });
+
+  const grid = document.getElementById('tool-grid');
+  grid.innerHTML = Loopback.TOOLS.map(t => `
+    <a class="nav-card tint-${t.tint}" href="${t.href}">
+      <h3>${t.name}</h3>
+      <p>${t.desc}</p>
+    </a>
+  `).join('');
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "loopback",
+  "description": "Free browser-based image tools: blur/redact photos, compress images, and convert image formats. Nothing is ever uploaded.",
+  "url": "https://your-domain-here.com/"
+}
+</script>
+
+</body>
+</html>

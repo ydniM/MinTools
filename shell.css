@@ -1,0 +1,782 @@
+/* Self-hosted so no font request ever leaves the browser. Only 400 and
+   600 exist -- the only weights used anywhere on the site. */
+@font-face{
+  font-family:'IBM Plex Mono';
+  font-style:normal;
+  font-weight:400;
+  font-display:swap;
+  src:url('fonts/ibmplexmono-400.woff2') format('woff2');
+}
+@font-face{
+  font-family:'IBM Plex Mono';
+  font-style:normal;
+  font-weight:600;
+  font-display:swap;
+  src:url('fonts/ibmplexmono-600.woff2') format('woff2');
+}
+
+:root{
+  --bg:#FBF8FF;
+  /* Warm-to-cool gradient used on every "flat white" surface (panels,
+     cards, buttons), each at its own opacity. */
+  --surface-warm-rgb:255,253,246;
+  --surface-cool-rgb:248,246,255;
+  --panel-bg:linear-gradient(135deg, rgba(255,253,246,0.82), rgba(248,246,255,0.82));
+  --panel-bg-solid:linear-gradient(135deg, rgba(255,253,246,1), rgba(248,246,255,1));
+  --border-color:#B79CFF;
+  /* RGB of --border-color, for use inside rgba(). */
+  --border-color-rgb:183,156,255;
+  /* Shared ambient shadow for large panels (toolbar/preview-area/about-section). */
+  --shadow-panel:0 8px 32px rgba(160,140,220,0.14);
+  /* --text-color and --accent share --border-color's hue, just darker/
+     more saturated, so text and borders read as one palette. */
+  --text-color:#4824A8;
+  /* Hue-matched to the pink nav-card's border, like mint/sky/peach's
+     card+sticker pairs. */
+  --pink-live:#FF6FD0;
+  /* RGB of --pink-live, for rgba() washes. */
+  --pink-live-rgb:255,111,208;
+  --pink-live-dim:#D98FC9;
+  /* Two-state pink used by toolbar buttons, the pink nav-card, and
+     hover-state accents: soft at rest, vivid on hover. */
+  --pink-soft:#FF9FE0;
+  --pink-vivid:#FF38BF;
+  /* Same saturation formula as --text-color and the tint text colors below. */
+  --link-color:#9727B8;
+  --blackout:#0A0C0E;
+  /* Only colors reused in 2+ places get their own token here; single-use
+     tint colors (mint's soft border, all of peach) stay plain hex. */
+  --sky-soft:#7FD4FF;
+  --sky-vivid:#20B4FF;
+  --sky-text:#1B5D7E;
+  --mint-vivid:#2DCF8A;
+  --mint-text:#125438;
+  --pink-text:#7E1B5E;
+  /* RGB of --pink-text, for the dropzone's transparent drag-over wash. */
+  --pink-text-rgb:126,27,94;
+  --gradient-rainbow:linear-gradient(120deg,var(--pink-soft) 0%,var(--border-color) 30%,var(--sky-soft) 65%,#6BEFC2 100%);
+  /* Colors buttons, cards, sliders, selects, and dropzones on hover --
+     not just headings, despite the name. Tuned for 4.62:1 contrast
+     against the page background. */
+  --accent:#7D55E7;
+  /* Matches --pink-soft, so every hard-offset text-shadow on the site
+     uses the same pink. */
+  --shadow-color:var(--pink-soft);
+  /* The one hard-offset text-shadow recipe shared by every heading-style element. */
+  --text-shadow:1px 1px 0 var(--shadow-color);
+  /* --font-display and --font-body both alias --font-mono -- kept as
+     separate names since call sites read as "heading" vs "body copy"
+     even though the value is the same. */
+  --font-mono:'IBM Plex Mono',monospace;
+  --font-display:var(--font-mono);
+  --font-body:var(--font-mono);
+  /* rem, not px, so this respects the browser/OS text-size setting. */
+  --font-size-base:0.9375rem;
+  --font-size-small:0.875rem;
+  /* One line-height used by every text element on the site. */
+  --line-height:1.5;
+  /* Shared shorthand recipes, so a value can't drift out of sync between call sites. */
+  --border-default:2px solid var(--border-color);
+  /* Shared column width so header/content/footer stay aligned. */
+  --content-width:1180px;
+  /* One border-radius for the whole site. */
+  --radius:5px;
+  --transition-hover:transform .1s ease, box-shadow .1s ease;
+  --hover-lift:translate(-1px,-1px);
+  --shadow-pop:3px 3px 0 rgba(var(--border-color-rgb),0.75);
+  /* Same color as --shadow-pop, smaller offset for smaller elements like stickers. */
+  --shadow-pop-sm:2px 2px 0 rgba(var(--border-color-rgb),0.75);
+}
+*{box-sizing:border-box;}
+/* Hides the native scrollbar so the page can't reflow narrower when a
+   scrollbar appears (that reflow was squishing the header's wavy edge).
+   .scroll-indicator below replaces the lost scroll cue with a custom
+   overlay that never occupies layout space. */
+html{
+  scrollbar-width:none; /* Firefox */
+  -ms-overflow-style:none; /* legacy Edge/IE */
+}
+html::-webkit-scrollbar{ /* Chrome/Edge/Safari */
+  width:0;
+  height:0;
+  background:transparent;
+}
+/* Custom scroll-position cue, replacing the hidden native scrollbar.
+   Fixed positioning keeps it out of layout entirely. Height/top/
+   visibility are driven by initScrollIndicator in shell.js. */
+.scroll-indicator{
+  position:fixed;
+  top:0;
+  right:3px;
+  width:5px;
+  border-radius:999px;
+  background:rgba(var(--border-color-rgb),0.55);
+  opacity:0;
+  transition:opacity .25s ease;
+  pointer-events:none;
+  z-index:1000;
+}
+.scroll-indicator.visible{opacity:1;}
+@media (prefers-reduced-motion: reduce){
+  .scroll-indicator{transition:none;}
+}
+html,body{margin:0;padding:0;}
+body{
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255,182,225,0.4), transparent 42%),
+    radial-gradient(circle at 88% 12%, rgba(182,224,255,0.4), transparent 42%),
+    radial-gradient(circle at 50% 85%, rgba(182,255,224,0.35), transparent 45%),
+    radial-gradient(circle at 92% 92%, rgba(255,236,182,0.35), transparent 42%),
+    var(--bg);
+  background-attachment:fixed;
+  color:var(--text-color);
+  font-family:var(--font-body);
+  font-weight:400;
+  /* Plex Mono's default line-height is cramped at this size without this. */
+  line-height:var(--line-height);
+  min-height:100vh;
+  /* Y2K lowercase look -- a display-only transform, so markup stays
+     properly capitalized. */
+  text-transform:lowercase;
+}
+/* Custom text-highlight, replacing the browser default. Reuses the
+   pink-soft/pink-text pair from .mode-btn.active -- verified at
+   5.1:1 contrast. */
+::selection{background:var(--pink-soft);color:var(--pink-text);}
+::-moz-selection{background:var(--pink-soft);color:var(--pink-text);}
+a{color:var(--link-color);text-decoration:none;}
+/* Form controls don't inherit text-transform by default, so without
+   this they'd ignore the lowercase rule above. */
+button, select, input{text-transform:inherit;}
+a:hover, a:focus-visible{text-decoration:underline;}
+
+/* Every focusable element reuses its own :hover treatment for
+   :focus-visible (see each element's own :hover rule below), so
+   keyboard focus looks the same as a mouse hover. outline:none removes
+   the browser's default ring, which would otherwise double up. */
+a:focus-visible,
+.mode-btn:focus-visible,
+.field select:focus-visible,
+.field input[type=range]:focus-visible,
+.btn:focus-visible,
+.dropzone:focus-visible,
+.nav-card:focus-visible{
+  outline:none;
+}
+
+header.shell-header{
+  border-bottom:none;
+  /* No backdrop-filter (blurs text on HiDPI) -- opacity alone gives the
+     frosted-glass look. */
+  background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.88), rgba(var(--surface-cool-rgb),0.88));
+  position:sticky;
+  top:0;
+  z-index:10;
+  padding:20px 32px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  gap:12px;
+}
+/* Wavy edge, echoing the footer's .wavy-rule. A pseudo-element flush
+   against the header's true bottom edge, so it doesn't affect the
+   header's own padding or centering. */
+header.shell-header::after{
+  content:'';
+  position:absolute;
+  left:0;
+  right:0;
+  top:100%;
+  height:14px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7' stroke='%23B79CFF' stroke-width='4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") top / 28px 14px repeat-x,
+    linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.88), rgba(var(--surface-cool-rgb),0.88));
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z' fill='white'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z' fill='white'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
+  pointer-events:none;
+}
+/* baseline, not center -- keeps "loopback" and the tagline sitting on
+   the same visual line despite their very different font sizes. */
+.wordmark{display:flex;align-items:baseline;gap:14px;}
+.wordmark a{color:inherit;}
+/* Beats the generic a:hover underline rule so the wordmark's own
+   wavy-mask underline (below) doesn't get a second plain one stacked on it. */
+.wordmark a:hover, .wordmark a:focus-visible{text-decoration:none;}
+/* Underline is a mask, not text-decoration -- "loopback"'s two-color
+   text broke native wavy underlines (text-decoration-color isn't
+   inherited by descendants), so this paints one flat shape on the
+   link's own box instead, independent of the text/colors inside it. */
+.wordmark .site-name{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:1.25rem;
+  line-height:var(--line-height);
+  color:var(--text-color);
+}
+.wordmark .site-name span{
+  color:var(--accent);
+  text-shadow:var(--text-shadow);
+}
+.wordmark .tagline{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-base);
+  font-weight:600;
+  color:var(--text-color);
+}
+
+.readout{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  text-align:right;
+  line-height:var(--line-height);
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+.readout .row{display:flex;gap:10px;justify-content:flex-end;align-items:center;}
+.readout .label{color:var(--text-color);}
+/* Solid tinted chip per stat, dark text shade of its own hue for contrast. */
+.readout .stat-sent, .readout .stat-local, .stat-row .stat-value{
+  display:inline-block;
+  padding:1px 8px;
+  border-radius:var(--radius);
+  border-width:2px;
+  border-style:solid;
+  box-shadow:var(--shadow-pop-sm);
+}
+.readout .stat-sent{color:var(--pink-text);font-weight:600;background:linear-gradient(135deg, rgba(255,180,230,0.4), rgba(255,140,215,0.4));border-color:var(--pink-vivid);}
+.readout .stat-sent::before{
+  content:'';
+  display:inline-block;
+  width:6px;height:6px;
+  border-radius:50%;
+  background:var(--pink-live);
+  margin-right:6px;
+  vertical-align:1px;
+  animation:pulse 2s ease-in-out infinite;
+}
+.readout .stat-local{color:var(--sky-text);background:linear-gradient(135deg, rgba(150,220,255,0.4), rgba(100,200,255,0.4));border-color:var(--sky-vivid);}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+@media (prefers-reduced-motion: reduce){
+  .readout .stat-sent::before{animation:none;}
+}
+
+main{
+  max-width:var(--content-width);
+  margin:0 auto;
+  /* padding-bottom:0 -- whatever follows </main> supplies its own top
+     spacing (.wavy-rule or section.other-tools); a bottom padding here
+     would double up with it. */
+  padding:32px 32px 0;
+}
+main:not(.tool-main) > * + *{
+  margin-top:28px;
+}
+main.tool-main{
+  display:grid;
+  grid-template-columns:240px 1fr;
+  gap:28px;
+  /* Corrects for the header's wavy edge not filling its own box -- see
+     .hero's comment below for how that offset was measured. */
+  margin-top:-2.5px;
+}
+/* Grid items default to a content-based min-width, so a long filename
+   in the merge file list could force this column (and the page) wider
+   than the viewport without this. */
+main.tool-main > .toolbar, main.tool-main > .preview-area{
+  min-width:0;
+}
+main.tool-main .about-section{
+  grid-column:1 / -1;
+}
+@media (max-width:800px){
+  main.tool-main{grid-template-columns:1fr;}
+  /* Stack wordmark and readout as full-width rows instead of sharing
+     one -- prevents the tagline from being squeezed into a tall stack
+     of short wrapped lines. */
+  header.shell-header{
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+  .wordmark{
+    flex-direction:column;
+    align-items:flex-start;
+    gap:2px;
+  }
+}
+
+.tool-title{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:var(--font-size-base);
+  line-height:var(--line-height);
+  color:var(--accent);
+  margin:0;
+  text-align:center;
+  text-shadow:var(--text-shadow);
+}
+
+.toolbar{
+  background:var(--panel-bg);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-panel);
+  padding:20px;
+  display:flex;
+  flex-direction:column;
+  gap:20px;
+}
+/* fieldset/legend for choice-button groups (Effect/Shape in redact,
+   Direction/Border in merge) -- the correct pairing for a labeled
+   group of mutually-exclusive controls. min-width:0 works around
+   fieldset's default min-width:min-content in flex/grid layouts
+   (unlike a plain div, whose default is 0). */
+fieldset{border:none;margin:0;padding:0;min-width:0;}
+.toolbar h2, .toolbar legend{
+  font-family:var(--font-mono);
+  font-weight:600;
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  margin:0;
+  padding:0;
+}
+.mode-btn{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.5), rgba(var(--surface-cool-rgb),0.5));
+  border:var(--border-default);
+  color:var(--text-color);
+  font-family:var(--font-body);
+  font-weight:400;
+  font-size:var(--font-size-small);
+  padding:10px 12px;
+  border-radius:var(--radius);
+  cursor:pointer;
+  text-align:left;
+  width:100%;
+  transition:var(--transition-hover);
+}
+.mode-btn:hover, .mode-btn:focus-visible{
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+/* Matches the pink nav-card's own soft/vivid two-state border, not the
+   single fixed --pink-live color. */
+.mode-btn.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
+.mode-btn.active:hover, .mode-btn.active:focus-visible{border-color:var(--pink-vivid);}
+/* Shared small icon for mode-btn rows (shape/direction pickers). */
+.shape-icon{width:14px;height:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.shape-icon svg{width:100%;height:100%;}
+
+.field{display:flex;flex-direction:column;gap:6px;}
+.field label{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  display:flex;
+  justify-content:space-between;
+}
+.field input[type=range]{
+  -webkit-appearance:none;
+  appearance:none;
+  width:100%;
+  height:2px;
+  border-radius:999px;
+  background:var(--border-color);
+  cursor:pointer;
+}
+.field input[type=range]::-webkit-slider-runnable-track{
+  height:2px;
+  border-radius:999px;
+  background:var(--border-color);
+}
+.field input[type=range]::-moz-range-track{
+  height:2px;
+  border-radius:999px;
+  background:var(--border-color);
+}
+/* Same two-state pink as the toolbar buttons: soft at rest, vivid on hover. */
+.field input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;
+  appearance:none;
+  width:16px;
+  height:16px;
+  border-radius:var(--radius);
+  background:rgba(var(--pink-live-rgb),0.16);
+  border:2px solid var(--pink-soft);
+  margin-top:-7px;
+  cursor:pointer;
+}
+.field input[type=range]::-moz-range-thumb{
+  width:16px;
+  height:16px;
+  border-radius:var(--radius);
+  background:rgba(var(--pink-live-rgb),0.16);
+  border:2px solid var(--pink-soft);
+  cursor:pointer;
+}
+.field input[type=range]:hover::-webkit-slider-thumb,
+.field input[type=range]:focus-visible::-webkit-slider-thumb{border-color:var(--pink-vivid);}
+.field input[type=range]:hover::-moz-range-thumb,
+.field input[type=range]:focus-visible::-moz-range-thumb{border-color:var(--pink-vivid);}
+.field select{
+  background:var(--panel-bg-solid);
+  color:var(--text-color);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  padding:10px 12px;
+  font-family:var(--font-body);
+  font-weight:400;
+  font-size:var(--font-size-small);
+  accent-color:var(--text-color);
+  transition:var(--transition-hover);
+}
+/* Same hover recipe as .btn/.mode-btn. */
+.field select:hover, .field select:focus-visible{
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+/* Best-effort only -- the open <select> popup's highlight color is
+   OS-drawn chrome that CSS can't fully override. */
+.field select option{
+  background:var(--panel-bg-solid);
+  color:var(--text-color);
+}
+
+.actions{display:flex;flex-direction:column;gap:8px;}
+.btn{
+  font-family:var(--font-body);
+  font-size:var(--font-size-small);
+  font-weight:400;
+  padding:10px 12px;
+  border-radius:var(--radius);
+  border:var(--border-default);
+  background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.6), rgba(var(--surface-cool-rgb),0.6));
+  color:var(--text-color);
+  cursor:pointer;
+  transition:var(--transition-hover);
+}
+.btn:hover:not(:disabled), .btn:focus-visible:not(:disabled){
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+.btn:disabled{opacity:0.4;cursor:not-allowed;}
+.btn.primary{
+  background:var(--gradient-rainbow);
+  color:var(--text-color);
+  border:var(--border-default);
+}
+.btn.primary:hover:not(:disabled), .btn.primary:focus-visible:not(:disabled){transform:var(--hover-lift);box-shadow:var(--shadow-pop);}
+.btn.primary:disabled{box-shadow:none;}
+
+.preview-area{
+  background:var(--panel-bg);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-panel);
+  padding:20px;
+  display:flex;
+  /* center, not flex-start -- this is a grid item that often has extra
+     vertical space next to a small image; this uses it instead of
+     leaving it all below a top-pinned image. */
+  align-items:center;
+  justify-content:center;
+  gap:28px;
+  flex-wrap:wrap;
+  position:relative;
+}
+.dropzone{
+  width:100%;
+  flex:1 1 auto;
+  min-width:0;
+  align-self:stretch;
+  min-height:180px;
+  border:2px dashed var(--border-color);
+  border-radius:var(--radius);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  color:var(--text-color);
+  cursor:pointer;
+  text-align:center;
+  padding:20px;
+  transition:var(--transition-hover);
+}
+/* Placed before .dropzone.dragover below so the drag-in-progress
+   border color still wins when both apply at once. */
+.dropzone:hover, .dropzone:focus-visible{
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+/* Matches the redact card's pink, but more transparent so the drop
+   target reads as a light overlay, not a solid pink card. */
+.dropzone.dragover{
+  border-color:var(--pink-soft);
+  color:rgba(var(--pink-text-rgb),0.7);
+  background:linear-gradient(135deg, rgba(255,180,230,0.12), rgba(255,140,215,0.12));
+}
+/* .drop-title sets its own explicit color, so it needs this override too. */
+.dropzone.dragover .drop-title{color:rgba(var(--pink-text-rgb),0.7);}
+.dropzone .hint{font-family:var(--font-mono);font-size:var(--font-size-small);}
+.dropzone .drop-title{font-family:var(--font-display);font-weight:600;font-size:var(--font-size-base);line-height:var(--line-height);color:var(--text-color);}
+input[type=file]{display:none;}
+
+#canvasWrap{display:none;max-width:100%;line-height:0;}
+/* text-align:center -- canvasStack is inline-block, so a wide
+   canvasWrap would otherwise leave a small canvas left-aligned inside it. */
+#canvasWrap.active{display:block;flex:1 1 420px;min-width:0;max-width:600px;margin:0 auto;text-align:center;}
+/* margin:auto, not text-align -- canvas is a block-level replaced
+   element, so text-align on an ancestor has no effect on it. */
+canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(--radius);}
+
+.result-panel{width:100%;display:none;flex-direction:column;gap:16px;}
+/* flex-shrink:1 + max-width, not a fixed width -- lets this shrink on
+   narrow phones instead of overflowing .preview-area's padding. */
+.result-panel.active{display:flex;flex:1 1 240px;max-width:240px;}
+.stat-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  border-bottom:1px solid var(--border-color);
+  padding-bottom:10px;
+}
+.stat-row .stat-value{color:#361B7E;background:linear-gradient(135deg, rgba(200,180,255,0.3), rgba(165,140,255,0.3));border-color:var(--accent);}
+.stat-row .stat-value.good{color:var(--mint-text);background:linear-gradient(135deg, rgba(140,230,190,0.4), rgba(90,215,160,0.4));border-color:var(--mint-vivid);}
+/* ul/li, not div -- a genuine reorderable list. Margin is reset on all
+   sides (not just top) since <ul>'s UA default margin:1em 0 showed as
+   a gap under "Images (0)" once the list was empty. */
+.file-list{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  max-height:280px;
+  overflow-y:auto;
+  margin:10px 0 0;
+  padding:0;
+  list-style:none;
+}
+/* An empty list shouldn't add its own margin on top of the action row's. */
+.file-list:empty{margin-top:0;}
+.file-row{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  padding:8px 12px;
+  font-size:var(--font-size-base);
+}
+.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
+
+/* Tiled SVG wave divider -- border-style has no "wavy" option. Color is
+   hardcoded to match --border-color, since custom properties can't be
+   read inside a data-URI SVG. */
+.wavy-rule{
+  height:12px;
+  width:240px;
+  /* 26px, not 28px -- the visible stroke sits ~2px inset from the tile
+     edge, so this nets out to the same true 28px gap used everywhere else. */
+  margin:26px auto;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12' viewBox='0 0 28 12'%3E%3Cpath d='M0 6 Q7 0 14 6 T28 6' stroke='%23B79CFF' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:repeat-x;
+}
+/* Zeroed out since .other-tools already carries its own bottom
+   padding -- avoids doubling the gap. */
+section.other-tools + .wavy-rule{margin:0 auto 18px;}
+
+section.other-tools{
+  max-width:var(--content-width);
+  margin:28px auto 0;
+  /* This padding is the entire gap to the wave below (wavy-rule and
+     site-footer both have margin-top:0), so it matches the 28px rhythm
+     used everywhere else on the page. */
+  padding:0 32px 26px;
+}
+footer.site-footer{
+  max-width:var(--content-width);
+  margin:0 auto;
+  padding:0 32px 40px;
+}
+/* Scoped to the tool-page footer chain only -- homepage/legal pages
+   already get their full 28px from .wavy-rule's own margin. */
+section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
+.footer-links{
+  display:flex;
+  gap:20px;
+  justify-content:center;
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+}
+/* Shared wavy-underline recipe for every link that gets one. Sized to
+   clear descenders (p/y/g) consistently regardless of the link's own font-size. */
+.footer-links a, .wordmark a{
+  position:relative;
+}
+.footer-links a::before, .footer-links a::after,
+.wordmark a::before, .wordmark a::after{
+  content:'';
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:-4px;
+  height:5px;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7' viewBox='0 0 14 7'%3E%3Cpath d='M0 3.5 Q3.5 0 7 3.5 T14 3.5' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") left / 14px 7px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7' viewBox='0 0 14 7'%3E%3Cpath d='M0 3.5 Q3.5 0 7 3.5 T14 3.5' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") left / 14px 7px repeat-x;
+}
+/* Two mask layers, not filter:drop-shadow -- filter runs before
+   masking, so a drop-shadow would shadow the pre-mask rectangle, not
+   the wavy shape. ::before is a second copy of the mask, colored
+   --shadow-color and nudged 1px/1px behind ::after, the same
+   hard-offset-shadow trick used everywhere else on the site. */
+.footer-links a::after{background:var(--border-color);}
+.footer-links a::before,
+.wordmark a::before, .wordmark a::after{display:none;}
+.footer-links a:hover::after, .footer-links a:focus-visible::after,
+.wordmark a:hover::after, .wordmark a:focus-visible::after{
+  display:block;
+  /* Matches the toolbar buttons' vivid hover pink, not the general --pink-live accent. */
+  background:var(--pink-vivid);
+}
+.footer-links a:hover::before, .footer-links a:focus-visible::before,
+.wordmark a:hover::before, .wordmark a:focus-visible::before{
+  display:block;
+  background:var(--shadow-color);
+  transform:translate(1px,1px);
+}
+.footer-links a{color:var(--text-color);}
+/* Beats the generic underline rule so it doesn't double up with the
+   wavy mask underline above. */
+.footer-links a:hover, .footer-links a:focus-visible{
+  color:var(--accent);
+  text-decoration:none;
+  text-shadow:var(--text-shadow);
+}
+.copyright{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-base);
+  font-weight:600;
+  color:var(--accent);
+  text-shadow:var(--text-shadow);
+  text-align:center;
+  margin:0 0 4px;
+}
+.other-tools-label{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-base);
+  font-weight:600;
+  color:var(--accent);
+  text-shadow:var(--text-shadow);
+  margin:0 0 12px;
+  text-align:center;
+}
+.nav-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  gap:12px;
+}
+.nav-card{
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  border:var(--border-default);
+  background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.75), rgba(var(--surface-cool-rgb),0.75));
+  border-radius:var(--radius);
+  padding:16px;
+  color:inherit;
+  transition:var(--transition-hover);
+}
+.nav-card:hover, .nav-card:focus-visible{
+  border-color:var(--accent);
+  box-shadow:var(--shadow-pop);
+  transform:var(--hover-lift);
+  text-decoration:none;
+}
+/* Each card's border/hover matches its own tint hue instead of one
+   uniform purple, so the nav grid doesn't read as purple on purple on purple. */
+.nav-card.tint-pink{background:linear-gradient(135deg, rgba(255,180,230,0.28), rgba(255,140,215,0.28));border-color:var(--pink-soft);}
+.nav-card.tint-pink:hover, .nav-card.tint-pink:focus-visible{border-color:var(--pink-vivid);}
+.nav-card.tint-pink h3, .nav-card.tint-pink p{color:var(--pink-text);}
+.nav-card.tint-mint{background:linear-gradient(135deg, rgba(140,230,190,0.28), rgba(90,215,160,0.28));border-color:#6FE0B0;}
+.nav-card.tint-mint:hover, .nav-card.tint-mint:focus-visible{border-color:var(--mint-vivid);}
+.nav-card.tint-mint h3, .nav-card.tint-mint p{color:var(--mint-text);}
+.nav-card.tint-sky{background:linear-gradient(135deg, rgba(150,220,255,0.28), rgba(100,200,255,0.28));border-color:var(--sky-soft);}
+.nav-card.tint-sky:hover, .nav-card.tint-sky:focus-visible{border-color:var(--sky-vivid);}
+.nav-card.tint-sky h3, .nav-card.tint-sky p{color:var(--sky-text);}
+.nav-card.tint-peach{background:linear-gradient(135deg, rgba(255,210,150,0.28), rgba(255,180,95,0.28));border-color:#FFC47A;}
+.nav-card.tint-peach:hover, .nav-card.tint-peach:focus-visible{border-color:#FF9A1C;}
+.nav-card.tint-peach h3, .nav-card.tint-peach p{color:#6D4717;}
+.nav-card h3{
+  font-family:var(--font-body);
+  font-size:var(--font-size-base);
+  font-weight:600;
+  margin:0 0 4px;
+  color:var(--text-color);
+}
+.nav-card p{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  margin:0;
+}
+
+/* Top spacing is margin, not padding, and pulls hero up (negative) to
+   correct for the header's wavy edge: its visible peak sits ~1.5px
+   below the header's own box edge, not flush with it (measured by
+   rendering the same SVG to canvas and reading pixel alpha). Re-measure
+   the same way if font-size/line-height here ever changes. */
+.hero{padding:0;margin-top:-2.5px;text-align:center;}
+.hero h1{
+  font-family:var(--font-display);
+  font-weight:600;
+  font-size:1.125rem;
+  margin:0 auto 16px;
+  max-width:900px;
+  line-height:var(--line-height);
+  color:var(--accent);
+  text-shadow:var(--text-shadow);
+}
+.hero p{
+  font-family:var(--font-body);
+  font-weight:400;
+  font-size:var(--font-size-base);
+  color:var(--text-color);
+  max-width:820px;
+  margin:0 auto;
+  line-height:var(--line-height);
+}
+
+.about-section{
+  padding:22px 24px;
+  background:var(--panel-bg);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-panel);
+}
+.about-section .about-label{
+  font-family:var(--font-body);
+  font-weight:600;
+  font-size:var(--font-size-base);
+  line-height:var(--line-height);
+  color:var(--text-color);
+  margin:0 0 8px;
+}
+.about-section p{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  margin:0;
+  line-height:var(--line-height);
+}

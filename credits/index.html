@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Credits | loopback</title>
+<meta name="description" content="The fonts and tools behind loopback — a full, short list.">
+<meta property="og:title" content="Credits | loopback">
+<meta property="og:description" content="loopback is built with as little outside help as possible — here's the full list.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main>
+  <section class="hero">
+    <h1>Credits</h1>
+    <p>loopback is built with as little outside help as possible — here's the full list.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Fonts</p>
+    <p>IBM Plex Mono — open-source (SIL Open Font License), hosted right here on this site.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Everything else</p>
+    <p>Every tool — redact, compress, convert, merge — is hand-written HTML, CSS, and JavaScript. No frameworks, no analytics scripts, no third-party libraries.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Why it matters</p>
+    <p>Fewer dependencies means fewer things that can go wrong, fewer things that can track you, and a site that stays fast and simple.</p>
+  </section>
+</main>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../shell.js"></script>
+<script>
+  Loopback.renderHeader(document.getElementById('shell-header'), { root: '../', tagline: 'Credits' });
+  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: '../' });
+</script>
+
+</body>
+</html>
