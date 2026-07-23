@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Blur & Redact Images Online Free — No Upload | loopback</title>
-<meta name="description" content="Free online tool to blur, pixelate, or black out parts of an image. Runs entirely in your browser — nothing is ever uploaded, perfect for redacting IDs, screenshots, or sensitive images before sharing.">
-<meta property="og:title" content="Blur & Redact Images Online Free — No Upload | loopback">
+<title>blur & redact images online free, no upload | loopback</title>
+<meta name="description" content="Free online tool to blur, pixelate, or black out parts of an image. Runs entirely in your browser: nothing is ever uploaded. Perfect for redacting IDs, screenshots, or sensitive images before sharing.">
+<meta property="og:title" content="blur & redact images online free, no upload | loopback">
 <meta property="og:description" content="Blur, pixelate, or black out parts of an image for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="../../shell.css">
@@ -15,16 +15,7 @@
   .swatch.pixelate{background:linear-gradient(135deg,var(--pink-vivid) 25%,transparent 25%,transparent 50%,var(--pink-vivid) 50%,var(--pink-vivid) 75%,transparent 75%);background-size:6px 6px;}
   .swatch.blur{background:var(--pink-vivid);filter:blur(2px);}
   .swatch.blackout{background:var(--blackout);border:var(--border-default);}
-  .history-row .shape-icon{width:18px;height:18px;margin:0 auto;}
-  #canvasStack{position:relative;display:inline-block;line-height:0;}
-  #overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;border-radius:var(--radius);}
   #canvas{cursor:none;}
-  .hint-text{font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);margin:0;}
-  .history-row{display:flex;gap:8px;}
-  .history-row .btn{flex:1;}
-  /* No side stats panel here, so let the canvas use the full width
-     instead of compress/convert's 600px cap. */
-  #canvasWrap.active{max-width:100%;flex:1 1 auto;}
 </style>
 </head>
 <body>
@@ -36,16 +27,20 @@
     <h1 class="tool-title">Redact</h1>
     <fieldset>
       <legend>Effect</legend>
-      <div class="modes" id="effectModes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div class="modes" id="effectModes">
         <button class="mode-btn" data-mode="blur"><span class="swatch blur"></span>Blur</button>
         <button class="mode-btn active" data-mode="pixelate"><span class="swatch pixelate"></span>Pixelate</button>
         <button class="mode-btn" data-mode="blackout"><span class="swatch blackout"></span>Blackout</button>
+      </div>
+      <div class="field" id="strengthField" style="margin-top:10px;">
+        <label>Strength <span id="strengthOut">5</span></label>
+        <input type="range" id="strengthSlider" min="1" max="10" step="1" value="5">
       </div>
     </fieldset>
 
     <fieldset>
       <legend>Shape</legend>
-      <div class="modes" id="shapeModes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div class="modes" id="shapeModes">
         <button class="mode-btn active" data-shape="freehand">
           <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-1 3-8 6-8s2 9 5 9 2-11 5-11"/></svg></span>
           Freehand
@@ -60,16 +55,11 @@
         </button>
       </div>
       <p class="hint-text" id="shapeHint" style="display:none;margin-top:8px;">Drag on the image to draw the shape</p>
+      <div class="field" id="sizeField" style="margin-top:10px;">
+        <label>Brush size <span id="sizeOut">5</span></label>
+        <input type="range" id="sizeSlider" min="1" max="10" step="1" value="5">
+      </div>
     </fieldset>
-
-    <div class="field" id="sizeField">
-      <label>Brush size <span id="sizeOut">5</span></label>
-      <input type="range" id="sizeSlider" min="1" max="10" step="1" value="5">
-    </div>
-    <div class="field" id="strengthField">
-      <label>Strength <span id="strengthOut">5</span></label>
-      <input type="range" id="strengthSlider" min="1" max="10" step="1" value="5">
-    </div>
 
     <div class="actions">
       <div class="history-row">
@@ -89,10 +79,10 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
       <div class="drop-title">Drop your image here</div>
-      <div class="hint">Or click to choose a file — it never leaves this tab</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
       <input type="file" id="fileInput" accept="image/*">
     </div>
-    <div id="canvasWrap">
+    <div id="canvasWrap" class="wide">
       <div id="canvasStack">
         <canvas id="canvas" role="img" aria-label="Image preview"></canvas>
         <canvas id="overlay" aria-hidden="true"></canvas>
@@ -102,7 +92,7 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Blur, pixelate, or black out the parts of an image you'd rather keep private — totally free, right in your browser. Great for hiding IDs, addresses, or faces before you post or send a screenshot.</p>
+    <p>Blur, pixelate, or black out the parts of an image you'd rather keep private. It's free and runs right in your browser. Great for hiding IDs, addresses, or faces before you post or send a screenshot.</p>
   </section>
 </main>
 
@@ -122,7 +112,7 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "loopback Redact",
+  "name": "loopback redact",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
   "description": "Free online tool to blur, pixelate, or black out parts of an image, entirely in the browser with no uploads.",
@@ -174,10 +164,20 @@
   let strength = mapStrength(parseInt(strengthSlider.value, 10));
 
   let hasImage = false;
-  let originalImageData = null;
-  let history = [];
-  let historyIndex = -1;
-  const MAX_HISTORY = 10;
+  let originalName = 'image';
+  const canvasHistory = Loopback.createCanvasHistory(canvas, ctx, {
+    backBtn, forwardBtn,
+    onRestore(){ syncActionButtons(); }
+  });
+
+  // Reset/Download only make sense once an edit exists to reset or
+  // download -- gated on canUndo() (true once history has advanced past
+  // the seeded original), not just on an image being loaded.
+  function syncActionButtons(){
+    const can = canvasHistory.canUndo();
+    resetBtn.disabled = !can;
+    downloadBtn.disabled = !can;
+  }
 
   let isDragging = false;
   let dragStart = null;
@@ -222,6 +222,7 @@
 
   function loadFile(file){
     if (!file.type.startsWith('image/')) return;
+    originalName = Loopback.baseName(file.name);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
@@ -232,17 +233,13 @@
       ctx.drawImage(img, 0, 0);
       canvas.setAttribute('aria-label', `Image preview, ${img.naturalWidth} by ${img.naturalHeight} pixels`);
 
-      originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      history = [originalImageData];
-      historyIndex = 0;
-      updateHistoryButtons();
+      canvasHistory.init();
 
       hasImage = true;
       dropzone.style.display = 'none';
       canvasWrap.classList.add('active');
       chooseAnotherBtn.disabled = false;
-      resetBtn.disabled = false;
-      downloadBtn.disabled = false;
+      syncActionButtons();
       Loopback.setLocalBytes(file.size);
       URL.revokeObjectURL(url);
     };
@@ -250,51 +247,28 @@
   }
 
   // ---------- history (back / forward) ----------
-  function commitHistory(){
-    history = history.slice(0, historyIndex + 1);
-    history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
-    if (history.length > MAX_HISTORY) history.shift();
-    historyIndex = history.length - 1;
-    updateHistoryButtons();
-  }
-
-  function updateHistoryButtons(){
-    backBtn.disabled = historyIndex <= 0;
-    forwardBtn.disabled = historyIndex >= history.length - 1;
-  }
-
-  backBtn.addEventListener('click', () => {
-    if (historyIndex <= 0) return;
-    historyIndex--;
-    ctx.putImageData(history[historyIndex], 0, 0);
-    updateHistoryButtons();
-  });
-  forwardBtn.addEventListener('click', () => {
-    if (historyIndex >= history.length - 1) return;
-    historyIndex++;
-    ctx.putImageData(history[historyIndex], 0, 0);
-    updateHistoryButtons();
-  });
-
+  // Reset repaints the original and commits a fresh entry on top of the
+  // existing chain (so Undo after Reset goes back to the last edit, not
+  // straight to "nothing to undo"), rather than collapsing history down to
+  // one entry the way Transform/Adjust/Watermark's Reset does -- so this
+  // calls first()/commit() directly instead of resetToFirst().
   resetBtn.addEventListener('click', () => {
-    if (!originalImageData) return;
-    ctx.putImageData(originalImageData, 0, 0);
-    commitHistory();
+    const original = canvasHistory.first();
+    if (!original) return;
+    ctx.putImageData(original.data, 0, 0);
+    canvasHistory.commit();
+    syncActionButtons();
   });
 
   chooseAnotherBtn.addEventListener('click', () => {
     hasImage = false;
-    originalImageData = null;
-    history = [];
-    historyIndex = -1;
+    canvasHistory.clear();
     isDragging = false;
     dragStart = null;
     lastPoint = null;
     clearOverlay();
     canvasWrap.classList.remove('active');
     dropzone.style.display = 'flex';
-    backBtn.disabled = true;
-    forwardBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
     resetBtn.disabled = true;
     downloadBtn.disabled = true;
@@ -306,7 +280,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'redacted.png';
+      a.download = originalName + ' (redacted).png';
       a.click();
       URL.revokeObjectURL(url);
     }, 'image/png');
@@ -325,30 +299,8 @@
 
   function clearOverlay(){ octx.clearRect(0, 0, overlay.width, overlay.height); }
 
-  // Alternating dark/white dashes ("marching ants"), so the stroke stays
-  // visible over both light and dark parts of the photo.
   function strokeWithHalo(pathFn){
-    const dash = canvas.width / 150;
-    const gap = canvas.width / 220;
-    const width = Math.max(1.4, canvas.width / 450);
-
-    octx.save();
-    octx.strokeStyle = strokeColor;
-    octx.lineWidth = width;
-    octx.setLineDash([dash, gap]);
-    octx.lineDashOffset = 0;
-    pathFn();
-    octx.stroke();
-    octx.restore();
-
-    octx.save();
-    octx.strokeStyle = 'rgba(255,255,255,0.95)';
-    octx.lineWidth = width;
-    octx.setLineDash([dash, gap]);
-    octx.lineDashOffset = dash;
-    pathFn();
-    octx.stroke();
-    octx.restore();
+    Loopback.strokeHalo(octx, canvas.width, pathFn, strokeColor);
   }
 
   function drawHoverPreview(p){
@@ -558,12 +510,14 @@
     isDragging = false;
     if (shape === 'freehand'){
       lastPoint = null;
-      commitHistory();
+      canvasHistory.commit();
+      syncActionButtons();
     } else if (dragStart) {
       const p = getPos(e);
       applyShapeEffect(dragStart, p);
       clearOverlay();
-      commitHistory();
+      canvasHistory.commit();
+      syncActionButtons();
       dragStart = null;
     }
   }

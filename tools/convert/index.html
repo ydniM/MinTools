@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Convert Image Formats Online Free (PNG, JPG, WebP) — No Upload | loopback</title>
-<meta name="description" content="Free online image converter. Convert between PNG, JPEG, and WebP right in your browser — no uploads, no file size limits, no signup.">
-<meta property="og:title" content="Convert Image Formats Online Free — No Upload | loopback">
+<title>convert image formats online free (png, jpg, webp), no upload | loopback</title>
+<meta name="description" content="Free online image converter. Convert between PNG, JPEG, and WebP right in your browser: no uploads, no file size limits, no signup.">
+<meta property="og:title" content="convert image formats online free, no upload | loopback">
 <meta property="og:description" content="Convert between PNG, JPEG, and WebP for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="../../shell.css">
@@ -26,10 +26,10 @@
           <option value="image/webp">WebP</option>
         </select>
       </div>
-    </div>
-    <div class="field" id="qualityField" style="display:none;">
-      <label>Quality <span id="qualityOut">85%</span></label>
-      <input type="range" id="qualitySlider" min="1" max="100" step="1" value="85">
+      <div class="field" id="qualityField" style="display:none;margin-top:10px;">
+        <label>Quality <span id="qualityOut">85%</span></label>
+        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="85">
+      </div>
     </div>
     <div class="actions">
       <button class="btn" id="resetBtn" disabled>Choose new image</button>
@@ -40,7 +40,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
       <div class="drop-title">Drop your image here</div>
-      <div class="hint">Or click to choose a file — it never leaves this tab</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
       <input type="file" id="imageInput" accept="image/*">
     </div>
     <div id="canvasWrap"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
@@ -52,7 +52,7 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Convert images between PNG, JPEG, and WebP for free, right in your browser. No uploads, no server, no waiting around — your file stays right where you left it.</p>
+    <p>Convert images between PNG, JPEG, and WebP right in your browser, for free. There's no upload and no server involved. Your file stays right where you left it.</p>
   </section>
 </main>
 
@@ -72,7 +72,7 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "loopback Convert",
+  "name": "loopback convert",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
   "description": "Free online image format converter for PNG, JPEG, and WebP that runs entirely in the browser with no uploads.",
@@ -100,15 +100,10 @@
   let currentBlob = null;
   let originalName = 'image';
 
-  function baseName(filename){
-    const idx = filename.lastIndexOf('.');
-    return idx > 0 ? filename.slice(0, idx) : filename;
-  }
-
   Loopback.wireDropzone(dropzone, imageInput, files => loadImage(files[0]));
 
   function loadImage(file){
-    originalName = baseName(file.name);
+    originalName = Loopback.baseName(file.name);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {

@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>adjust image brightness, contrast & saturation online free, no upload | loopback</title>
+<meta name="description" content="Free online tool to adjust an image's brightness, contrast, and saturation. Runs entirely in your browser: nothing is ever uploaded, no size limits, no signup.">
+<meta property="og:title" content="adjust image brightness, contrast & saturation online free, no upload | loopback">
+<meta property="og:description" content="Adjust an image's brightness, contrast, and saturation for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="../../shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Adjust</h1>
+
+    <fieldset>
+      <legend>Adjust</legend>
+      <div class="field" id="brightnessField" style="margin-top:10px;">
+        <label>Brightness <span id="brightnessOut">0%</span></label>
+        <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="contrastField" style="margin-top:10px;">
+        <label>Contrast <span id="contrastOut">0%</span></label>
+        <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="saturationField" style="margin-top:10px;">
+        <label>Saturation <span id="saturationOut">0%</span></label>
+        <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="applyAdjustBtn" disabled>Apply adjustments</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <div class="history-row">
+        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+        </button>
+        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+        </button>
+      </div>
+      <button class="btn" id="resetBtn" disabled>Reset image</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new image</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
+      <div class="drop-title">Drop your image here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div id="canvasWrap" class="wide"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Adjust an image's brightness, contrast, and saturation right in your browser, for free. Drag a slider to preview the change live, then apply it. Nothing ever leaves your device.</p>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Loopback.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'adjust' });
+  Loopback.renderOtherTools(document.getElementById('other-tools'), { root: '../../', activeId: 'adjust', label: 'Other tools' });
+  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "loopback adjust",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to adjust an image's brightness, contrast, and saturation, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const sliders = [
+    { input: document.getElementById('brightnessSlider'), out: document.getElementById('brightnessOut') },
+    { input: document.getElementById('contrastSlider'), out: document.getElementById('contrastOut') },
+    { input: document.getElementById('saturationSlider'), out: document.getElementById('saturationOut') }
+  ];
+  const applyAdjustBtn = document.getElementById('applyAdjustBtn');
+
+  const backBtn = document.getElementById('backBtn');
+  const forwardBtn = document.getElementById('forwardBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let hasImage = false;
+  let originalName = 'image';
+
+  // Holds the last-committed pixels (the original load, or whatever was
+  // last Applied) that every slider tick re-renders FROM -- ctx.filter only
+  // affects drawImage, not putImageData, so redrawing from this source each
+  // time is what keeps the live preview from compounding on itself tick
+  // after tick.
+  const sourceCanvas = document.createElement('canvas');
+  const sourceCtx = sourceCanvas.getContext('2d');
+
+  function syncSourceFromCanvas(){
+    sourceCanvas.width = canvas.width;
+    sourceCanvas.height = canvas.height;
+    sourceCtx.drawImage(canvas, 0, 0);
+  }
+
+  function resetSliders(){
+    sliders.forEach(({ input, out }) => { input.value = 0; out.textContent = '0%'; });
+  }
+
+  const canvasHistory = Loopback.createCanvasHistory(canvas, ctx, {
+    backBtn, forwardBtn,
+    onRestore(){
+      syncSourceFromCanvas();
+      resetSliders();
+      applyAdjustBtn.disabled = true;
+      syncActionButtons();
+    }
+  });
+
+  // Reset/Download only make sense once an edit exists to reset or
+  // download -- gated on canUndo() (true once history has advanced past
+  // the seeded original), not just on an image being loaded.
+  function syncActionButtons(){
+    const can = canvasHistory.canUndo();
+    resetBtn.disabled = !can;
+    downloadBtn.disabled = !can;
+  }
+
+  // ---------- live preview ----------
+  function isNeutral(){
+    return sliders.every(({ input }) => input.value === '0');
+  }
+
+  function currentFilter(){
+    const [b, c, s] = sliders.map(({ input }) => 100 + parseInt(input.value, 10));
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+  }
+
+  function renderPreview(){
+    if (!hasImage) return;
+    ctx.save();
+    ctx.filter = currentFilter();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(sourceCanvas, 0, 0);
+    ctx.restore();
+    applyAdjustBtn.disabled = isNeutral();
+  }
+
+  sliders.forEach(({ input, out }) => {
+    input.addEventListener('input', () => {
+      const v = parseInt(input.value, 10);
+      out.textContent = (v > 0 ? '+' : '') + v + '%';
+      renderPreview();
+    });
+  });
+
+  // Bakes the current live preview (already real pixels, since ctx.filter
+  // writes through drawImage rather than overlaying like a CSS filter
+  // would) into history as one discrete, undo-able step, then resets the
+  // sliders to neutral so a second adjustment starts fresh on top of it.
+  applyAdjustBtn.addEventListener('click', () => {
+    if (isNeutral()) return;
+    canvasHistory.commit();
+    syncSourceFromCanvas();
+    resetSliders();
+    applyAdjustBtn.disabled = true;
+    syncActionButtons();
+  });
+
+  // ---------- file loading ----------
+  Loopback.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('image/')) return;
+    originalName = Loopback.baseName(file.name);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      canvas.setAttribute('aria-label', `Image preview, ${img.naturalWidth} by ${img.naturalHeight} pixels`);
+
+      syncSourceFromCanvas();
+      canvasHistory.init();
+      hasImage = true;
+      resetSliders();
+
+      dropzone.style.display = 'none';
+      canvasWrap.classList.add('active');
+      chooseAnotherBtn.disabled = false;
+      syncActionButtons();
+      sliders.forEach(({ input }) => input.disabled = false);
+      Loopback.setLocalBytes(file.size);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  resetBtn.addEventListener('click', () => {
+    canvasHistory.resetToFirst();
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasImage = false;
+    canvasHistory.clear();
+    resetSliders();
+    canvasWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    [resetBtn, chooseAnotherBtn, downloadBtn, applyAdjustBtn].forEach(el => el.disabled = true);
+    sliders.forEach(({ input }) => input.disabled = true);
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (adjusted).png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+  });
+})();
+</script>
+
+</body>
+</html>

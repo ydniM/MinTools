@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Merge Images Online Free (Vertical or Horizontal) — No Upload | loopback</title>
-<meta name="description" content="Free online tool to merge or combine multiple images into one — stack them vertically or side by side, with an optional colored border. Runs entirely in your browser, nothing is ever uploaded.">
-<meta property="og:title" content="Merge Images Online Free — No Upload | loopback">
+<title>merge images online free (vertical or horizontal), no upload | loopback</title>
+<meta name="description" content="Free online tool to merge or combine multiple images into one. Stack them vertically or side by side, with an optional colored border. Runs entirely in your browser, nothing is ever uploaded.">
+<meta property="og:title" content="merge images online free, no upload | loopback">
 <meta property="og:description" content="Combine multiple images into one, vertically or side by side, for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="../../shell.css">
@@ -71,7 +71,7 @@
 
     <fieldset>
       <legend>Direction</legend>
-      <div class="modes" id="directionModes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div class="modes" id="directionModes">
         <button class="mode-btn active" data-direction="vertical">
           <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="8"/><rect x="5" y="13" width="14" height="8"/></svg></span>
           Vertical
@@ -85,7 +85,7 @@
 
     <fieldset>
       <legend>Border</legend>
-      <div class="modes" id="borderModes" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+      <div class="modes" id="borderModes">
         <button class="mode-btn active" data-border="none">No border</button>
         <button class="mode-btn" data-border="color">Colored border</button>
       </div>
@@ -107,7 +107,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
       <div class="drop-title">Drop your images here</div>
-      <div class="hint">Or click to choose files — they never leave this tab</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
       <input type="file" id="fileInput" accept="image/*" multiple>
     </div>
     <div id="canvasWrap"><canvas id="canvas" role="img" aria-label="Merged image preview"></canvas></div>
@@ -120,7 +120,7 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Combine two or more images into one — stack them vertically or lay them side by side, with an optional colored border in between. Totally free, right in your browser, so your photos never leave your device.</p>
+    <p>Combine two or more images into one. Stack them vertically or lay them side by side, with an optional colored border in between. It's free, and it runs right in your browser, so your photos never leave your device.</p>
   </section>
 </main>
 
@@ -140,7 +140,7 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "loopback Merge",
+  "name": "loopback merge",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
   "description": "Free online tool to merge or combine multiple images into one, vertically or side by side, with an optional colored border, entirely in the browser with no uploads.",
@@ -248,7 +248,9 @@
     dropzone.style.display = has ? 'none' : 'flex';
     canvasWrap.classList.toggle('active', has);
     resultPanel.classList.toggle('active', has);
-    downloadBtn.disabled = !has;
+    // Merging needs 2+ images -- a single image has nothing to merge with,
+    // so downloading it back out unchanged would be pointless.
+    downloadBtn.disabled = images.length < 2;
   }
 
   // ---------- file loading ----------

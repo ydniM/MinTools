@@ -109,8 +109,8 @@ html::-webkit-scrollbar{ /* Chrome/Edge/Safari */
   top:0;
   right:3px;
   width:5px;
-  border-radius:999px;
-  background:rgba(var(--border-color-rgb),0.55);
+  border-radius:var(--radius);
+  background:var(--border-color);
   opacity:0;
   transition:opacity .25s ease;
   pointer-events:none;
@@ -158,8 +158,12 @@ a:focus-visible,
 .mode-btn:focus-visible,
 .field select:focus-visible,
 .field input[type=range]:focus-visible,
+.field input[type=number]:focus-visible,
+.field input[type=text]:focus-visible,
+.field input[type=color]:focus-visible,
 .btn:focus-visible,
 .dropzone:focus-visible,
+input[type=checkbox]:focus-visible,
 .nav-card:focus-visible{
   outline:none;
 }
@@ -278,9 +282,9 @@ main.tool-main{
   display:grid;
   grid-template-columns:240px 1fr;
   gap:28px;
-  /* Corrects for the header's wavy edge not filling its own box -- see
-     .hero's comment below for how that offset was measured. */
-  margin-top:-2.5px;
+  /* Same corrected value as .hero, and for the same reason -- see .hero's
+     own comment below for how the true 28px gap was measured. */
+  margin-top:6.45px;
 }
 /* Grid items default to a content-based min-width, so a long filename
    in the merge file list could force this column (and the page) wider
@@ -360,18 +364,51 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   width:100%;
   transition:var(--transition-hover);
 }
-.mode-btn:hover, .mode-btn:focus-visible{
+.mode-btn:hover:not(:disabled), .mode-btn:focus-visible:not(:disabled){
   border-color:var(--accent);
   transform:var(--hover-lift);
   box-shadow:var(--shadow-pop);
 }
+/* Same muted look as every other disabled control -- was missing here since
+   no mode-btn group had ever actually been disabled before Watermark's
+   Placement fieldset (mode selection elsewhere, like redact's Effect/Shape
+   or Watermark's own Text/Image, stays choosable pre-content). */
+.mode-btn:disabled{opacity:0.4;cursor:not-allowed;}
 /* Matches the pink nav-card's own soft/vivid two-state border, not the
    single fixed --pink-live color. */
 .mode-btn.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
-.mode-btn.active:hover, .mode-btn.active:focus-visible{border-color:var(--pink-vivid);}
+.mode-btn.active:hover:not(:disabled), .mode-btn.active:focus-visible:not(:disabled){border-color:var(--pink-vivid);}
 /* Shared small icon for mode-btn rows (shape/direction pickers). */
 .shape-icon{width:14px;height:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 .shape-icon svg{width:100%;height:100%;}
+/* Shared row of icon-only buttons for undo/redo -- was duplicated
+   identically in redact's and transform's local <style> blocks. */
+.history-row{display:flex;gap:8px;}
+.history-row .btn{flex:1;}
+.history-row .shape-icon{width:18px;height:18px;margin:0 auto;}
+/* Shared choice-button list (Effect/Shape/Direction/Border/Crop-ratio) --
+   was an identical inline style repeated on 5 separate elements across 3
+   tool pages, at gap:6px, while .actions/.history-row (the same kind of
+   button stack, conceptually) used gap:8px -- same pattern, inconsistent
+   size. Unified to 8px here instead of guessing which value to keep. */
+.modes{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
+/* Shared 3x3 quick-position grid -- was transform-local (`.crop-position-grid`)
+   until Watermark needed an identical 9-anchor placement picker. 1fr columns
+   stretch full-width like every other button group on the page; content-based
+   padding (not aspect-ratio/a fixed size) keeps the height modest while the
+   width still stretches to fill -- see CLAUDE.md for why the two aren't both
+   achievable at once here. */
+.position-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
+  margin-top:8px;
+}
+.position-grid .btn{padding:8px;display:flex;align-items:center;justify-content:center;}
+/* Only needed by Watermark (position is a persisted choice that stays
+   selected and drives the live preview) -- Transform's own position-grid
+   use is a one-shot placement action with nothing to keep "selected", so
+   it never sets this class. Same active look as .mode-btn.active. */
+.position-grid .btn.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
+.position-grid .btn.active:hover, .position-grid .btn.active:focus-visible{border-color:var(--pink-vivid);}
 
 .field{display:flex;flex-direction:column;gap:6px;}
 .field label{
@@ -390,6 +427,11 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   background:var(--border-color);
   cursor:pointer;
 }
+/* Was missing entirely -- a fully custom-styled range input (track/thumb
+   both rebuilt from scratch above) doesn't get any native disabled look for
+   free, so without this a disabled slider looked identical to a working
+   one. Same recipe as every other disabled field on the site. */
+.field input[type=range]:disabled{opacity:0.4;cursor:not-allowed;}
 .field input[type=range]::-webkit-slider-runnable-track{
   height:2px;
   border-radius:999px;
@@ -420,10 +462,10 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   border:2px solid var(--pink-soft);
   cursor:pointer;
 }
-.field input[type=range]:hover::-webkit-slider-thumb,
-.field input[type=range]:focus-visible::-webkit-slider-thumb{border-color:var(--pink-vivid);}
-.field input[type=range]:hover::-moz-range-thumb,
-.field input[type=range]:focus-visible::-moz-range-thumb{border-color:var(--pink-vivid);}
+.field input[type=range]:hover:not(:disabled)::-webkit-slider-thumb,
+.field input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{border-color:var(--pink-vivid);}
+.field input[type=range]:hover:not(:disabled)::-moz-range-thumb,
+.field input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb{border-color:var(--pink-vivid);}
 .field select{
   background:var(--panel-bg-solid);
   color:var(--text-color);
@@ -437,16 +479,204 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   transition:var(--transition-hover);
 }
 /* Same hover recipe as .btn/.mode-btn. */
-.field select:hover, .field select:focus-visible{
+.field select:hover:not(:disabled), .field select:focus-visible:not(:disabled){
   border-color:var(--accent);
   transform:var(--hover-lift);
   box-shadow:var(--shadow-pop);
 }
+/* Same muted look as a disabled button -- was missing, so a disabled
+   field looked identical to an enabled one with nothing to signal why
+   clicking/typing did nothing. */
+.field select:disabled{opacity:0.4;cursor:not-allowed;}
 /* Best-effort only -- the open <select> popup's highlight color is
    OS-drawn chrome that CSS can't fully override. */
 .field select option{
   background:var(--panel-bg-solid);
   color:var(--text-color);
+}
+/* Same recipe as .field select -- was missing entirely, so number inputs
+   fell back to the browser's raw default border/focus ring (a jarring
+   orange outline next to this site's purple palette). Shared with
+   type=text (Watermark's text field) since both are plain boxed text
+   entry -- only the number-specific bits (spin buttons, textfield
+   appearance) stay scoped to type=number alone, below. */
+.field input[type=number], .field input[type=text]{
+  background:var(--panel-bg-solid);
+  color:var(--text-color);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  padding:10px 12px;
+  font-family:var(--font-body);
+  font-weight:400;
+  font-size:var(--font-size-small);
+  transition:var(--transition-hover);
+  /* Was implicitly full-width before via .field's own flex-stretch (the
+     input used to be .field's direct child). Now that .stepper-input
+     (a plain, non-flex div) sits in between, the input reverts to its own
+     intrinsic default width unless told otherwise -- which overflowed
+     past the narrow 240px toolbar column on desktop once flanked by two
+     36px stepper buttons. */
+  width:100%;
+  min-width:0;
+}
+.field input[type=number]{
+  -moz-appearance:textfield;
+  appearance:textfield;
+}
+.field input[type=number]:hover:not(:disabled), .field input[type=number]:focus-visible:not(:disabled),
+.field input[type=text]:hover:not(:disabled), .field input[type=text]:focus-visible:not(:disabled){
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+/* Same muted look as a disabled button -- was missing, so a disabled
+   field looked identical to an enabled one with nothing to signal why
+   clicking/typing did nothing. */
+.field input[type=number]:disabled, .field input[type=text]:disabled{opacity:0.4;cursor:not-allowed;}
+/* The Y2K lowercase look (body, above) is display-only for the site's own
+   copy -- a typed value here is the user's actual creative content
+   (Watermark's text field), so it stays in whatever case they typed
+   instead of silently rendering different from what gets stamped onto
+   the image. The placeholder is still our own copy, so it keeps the
+   lowercase look (set below, after this reset). */
+.field input[type=text]{text-transform:none;}
+.field input[type=text]::placeholder{text-transform:lowercase;}
+/* Same purple as every border on the site, at full opacity -- not the
+   browser's default plain grey placeholder text. --text-color at reduced
+   opacity (the first thing tried here) read as too washed-out/light. */
+.field input[type=number]::placeholder, .field input[type=text]::placeholder{
+  color:var(--border-color);
+}
+/* Hides the native up/down spin buttons -- their arrow glyph is
+   OS-drawn chrome that CSS can't recolor to match the site palette (only
+   .field select's own OS-drawn dropdown highlight has this same limit).
+   Typing a value directly, or the keyboard's own up/down arrow keys,
+   both still work with the spinner hidden. */
+.field input[type=number]::-webkit-inner-spin-button,
+.field input[type=number]::-webkit-outer-spin-button{
+  -webkit-appearance:none;
+  appearance:none;
+  margin:0;
+}
+/* Native color swatch, just given the same border/radius/hover treatment
+   as every other field -- unlike the checkbox/spin-button/select-popup
+   cases above, the swatch square itself doesn't need to be hidden and
+   rebuilt, since its only "OS chrome" is the color it displays, which is
+   already whatever the user picked. */
+.field input[type=color]{
+  width:100%;
+  height:42px;
+  padding:4px;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:var(--panel-bg-solid);
+  cursor:pointer;
+  transition:var(--transition-hover);
+}
+.field input[type=color]:hover:not(:disabled), .field input[type=color]:focus-visible:not(:disabled){
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+.field input[type=color]:disabled{opacity:0.4;cursor:not-allowed;}
+.field input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+.field input[type=color]::-webkit-color-swatch{border:none;border-radius:calc(var(--radius) - 2px);}
+.field input[type=color]::-moz-color-swatch{border:none;border-radius:calc(var(--radius) - 2px);}
+/* "px" (or any unit) painted on top of a number input, not typed into its
+   value -- type=number can't hold non-numeric characters, so this is the
+   only way to show a unit without switching to a plain text input and
+   losing numeric validation/keyboard behavior. Extra padding-right on the
+   input leaves room so the suffix never overlaps a typed number. */
+.field-unit{position:relative;}
+.field-unit input[type=number]{padding-right:34px;}
+.field-unit .unit-suffix{
+  position:absolute;
+  right:12px;
+  top:50%;
+  transform:translateY(-50%);
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  pointer-events:none;
+}
+/* The suffix is a sibling, not part of the input itself, so :disabled's
+   opacity on the input doesn't reach it automatically -- needs its own
+   rule to grey out at the same time. */
+.field-unit input[type=number]:disabled + .unit-suffix{opacity:0.4;}
+/* Custom +/- buttons standing in for the native spin arrows hidden above --
+   same "OS-drawn chrome can't be recolored, so hide it and rebuild it
+   ourselves" move already used for the checkbox. Bigger and easier to hit
+   than the native spinner's tiny arrows, especially with a finger on
+   mobile. .stepper-input takes over .field-unit's role (relative
+   positioning + padding for the "px" suffix) since the outer .field is now
+   the 3-wide flex row instead of the direct input/suffix wrapper. */
+.stepper{display:flex;gap:8px;}
+.stepper-input{position:relative;flex:1;min-width:0;}
+.stepper-btn{
+  flex-shrink:0;
+  width:36px;
+  padding:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-size:1.1rem;
+  line-height:1;
+}
+/* Custom box since the native checkbox can't be restyled directly (only
+   hidden and rebuilt). Checked state reuses the same pink used by
+   .mode-btn.active; the checkmark is a rotated border corner, not an image. */
+input[type=checkbox]{
+  appearance:none;
+  -webkit-appearance:none;
+  width:16px;
+  height:16px;
+  flex-shrink:0;
+  margin:0;
+  border:var(--border-default);
+  border-radius:calc(var(--radius) - 2px);
+  background:var(--panel-bg-solid);
+  cursor:pointer;
+  position:relative;
+  transition:var(--transition-hover);
+}
+input[type=checkbox]:hover, input[type=checkbox]:focus-visible{
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+input[type=checkbox]:checked{
+  border-color:var(--pink-soft);
+  background:rgba(var(--pink-live-rgb),0.16);
+}
+input[type=checkbox]:checked:hover, input[type=checkbox]:checked:focus-visible{
+  border-color:var(--pink-vivid);
+}
+input[type=checkbox]:checked::after{
+  content:'';
+  position:absolute;
+  left:4px;
+  top:0px;
+  width:4px;
+  height:8px;
+  border:solid var(--pink-text);
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg);
+}
+/* Windows Forced Colors Mode flattens most author background/border colors
+   to system ones, which would otherwise make checked and unchecked read as
+   the same box (the pink background/border difference above disappears).
+   This doesn't opt out of forced-colors (that's the actual accessibility
+   anti-pattern, via forced-color-adjust:none) -- it adapts to it, using the
+   same Highlight/HighlightText system-color keywords native checkboxes
+   themselves use to mark a selected state under this mode. */
+@media (forced-colors: active){
+  input[type=checkbox]:checked{
+    background:Highlight;
+    border-color:Highlight;
+  }
+  input[type=checkbox]:checked::after{
+    border-color:HighlightText;
+  }
 }
 
 .actions{display:flex;flex-direction:column;gap:8px;}
@@ -535,9 +765,21 @@ input[type=file]{display:none;}
 /* text-align:center -- canvasStack is inline-block, so a wide
    canvasWrap would otherwise leave a small canvas left-aligned inside it. */
 #canvasWrap.active{display:block;flex:1 1 420px;min-width:0;max-width:600px;margin:0 auto;text-align:center;}
+/* Opt-in override for tools with no side result/stats panel next to the
+   canvas (redact, adjust, watermark) -- without a panel competing for
+   space, the 600px cap above just left a large, pointless gap around a
+   large source image. Tools that DO have a side panel (compress, convert,
+   transform) keep the cap so the panel has room. */
+#canvasWrap.active.wide{max-width:100%;flex:1 1 auto;}
 /* margin:auto, not text-align -- canvas is a block-level replaced
    element, so text-align on an ancestor has no effect on it. */
 canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(--radius);}
+/* Shared by every tool with an interactive canvas overlay (redact's brush
+   preview, transform's crop selection) -- was duplicated identically in
+   both pages' local <style> blocks before this. */
+#canvasStack{position:relative;display:inline-block;line-height:0;}
+#overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;border-radius:var(--radius);}
+.hint-text{font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);margin:0;}
 
 .result-panel{width:100%;display:none;flex-direction:column;gap:16px;}
 /* flex-shrink:1 + max-width, not a fixed width -- lets this shrink on
@@ -578,7 +820,14 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   padding:8px 12px;
   font-size:var(--font-size-base);
 }
-.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
+/* text-transform:none for the same reason as the text input above -- an
+   actual uploaded file name, not our own copy, so it stays as the user's
+   real file name instead of looking silently altered. */
+.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;text-transform:none;}
+/* Only needed by Watermark's image list (each row is a selectable "which
+   image am I editing" choice, unlike Merge's file-row which has no concept
+   of a currently-active item) -- same active look as .mode-btn.active. */
+.file-row.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
 
 /* Tiled SVG wave divider -- border-style has no "wavy" option. Color is
    hardcoded to match --border-color, since custom properties can't be
@@ -718,6 +967,19 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 .nav-card.tint-peach{background:linear-gradient(135deg, rgba(255,210,150,0.28), rgba(255,180,95,0.28));border-color:#FFC47A;}
 .nav-card.tint-peach:hover, .nav-card.tint-peach:focus-visible{border-color:#FF9A1C;}
 .nav-card.tint-peach h3, .nav-card.tint-peach p{color:#6D4717;}
+.nav-card.tint-lemon{background:linear-gradient(135deg, rgba(255,235,150,0.28), rgba(255,220,80,0.28));border-color:#FFE066;}
+.nav-card.tint-lemon:hover, .nav-card.tint-lemon:focus-visible{border-color:#F2C200;}
+.nav-card.tint-lemon h3, .nav-card.tint-lemon p{color:#5C4A00;}
+/* 6th tint, added for Adjust/Watermark. Deliberately reuses the site's own
+   base purple tokens (--border-color/--accent/--text-color) instead of a
+   one-off hex, the same way tint-pink reuses --pink-soft/--pink-vivid/
+   --pink-text (the toolbar buttons' own pink) -- the purple card should
+   read as "the same purple as the rest of the site," not its own distinct
+   hue. #7D55E7 (accent) as plain rgb since there's no --accent-rgb token
+   yet -- add one if a second use case needs it. */
+.nav-card.tint-purple{background:linear-gradient(135deg, rgba(var(--border-color-rgb),0.28), rgba(125,85,231,0.28));border-color:var(--border-color);}
+.nav-card.tint-purple:hover, .nav-card.tint-purple:focus-visible{border-color:var(--accent);}
+.nav-card.tint-purple h3, .nav-card.tint-purple p{color:var(--text-color);}
 .nav-card h3{
   font-family:var(--font-body);
   font-size:var(--font-size-base);
@@ -732,12 +994,18 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   margin:0;
 }
 
-/* Top spacing is margin, not padding, and pulls hero up (negative) to
-   correct for the header's wavy edge: its visible peak sits ~1.5px
-   below the header's own box edge, not flush with it (measured by
-   rendering the same SVG to canvas and reading pixel alpha). Re-measure
-   the same way if font-size/line-height here ever changes. */
-.hero{padding:0;margin-top:-2.5px;text-align:center;}
+/* Top spacing is margin, not padding. The old -2.5px value here only
+   matched the header's wavy edge's own top-of-box position, not the
+   visible stroke's actual bottom edge (measured by rendering the same SVG
+   to canvas and reading pixel alpha) -- the true gap from the visible
+   curve to the heading was only ~17px, not the site's standard 28px.
+   8.45px is the corrected value: true-stroke-bottom-to-heading was
+   measured at 17.05px with the old margin, so +10.95px (rounding to the
+   canvas measurement's own precision) closes the gap to exactly 28px.
+   Re-measure the same way (render the wavy SVG to an off-screen canvas,
+   read alpha per row) if the header height, font-size, or line-height
+   here ever changes. */
+.hero{padding:0;margin-top:6.45px;text-align:center;}
 .hero h1{
   font-family:var(--font-display);
   font-weight:600;

@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Compress Images Online Free (JPG, PNG, WebP) — No Upload | loopback</title>
-<meta name="description" content="Free online image compressor for JPG, PNG, and WebP. Runs entirely in your browser — no file is ever uploaded, no size limits, no signup.">
-<meta property="og:title" content="Compress Images Online Free — No Upload | loopback">
+<title>compress images online free (jpg, png, webp), no upload | loopback</title>
+<meta name="description" content="Free online image compressor for JPG, PNG, and WebP. Runs entirely in your browser: no file is ever uploaded, no size limits, no signup.">
+<meta property="og:title" content="compress images online free, no upload | loopback">
 <meta property="og:description" content="Shrink JPG, PNG, and WebP images for free, entirely in your browser. Nothing is ever uploaded to a server.">
 <meta property="og:type" content="website">
 <link rel="stylesheet" href="../../shell.css">
@@ -26,10 +26,10 @@
           <option value="image/png">PNG</option>
         </select>
       </div>
-    </div>
-    <div class="field">
-      <label>Quality <span id="qualityOut">75%</span></label>
-      <input type="range" id="qualitySlider" min="1" max="100" step="1" value="75">
+      <div class="field" style="margin-top:10px;">
+        <label>Quality <span id="qualityOut">75%</span></label>
+        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="75">
+      </div>
     </div>
     <div class="actions">
       <button class="btn" id="resetBtn" disabled>Choose new image</button>
@@ -40,7 +40,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
       <div class="drop-title">Drop your image here</div>
-      <div class="hint">Or click to choose a file — it never leaves this tab</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
       <input type="file" id="imageInput" accept="image/*">
     </div>
     <div id="canvasWrap">
@@ -55,7 +55,7 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Shrink JPG, PNG, and WebP images down in size, for free, right in your browser. Your photo never touches a server, so there's no size limit, no wait, and nothing to worry about.</p>
+    <p>Shrink JPG, PNG, and WebP images right in your browser, for free. Your photo never touches a server, so there's no size limit and no wait.</p>
   </section>
 </main>
 
@@ -75,7 +75,7 @@
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
-  "name": "loopback Compress",
+  "name": "loopback compress",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
   "description": "Free online image compressor for JPG, PNG, and WebP that runs entirely in the browser with no uploads.",
@@ -259,16 +259,11 @@ const PngEncoder = (function(){
   let requestToken = 0;
   let debounceTimer = null;
 
-  function baseName(filename){
-    const idx = filename.lastIndexOf('.');
-    return idx > 0 ? filename.slice(0, idx) : filename;
-  }
-
   Loopback.wireDropzone(dropzone, imageInput, files => loadImage(files[0]));
 
   function loadImage(file){
     originalBytes = file.size;
-    originalName = baseName(file.name);
+    originalName = Loopback.baseName(file.name);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
