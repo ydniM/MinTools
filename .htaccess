@@ -1,3 +1,9 @@
+# Disables Apache's auto-generated directory listing for any folder with
+# no index.html of its own. Every real page already has its own
+# index.html and is unaffected; this only stops a stray file/folder
+# (accidentally deployed, forgotten, etc.) from being publicly browsable.
+Options -Indexes
+
 # Stops Apache's mod_dir from redirecting a bare folder request
 # (/tools/adjust) to add a trailing slash before serving it -- needed so
 # the URL displays clean, matching this site's folder + index.html
