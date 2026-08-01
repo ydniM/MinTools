@@ -22,3 +22,17 @@ jobs:
           local_path: './*'
           remote_path: '/home/ydnim/haven.ydnim.com'
           sftpArgs: '-o ConnectTimeout=5'
+      - name: Deploy .htaccess
+        # local_path's './*' glob never matches dotfiles (shell default),
+        # so .htaccess is never included above -- deploy it explicitly by
+        # literal path instead, which isn't a glob and isn't affected.
+        uses: wlixcc/SFTP-Deploy-Action@v1.2.6
+        with:
+          username: 'ydnim'
+          server: 'iad1-shared-b8-01.dreamhost.com'
+          port: 22
+          sftp_only: true
+          password: ${{ secrets.DREAMHOST_SFTP_PASSWORD }}
+          local_path: './.htaccess'
+          remote_path: '/home/ydnim/haven.ydnim.com'
+          sftpArgs: '-o ConnectTimeout=5'
