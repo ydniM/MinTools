@@ -21,4 +21,5 @@ jobs:
           password: ${{ secrets.DREAMHOST_SFTP_PASSWORD }}
           local_path: './*'
           remote_path: '/home/ydnim/haven.ydnim.com'
+          delete_remote_files: true
           sftpArgs: '-o ConnectTimeout=5'
