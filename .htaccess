@@ -4,6 +4,12 @@
 # (accidentally deployed, forgotten, etc.) from being publicly browsable.
 Options -Indexes
 
+# Custom branded error pages instead of Apache's raw default (or DreamHost's
+# own default ErrorDocument, which was itself returning 403 when tested --
+# an explicit ErrorDocument here takes priority and avoids that entirely).
+ErrorDocument 404 /404.html
+ErrorDocument 403 /403.html
+
 # Stops Apache's mod_dir from redirecting a bare folder request
 # (/tools/adjust) to add a trailing slash before serving it -- needed so
 # the URL displays clean, matching this site's folder + index.html
