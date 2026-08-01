@@ -1,4 +1,4 @@
-window.Loopback = (function () {
+window.Haven = (function () {
   // Custom scroll-position cue, replacing the native scrollbar hidden in
   // shell.css (to stop it squishing the header's wavy edge). Runs
   // automatically on every page as a side effect of loading this script.
@@ -30,30 +30,70 @@ window.Loopback = (function () {
     update();
   })();
 
-  // Ordered alphabetically by name, with a 6-color rainbow tint cycling
-  // from pink -- pink(319 deg) > peach(33) > lemon(48) > mint(155) >
-  // sky(200) > purple(285) -- CYCLING back to pink for the 7th tool
-  // onward, rather than inventing a 7th/8th/etc. tint. Pink leads the
-  // cycle (a deliberate choice, not hue-order default) because it was
-  // judged to look best as the first color tools reach; the rest of the
-  // cycle still runs in the same ascending-hue rotation as before, just
-  // starting from a different point around the wheel. Tool-tint pairing
-  // was never meant to be permanent (redact isn't "the pink one", transform
-  // is "the pink one" now, and next reshuffle it'll be someone else) --
-  // it's recomputed from scratch, in alphabetical order, every time a tool
-  // is added. When adding a tool, re-sort this array alphabetically first,
-  // THEN reassign tint = the 6-color cycle by position (position 7 =
-  // position 1's color, position 8 = position 2's, etc.) -- don't just
-  // append a new entry with a guessed tint.
+  // Ordered alphabetically by name WITHIN each category, with a 6-color
+  // rainbow tint cycling from pink -- pink(319 deg) > peach(33) > lemon(48)
+  // > mint(155) > sky(200) > purple(285) -- CYCLING back to pink for the
+  // 7th tool in that category onward, rather than inventing a 7th/8th/etc.
+  // tint. Pink leads the cycle (a deliberate choice, not hue-order default)
+  // because it was judged to look best as the first color tools reach; the
+  // rest of the cycle still runs in the same ascending-hue rotation as
+  // before, just starting from a different point around the wheel.
+  // Tool-tint pairing was never meant to be permanent (redact isn't "the
+  // pink one", transform is "the pink one" now, and next reshuffle it'll be
+  // someone else) -- it's recomputed from scratch, in alphabetical order,
+  // every time a tool is added *within its own category* (the cycle restarts
+  // at pink per category, it does not carry across image/audio/video).
+  // `category` drives both the homepage's grouped sections and this
+  // per-category tint cycle -- when adding a tool, re-sort just that
+  // category's entries alphabetically first, THEN reassign tint = the
+  // 6-color cycle by position within that category -- don't just append a
+  // new entry with a guessed tint.
   const TOOLS = [
-    { id: 'adjust',    name: 'Adjust',    desc: 'Brightness, contrast, and saturation', href: 'tools/adjust', tint: 'pink' },
-    { id: 'compress',  name: 'Compress',  desc: 'Shrink an image',                      href: 'tools/compress', tint: 'peach' },
-    { id: 'convert',   name: 'Convert',   desc: 'Swap image formats',                   href: 'tools/convert', tint: 'lemon' },
-    { id: 'merge',     name: 'Merge',     desc: 'Combine images into one',              href: 'tools/merge', tint: 'mint' },
-    { id: 'redact',    name: 'Redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/redact', tint: 'sky' },
-    { id: 'transform', name: 'Transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/transform', tint: 'purple' },
-    { id: 'watermark', name: 'Watermark', desc: 'Stamp a text or image watermark',      href: 'tools/watermark', tint: 'pink' }
+    { id: 'image-adjust',    name: 'Image Adjust',    desc: 'Brightness, contrast, and saturation', href: 'tools/image-adjust', tint: 'pink', category: 'image' },
+    { id: 'image-compress',  name: 'Image Compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', tint: 'peach', category: 'image' },
+    { id: 'image-convert',   name: 'Image Convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', tint: 'lemon', category: 'image' },
+    { id: 'image-merge',     name: 'Image Merge',     desc: 'Combine images into one',              href: 'tools/image-merge', tint: 'mint', category: 'image' },
+    { id: 'image-redact',    name: 'Image Redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', tint: 'sky', category: 'image' },
+    { id: 'image-transform', name: 'Image Transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', tint: 'purple', category: 'image' },
+    { id: 'image-watermark', name: 'Image Watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', tint: 'pink', category: 'image' },
+
+    { id: 'audio-convert', name: 'Audio Convert', desc: 'Swap audio formats',          href: 'tools/audio-convert', tint: 'pink', category: 'audio' },
+    { id: 'audio-editor',  name: 'Audio Edit',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', tint: 'peach', category: 'audio' },
+    { id: 'audio-merge',   name: 'Audio Merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', tint: 'lemon', category: 'audio' },
+
+    { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, and saturation', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
+    { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'peach', category: 'video' },
+    { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'lemon', category: 'video' },
+    { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'mint', category: 'video' },
+    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'sky', category: 'video' },
+    { id: 'video-trim',    name: 'Video Trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', tint: 'purple', category: 'video' },
+    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'pink', category: 'video' }
   ];
+
+  // Homepage category order + the label each renders under -- audio/video
+  // sections just won't render at all until TOOLS has an entry for them.
+  const CATEGORIES = [
+    { id: 'image', label: 'Image tools' },
+    { id: 'audio', label: 'Audio tools' },
+    { id: 'video', label: 'Video tools' }
+  ];
+
+  // Two time-format flavors, each duplicated identically across multiple
+  // tool pages before this. formatClipTime keeps one decimal place, for
+  // trim/scrub readouts precise enough to see a fade or a fine seek
+  // (Audio Edit, Video Trim, Video GIF). formatDuration rounds to the
+  // nearest second, for a clip-list summary where sub-second precision
+  // doesn't matter (Audio Merge, Video Merge).
+  function formatClipTime(t) {
+    const m = Math.floor(t / 60);
+    const s = (t - m * 60).toFixed(1).padStart(4, '0');
+    return `${m}:${s}`;
+  }
+  function formatDuration(t) {
+    const m = Math.floor(t / 60);
+    const s = Math.round(t - m * 60).toString().padStart(2, '0');
+    return `${m}:${s}`;
+  }
 
   function formatBytes(n) {
     if (n < 1024) return n + ' B';
@@ -75,11 +115,25 @@ window.Loopback = (function () {
   // `activeId` (looked up in TOOLS) so the tagline can't drift out of
   // sync with the matching nav card.
   function renderHeader(el, { root, tagline, activeId }) {
+    // Skip link -- first focusable element on the page, so keyboard/
+    // screen-reader users can jump straight past the header (wordmark +
+    // stat readouts) to <main> instead of tabbing through it every load.
+    // Hidden off-screen until focused (see .skip-link in shell.css).
+    const main = document.querySelector('main');
+    if (main) {
+      if (!main.id) main.id = 'main-content';
+      const skip = document.createElement('a');
+      skip.href = '#' + main.id;
+      skip.className = 'skip-link';
+      skip.textContent = 'Skip to content';
+      el.insertAdjacentElement('beforebegin', skip);
+    }
+
     const tool = activeId ? TOOLS.find(t => t.id === activeId) : null;
     const label = tool ? `${tool.name}: ${tool.desc}` : tagline;
     el.innerHTML = `
       <div class="wordmark">
-        <a href="${root}"><span class="site-name">loop<span>back</span></span></a>
+        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> haven toolbox<span class="site-name-cursor">_</span></span></a>
         <div class="tagline">${label}</div>
       </div>
       <div class="readout">
@@ -89,19 +143,266 @@ window.Loopback = (function () {
     `;
   }
 
-  function renderOtherTools(el, { root, activeId, label }) {
-    const others = TOOLS.filter(t => t.id !== activeId);
-    el.innerHTML = `
-      <p class="other-tools-label">${label}</p>
-      <nav class="nav-grid">
-        ${others.map(t => `
-          <a class="nav-card tint-${t.tint}" href="${root}${t.href}">
-            <h3>${t.name}</h3>
-            <p>${t.desc}</p>
-          </a>
-        `).join('')}
-      </nav>
-    `;
+  // Renders TOOLS grouped into their category sections (Image/Audio/Video),
+  // each its own `.tool-category` with an `.other-tools-label`-styled `<h2>`
+  // above a `.nav-grid`. Used by BOTH the homepage (no `activeId` -- shows
+  // every tool, plain "Image tools"/"Audio tools"/"Video tools" labels) and
+  // every tool page's own footer (`activeId` given -- excludes that tool
+  // and labels its own category "Other image tools" etc., since that
+  // section no longer holds the full set). Replaces what used to be two
+  // near-identical category-grouping blocks (index.html's own inline
+  // script, and this function's single flat "Other tools" list) once the
+  // same grouping logic was needed in both places. A category left with
+  // zero tools (e.g. audio/video before their first tool existed) just
+  // doesn't render at all.
+  function renderToolSections(el, { root, activeId }) {
+    const activeTool = activeId ? TOOLS.find(t => t.id === activeId) : null;
+    const activeCategory = activeTool ? activeTool.category : null;
+
+    // On a tool page, its own category leads (as "Other X tools") --
+    // the most relevant tools should be the first thing below the fold,
+    // not buried after every other category. The homepage (no activeId)
+    // keeps the plain Image/Audio/Video order since nothing there is
+    // "more relevant" than anything else.
+    const orderedCategories = activeCategory
+      ? [CATEGORIES.find(c => c.id === activeCategory), ...CATEGORIES.filter(c => c.id !== activeCategory)]
+      : CATEGORIES;
+
+    el.innerHTML = orderedCategories.map(cat => {
+      const tools = TOOLS.filter(t => t.category === cat.id && t.id !== activeId);
+      if (!tools.length) return '';
+      const label = cat.id === activeCategory ? `Other ${cat.label.toLowerCase()}` : cat.label;
+      return `
+        <section class="tool-category">
+          <h2 class="other-tools-label">${label}</h2>
+          <nav class="nav-grid">
+            ${tools.map(t => `
+              <a class="nav-card tint-${t.tint}" href="${root}${t.href}">
+                <h3>${t.name}</h3>
+                <p>${t.desc}</p>
+              </a>
+            `).join('')}
+          </nav>
+        </section>
+      `;
+    }).join('');
+  }
+
+  // Hand-rolled 16-bit PCM WAV encoder for a decoded AudioBuffer -- shared
+  // by Audio Editor and Audio Convert (identical logic, was duplicated
+  // before this). No library needed: WAV's format is simple enough to
+  // write directly, same reasoning as compress's own hand-rolled PNG
+  // encoder.
+  function encodeWav(buffer) {
+    const numChannels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const numFrames = buffer.length;
+    const blockAlign = numChannels * 2;
+    const dataSize = numFrames * blockAlign;
+
+    const out = new ArrayBuffer(44 + dataSize);
+    const view = new DataView(out);
+    function writeString(offset, str) {
+      for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    }
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + dataSize, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, numChannels, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * blockAlign, true);
+    view.setUint16(32, blockAlign, true);
+    view.setUint16(34, 16, true);
+    writeString(36, 'data');
+    view.setUint32(40, dataSize, true);
+
+    const channelData = [];
+    for (let ch = 0; ch < numChannels; ch++) channelData.push(buffer.getChannelData(ch));
+
+    let offset = 44;
+    for (let i = 0; i < numFrames; i++) {
+      for (let ch = 0; ch < numChannels; ch++) {
+        const s = Math.max(-1, Math.min(1, channelData[ch][i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+    }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  // Picks the best video MIME type this browser's MediaRecorder actually
+  // supports -- tries MP4 first (some browsers, e.g. Safari, can record it
+  // directly), falls back to WebM (Chrome/Firefox). Shared by every
+  // canvas-re-render video tool (Trim/Transform/Adjust/Watermark) so they
+  // all get whichever format is actually best for the visitor's browser,
+  // rather than each hardcoding one.
+  function pickVideoMimeType() {
+    const candidates = [
+      'video/mp4;codecs=avc1,mp4a',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm'
+    ];
+    return candidates.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || 'video/webm';
+  }
+
+  // Shared "re-render a video frame-by-frame through a canvas, record the
+  // result" pipeline -- was identical logic in Video Trim before this,
+  // Transform/Adjust/Watermark all need the exact same thing with only
+  // their own per-frame drawing differing. No ffmpeg.wasm-scale dependency
+  // needed for straight re-encodes like this: canvas.captureStream() +
+  // MediaRecorder covers it. The real tradeoff: rendering is tied to actual
+  // playback speed (there's no way to decode faster than realtime this
+  // way), so export always takes about as long as the rendered range does.
+  //
+  // Preserves the source video's own audio track untouched by combining
+  // canvas.captureStream()'s video track with video.captureStream()'s
+  // audio track into one output stream -- confirmed with a real audio
+  // track end-to-end (decoded byte count > 0 in the exported file) during
+  // Video Trim's own testing, not assumed to work.
+  //
+  // drawFrame(video, canvas, ctx) is called once per rendered frame; it
+  // owns everything about what actually lands on the canvas (a plain copy
+  // for Trim, a filter/crop/watermark for the others). canvas must already
+  // be sized correctly before calling this.
+  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30 }) {
+    const mimeType = pickVideoMimeType();
+    const outStream = new MediaStream();
+    canvas.captureStream(fps).getVideoTracks().forEach(t => outStream.addTrack(t));
+    if (video.captureStream) {
+      video.captureStream().getAudioTracks().forEach(t => outStream.addTrack(t));
+    }
+
+    const recorder = new MediaRecorder(outStream, { mimeType });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    const stopped = new Promise(res => { recorder.onstop = res; });
+
+    const wasMuted = video.muted;
+    video.muted = true;
+    video.currentTime = startTime;
+    await new Promise(res => { video.onseeked = res; });
+
+    const end = endTime === undefined ? video.duration : endTime;
+
+    recorder.start();
+    await video.play();
+
+    await new Promise(resolveDraw => {
+      function tick() {
+        if (video.paused || video.ended || video.currentTime >= end) {
+          video.pause();
+          resolveDraw();
+          return;
+        }
+        drawFrame(video, canvas, ctx);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+
+    recorder.stop();
+    await stopped;
+    video.muted = wasMuted;
+
+    const blob = new Blob(chunks, { type: mimeType });
+    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+    return { blob, mimeType, ext };
+  }
+
+  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 4l14 8-14 8V4z"/></svg>';
+  const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>';
+  const VOLUME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 8a5 5 0 0 1 0 8"/></svg>';
+  const MUTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+
+  // Shared playback bar for tools whose live preview must stay canvas-based
+  // (crop-drag, rotate/flip, watermark stamping all need the actual pixels
+  // a scriptable <video> can be redrawn from -- a real <video controls>
+  // element can't have its frames intercepted and re-drawn with an
+  // overlay/transform without either losing the interaction or risking the
+  // live preview no longer matching what gets exported). Reused across
+  // Video Adjust/Transform/Watermark instead of each tool's own bare
+  // <input type=range> scrubber. onFrame is called on every seek, and on
+  // every animation frame while playing, so the caller's own canvas redraw
+  // (which may include a filter, transform, or stamp) stays in sync with
+  // real playback, not just paused-frame scrubbing.
+  function wireVideoControls(video, { playPauseBtn, scrubber, timeLabel, muteBtn, volumeSlider, onFrame }) {
+    function formatTime(t) {
+      if (!isFinite(t)) return '0:00';
+      const m = Math.floor(t / 60);
+      const s = Math.floor(t % 60).toString().padStart(2, '0');
+      return `${m}:${s}`;
+    }
+    function updateTimeLabel() {
+      if (timeLabel) timeLabel.textContent = `${formatTime(video.currentTime)} / ${formatTime(video.duration)}`;
+    }
+    function updateScrubber() {
+      if (scrubber && video.duration) scrubber.value = Math.round((video.currentTime / video.duration) * 1000);
+    }
+    function setPlayIcon(playing) {
+      if (!playPauseBtn) return;
+      playPauseBtn.innerHTML = playing ? PAUSE_ICON : PLAY_ICON;
+      playPauseBtn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
+    }
+
+    let rafId = null;
+    function loop() {
+      updateScrubber();
+      updateTimeLabel();
+      if (onFrame) onFrame();
+      if (!video.paused && !video.ended) rafId = requestAnimationFrame(loop);
+    }
+
+    if (playPauseBtn) {
+      setPlayIcon(false);
+      playPauseBtn.addEventListener('click', () => {
+        if (video.paused) video.play(); else video.pause();
+      });
+    }
+    video.addEventListener('play', () => { setPlayIcon(true); cancelAnimationFrame(rafId); loop(); });
+    video.addEventListener('pause', () => {
+      setPlayIcon(false);
+      cancelAnimationFrame(rafId);
+      updateScrubber(); updateTimeLabel();
+      if (onFrame) onFrame();
+    });
+    video.addEventListener('ended', () => setPlayIcon(false));
+    video.addEventListener('seeked', () => {
+      updateScrubber(); updateTimeLabel();
+      if (onFrame) onFrame();
+    });
+    video.addEventListener('loadedmetadata', () => { updateTimeLabel(); updateScrubber(); });
+
+    if (scrubber) {
+      scrubber.addEventListener('input', () => {
+        if (video.duration) video.currentTime = (parseInt(scrubber.value, 10) / 1000) * video.duration;
+      });
+    }
+
+    if (muteBtn) {
+      muteBtn.innerHTML = VOLUME_ICON;
+      muteBtn.addEventListener('click', () => {
+        video.muted = !video.muted;
+        muteBtn.innerHTML = video.muted ? MUTE_ICON : VOLUME_ICON;
+        muteBtn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+      });
+    }
+    if (volumeSlider) {
+      volumeSlider.addEventListener('input', () => {
+        video.volume = parseInt(volumeSlider.value, 10) / 100;
+        video.muted = video.volume === 0;
+        if (muteBtn) {
+          muteBtn.innerHTML = video.muted ? MUTE_ICON : VOLUME_ICON;
+          muteBtn.setAttribute('aria-label', video.muted ? 'Unmute' : 'Mute');
+        }
+      });
+    }
+
+    return { updateTimeLabel, updateScrubber };
   }
 
   function setLocalBytes(n) {
@@ -244,6 +545,18 @@ window.Loopback = (function () {
     return { commit, init, back, forward, resetToFirst, first, current, canUndo, canRedo, clear, updateButtons };
   }
 
+  // Warns before leaving the page if isDirty() is true at that moment --
+  // isDirty is checked live on every unload attempt, not just wired once,
+  // so a tool can flip from dirty to clean (e.g. right after a download)
+  // without needing to re-register anything.
+  function warnBeforeUnload(isDirty) {
+    window.addEventListener('beforeunload', (e) => {
+      if (!isDirty()) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+  }
+
   // Alternating dark/white dashed stroke ("marching ants"), so a selection
   // or preview outline stays visible over both light and dark parts of a
   // photo. octx is the overlay canvas's 2D context; refWidth scales the
@@ -275,19 +588,38 @@ window.Loopback = (function () {
     octx.restore();
   }
 
-  // Footer link row (privacy/terms/credits), shared so the links can't
-  // drift between pages.
+  // Footer link row (about/privacy/terms), shared so the links can't
+  // drift between pages. Marks whichever link matches the current page
+  // with aria-current="page" (and its own visual treatment in shell.css)
+  // so it's clear at a glance -- and to a screen reader -- which of the
+  // three you're already on.
   function renderSiteFooter(el, { root }) {
     const year = new Date().getFullYear();
+    const current = location.pathname.replace(/\/$/, '').split('/').pop();
+    const link = (id, label) =>
+      `<a href="${root}${id}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
     el.innerHTML = `
-      <p class="copyright">&copy; ${year} loopback</p>
+      <p class="copyright">&copy; ${year} haven toolbox</p>
       <div class="footer-links">
-        <a href="${root}privacy">Privacy</a>
-        <a href="${root}terms">Terms</a>
-        <a href="${root}credits">Credits</a>
+        ${link('about', 'About')}
+        ${link('privacy', 'Privacy')}
+        ${link('terms', 'Terms')}
       </div>
     `;
   }
 
-  return { TOOLS, formatBytes, baseName, renderHeader, renderOtherTools, renderSiteFooter, setLocalBytes, wireDropzone, strokeHalo, createCanvasHistory };
+  // Builds the contact mailto link at runtime instead of printing a plain
+  // "user@domain" in the page's own HTML source -- defeats the simple
+  // regex/text scrapers most spam bots use, without needing any real
+  // server-side masking. The address is stored reversed so it doesn't
+  // appear verbatim in this file either.
+  function renderContactEmail(el) {
+    const email = 'em.notorp@mocmindy'.split('').reverse().join('');
+    const a = document.createElement('a');
+    a.href = 'mailto:' + email;
+    a.textContent = email;
+    el.replaceChildren(a);
+  }
+
+  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, renderSiteFooter, setLocalBytes, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, renderContactEmail, warnBeforeUnload };
 })();

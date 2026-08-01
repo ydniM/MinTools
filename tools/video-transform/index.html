@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/video-transform">
+<title>crop, rotate & resize video online free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to crop, rotate, flip, or resize a video. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="crop, rotate & resize video online free, no upload | haven toolbox">
+<meta property="og:description" content="Crop, rotate, flip, or resize a video for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/video-transform/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  #previewCanvas{max-width:100%;}
+  /* #canvasStack itself defaults to inline-block (shell.css); only this
+     tool's show/hide before a video loads is added locally. The border
+     lives on the wrapper, not previewCanvas itself, since overlay stacks
+     on top of it (position:absolute) -- a border on previewCanvas alone
+     would sit a layer beneath the crop overlay instead of framing both. */
+  #canvasStack{display:none;}
+  #canvasStack.active{display:inline-block;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #previewCanvas:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Transform</h1>
+
+    <fieldset id="cropFieldset" disabled>
+      <legend>Crop</legend>
+      <div class="modes" id="cropModes">
+        <button class="mode-btn active" data-ratio="free">Free</button>
+        <button class="mode-btn" data-ratio="1">Square (1:1)</button>
+        <div class="ratio-row">
+          <button class="mode-btn" data-ratio="1.7778" data-ratio-portrait="0.5625" data-label-landscape="Wide (16:9)" data-label-portrait="Wide (9:16)">Wide (16:9)</button>
+          <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch wide crop between landscape (16:9) and portrait (9:16)">
+            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+          </button>
+        </div>
+        <div class="ratio-row">
+          <button class="mode-btn" data-ratio="1.3333" data-ratio-portrait="0.75" data-label-landscape="Standard (4:3)" data-label-portrait="Standard (3:4)">Standard (4:3)</button>
+          <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch standard crop between landscape (4:3) and portrait (3:4)">
+            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+          </button>
+        </div>
+      </div>
+      <div class="field" id="cropWidthField" style="margin-top:10px;">
+        <div class="stepper">
+          <button type="button" class="btn stepper-btn" id="cropWidthDownBtn" aria-label="Decrease crop width">&minus;</button>
+          <div class="stepper-input field-unit">
+            <input type="number" id="cropWidthInput" min="1" step="1" placeholder="Width" aria-label="Custom crop width in pixels">
+            <span class="unit-suffix" aria-hidden="true">px</span>
+          </div>
+          <button type="button" class="btn stepper-btn" id="cropWidthUpBtn" aria-label="Increase crop width">+</button>
+        </div>
+      </div>
+      <div class="field" id="cropHeightField" style="margin-top:10px;">
+        <div class="stepper">
+          <button type="button" class="btn stepper-btn" id="cropHeightDownBtn" aria-label="Decrease crop height">&minus;</button>
+          <div class="stepper-input field-unit">
+            <input type="number" id="cropHeightInput" min="1" step="1" placeholder="Height" aria-label="Custom crop height in pixels">
+            <span class="unit-suffix" aria-hidden="true">px</span>
+          </div>
+          <button type="button" class="btn stepper-btn" id="cropHeightUpBtn" aria-label="Increase crop height">+</button>
+        </div>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="setCropSizeBtn">Set crop size</button>
+      </div>
+      <p class="hint-text" style="margin-top:8px;">Drag on the video to select a crop area, or use a quick position below. Arrow keys nudge a selected area.</p>
+      <div class="position-grid" id="cropPositionGrid">
+        <button class="btn" data-anchor="top-left" title="Top left" aria-label="Position crop at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" title="Top center" aria-label="Position crop at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" title="Top right" aria-label="Position crop at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" title="Middle left" aria-label="Position crop at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="center" title="Center" aria-label="Position crop at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" title="Middle right" aria-label="Position crop at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" title="Bottom left" aria-label="Position crop at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" title="Bottom center" aria-label="Position crop at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" title="Bottom right" aria-label="Position crop at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="clearCropBtn">Clear crop</button>
+      </div>
+    </fieldset>
+
+    <fieldset id="resizeFieldset" disabled>
+      <legend>Resize</legend>
+      <div class="field" id="resizeWidthField" style="margin-top:10px;">
+        <div class="stepper">
+          <button type="button" class="btn stepper-btn" id="resizeWidthDownBtn" aria-label="Decrease resize width">&minus;</button>
+          <div class="stepper-input field-unit">
+            <input type="number" id="resizeWidthInput" min="1" step="1" placeholder="Width" aria-label="Resize width in pixels">
+            <span class="unit-suffix" aria-hidden="true">px</span>
+          </div>
+          <button type="button" class="btn stepper-btn" id="resizeWidthUpBtn" aria-label="Increase resize width">+</button>
+        </div>
+      </div>
+      <div class="field" id="resizeHeightField" style="margin-top:10px;">
+        <div class="stepper">
+          <button type="button" class="btn stepper-btn" id="resizeHeightDownBtn" aria-label="Decrease resize height">&minus;</button>
+          <div class="stepper-input field-unit">
+            <input type="number" id="resizeHeightInput" min="1" step="1" placeholder="Height" aria-label="Resize height in pixels">
+            <span class="unit-suffix" aria-hidden="true">px</span>
+          </div>
+          <button type="button" class="btn stepper-btn" id="resizeHeightUpBtn" aria-label="Increase resize height">+</button>
+        </div>
+      </div>
+      <label class="lock-row">
+        <input type="checkbox" id="lockAspect" checked>
+        Lock aspect ratio
+      </label>
+    </fieldset>
+
+    <fieldset id="rotateFieldset" disabled>
+      <legend>Rotate &amp; flip</legend>
+      <div class="modes" id="rotateModes">
+        <button class="mode-btn active" data-rotate="0">0°</button>
+        <button class="mode-btn" data-rotate="90">90°</button>
+        <button class="mode-btn" data-rotate="180">180°</button>
+        <button class="mode-btn" data-rotate="270">270°</button>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="flipHBtn">Flip horizontal</button>
+        <button class="btn" id="flipVBtn">Flip vertical</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="exportBtn" disabled>Transform &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div id="canvasStack">
+      <canvas id="previewCanvas" tabindex="0" aria-label="Video preview. Drag to select a crop area, then use arrow keys to nudge it."></canvas>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+    </div>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Video Transform crops, resizes, rotates, or flips a video, right in your browser. Drag out a crop area (freeform or a preset ratio), or use a quick position or exact pixel size instead, pick a rotation, flip horizontally or vertically, and resize to an exact width and height, all previewed on the current frame before you download. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
+    <p>Rotate, flip, and resize apply first, and crop applies last, on top of that already-transformed frame -- which is why the crop box you drag always lines up with what you see in the preview, rather than the video's original, pre-rotation orientation. Cropping only narrows the final exported canvas size; it never shrinks the live preview itself, so you can always see what's outside the crop while adjusting it. Resizing locks the aspect ratio by default, so typing a new width automatically works out the matching height -- uncheck that box if you specifically want to stretch or squash the video instead.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>In what order do rotate, flip, resize, and crop get applied?</summary>
+      <p>Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That's why the crop box you drag always lines up with what's shown in the preview, rather than the video's original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why doesn't cropping shrink the preview I'm looking at?</summary>
+      <p>Cropping only narrows the final exported video's canvas size -- the live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what's outside the crop and readjust it without losing sight of the rest of the frame.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does the transformed video keep its original audio?</summary>
+      <p>Yes -- the original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why does exporting take as long as the clip itself?</summary>
+      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox video transform",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to crop, rotate, flip, or resize a video, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "In what order do rotate, flip, resize, and crop get applied?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That's why the crop box you drag always lines up with what's shown in the preview, rather than the video's original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why doesn't cropping shrink the preview I'm looking at?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Cropping only narrows the final exported video's canvas size -- the live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what's outside the crop and readjust it without losing sight of the rest of the frame." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the transformed video keep its original audio?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does exporting take as long as the clip itself?",
+      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const canvasStack = document.getElementById('canvasStack');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const pctx = previewCanvas.getContext('2d');
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+  const videoControls = document.getElementById('videoControls');
+  const scrubber = document.getElementById('scrubber');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const cropFieldset = document.getElementById('cropFieldset');
+  const cropButtons = document.querySelectorAll('#cropModes .mode-btn');
+  const cropWidthInput = document.getElementById('cropWidthInput');
+  const cropHeightInput = document.getElementById('cropHeightInput');
+  const cropWidthDownBtn = document.getElementById('cropWidthDownBtn');
+  const cropWidthUpBtn = document.getElementById('cropWidthUpBtn');
+  const cropHeightDownBtn = document.getElementById('cropHeightDownBtn');
+  const cropHeightUpBtn = document.getElementById('cropHeightUpBtn');
+  const setCropSizeBtn = document.getElementById('setCropSizeBtn');
+  const positionButtons = document.querySelectorAll('#cropPositionGrid .btn');
+  const clearCropBtn = document.getElementById('clearCropBtn');
+
+  const resizeFieldset = document.getElementById('resizeFieldset');
+  const resizeWidthInput = document.getElementById('resizeWidthInput');
+  const resizeHeightInput = document.getElementById('resizeHeightInput');
+  const resizeWidthDownBtn = document.getElementById('resizeWidthDownBtn');
+  const resizeWidthUpBtn = document.getElementById('resizeWidthUpBtn');
+  const resizeHeightDownBtn = document.getElementById('resizeHeightDownBtn');
+  const resizeHeightUpBtn = document.getElementById('resizeHeightUpBtn');
+  const lockAspect = document.getElementById('lockAspect');
+
+  const rotateFieldset = document.getElementById('rotateFieldset');
+  const rotateButtons = document.querySelectorAll('#rotateModes .mode-btn');
+  const flipHBtn = document.getElementById('flipHBtn');
+  const flipVBtn = document.getElementById('flipVBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  const strokeColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() + 'E6';
+
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let exporting = false;
+  let rotation = 0;
+  let flipH = false;
+  let flipV = false;
+  let crop = null; // { x, y, w, h } in transformedDims() pixel coords, or null = full frame
+  let cropRatio = null; // null = free, else a number (w/h)
+  let aspectRatio = 1; // native (post-rotation) width/height, for resize's lock-aspect
+
+  // Dims after rotate+flip+resize, BEFORE crop -- this is what the live
+  // preview and its overlay are always sized to, so the crop box the user
+  // drags lines up pixel-for-pixel with what they see. Cropping only
+  // narrows the FINAL export's canvas size, drawn from this same
+  // full-transform result -- it never shrinks the live preview itself,
+  // so a crop can always be re-adjusted without losing sight of the parts
+  // outside it (same reasoning as Audio Editor dimming, not hiding, the
+  // trimmed-away region of its waveform). Reads the Resize fields directly
+  // (falls back to the native, rotation-swapped size if they're
+  // momentarily empty mid-edit) rather than a percentage, matching Image
+  // Transform's exact-pixel Resize.
+  function transformedDims(){
+    const w = parseInt(resizeWidthInput.value, 10);
+    const h = parseInt(resizeHeightInput.value, 10);
+    if (w > 0 && h > 0) return { width: w, height: h };
+    const swapped = rotation === 90 || rotation === 270;
+    return {
+      width: swapped ? sourceVideo.videoHeight : sourceVideo.videoWidth,
+      height: swapped ? sourceVideo.videoWidth : sourceVideo.videoHeight
+    };
+  }
+
+  function syncAspectRatio(){
+    const swapped = rotation === 90 || rotation === 270;
+    const nativeW = swapped ? sourceVideo.videoHeight : sourceVideo.videoWidth;
+    const nativeH = swapped ? sourceVideo.videoWidth : sourceVideo.videoHeight;
+    aspectRatio = nativeW / nativeH;
+  }
+
+  // Resets the Resize fields back to the video's native (rotation-swapped)
+  // size -- called on load and whenever rotation changes, since a 90°
+  // rotation swaps which side is longer and any custom resize typed for
+  // the old orientation wouldn't make sense in the new one.
+  function resetResizeToNative(){
+    const swapped = rotation === 90 || rotation === 270;
+    resizeWidthInput.value = swapped ? sourceVideo.videoHeight : sourceVideo.videoWidth;
+    resizeHeightInput.value = swapped ? sourceVideo.videoWidth : sourceVideo.videoHeight;
+  }
+
+  function outputDims(){
+    return crop ? { width: crop.w, height: crop.h } : transformedDims();
+  }
+
+  // Draws the full rotated/flipped/scaled frame (no crop) -- canvas must
+  // already be sized to transformedDims().
+  function drawFullTransform(video, canvas, ctx){
+    const swapped = rotation === 90 || rotation === 270;
+    const preW = swapped ? canvas.height : canvas.width;
+    const preH = swapped ? canvas.width : canvas.height;
+
+    ctx.save();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(rotation * Math.PI / 180);
+    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    ctx.drawImage(video, -preW / 2, -preH / 2, preW, preH);
+    ctx.restore();
+  }
+
+  const stageCanvas = document.createElement('canvas');
+  const stageCtx = stageCanvas.getContext('2d');
+
+  // Export's per-frame draw: render the full transform to a same-sized
+  // scratch canvas, then copy just the cropped region onto the (possibly
+  // smaller) output canvas. When there's no crop this is equivalent to
+  // drawFullTransform straight onto canvas.
+  function drawExportFrame(video, canvas, ctx){
+    const td = transformedDims();
+    stageCanvas.width = td.width;
+    stageCanvas.height = td.height;
+    drawFullTransform(video, stageCanvas, stageCtx);
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (crop){
+      ctx.drawImage(stageCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
+    } else {
+      ctx.drawImage(stageCanvas, 0, 0, canvas.width, canvas.height);
+    }
+  }
+
+  function drawCropOverlay(){
+    clearOverlay();
+    if (!crop) return;
+    octx.save();
+    octx.fillStyle = 'rgba(0,0,0,0.45)';
+    octx.fillRect(0, 0, overlay.width, crop.y);
+    octx.fillRect(0, crop.y + crop.h, overlay.width, overlay.height - crop.y - crop.h);
+    octx.fillRect(0, crop.y, crop.x, crop.h);
+    octx.fillRect(crop.x + crop.w, crop.y, overlay.width - crop.x - crop.w, crop.h);
+    octx.restore();
+    Haven.strokeHalo(octx, overlay.width, () => { octx.beginPath(); octx.rect(crop.x, crop.y, crop.w, crop.h); }, strokeColor);
+  }
+
+  function renderPreview(){
+    // Guarded the same way as every video tool sharing wireVideoControls --
+    // export drives sourceVideo's own seek/play internally, which would
+    // otherwise also fire this callback and resize the canvas back to
+    // transformedDims() mid-export, silently dropping the crop from the
+    // exported file (a real bug that shipped once already, see the export
+    // handler below).
+    if (!hasVideo || exporting) return;
+    const td = transformedDims();
+    previewCanvas.width = td.width;
+    previewCanvas.height = td.height;
+    overlay.width = td.width;
+    overlay.height = td.height;
+    drawFullTransform(sourceVideo, previewCanvas, pctx);
+    drawCropOverlay();
+  }
+
+  // ---------- crop mode switching (ratio presets) ----------
+  // The main preset button always selects its landscape ratio (and resets
+  // its own orientation back to landscape, even if it was left in portrait
+  // from an earlier visit). The small orientation-btn next to it is a real
+  // toggle -- click flips that preset between landscape and portrait,
+  // selecting it as active either way. Same recipe as Image Transform.
+  function selectCropPreset(btn){
+    cropButtons.forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  cropButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      selectCropPreset(btn);
+      btn.dataset.portrait = 'false';
+      if (btn.dataset.labelLandscape) btn.textContent = btn.dataset.labelLandscape;
+      cropRatio = btn.dataset.ratio === 'free' ? null : parseFloat(btn.dataset.ratio);
+    });
+  });
+
+  document.querySelectorAll('#cropModes .orientation-btn').forEach(toggleBtn => {
+    toggleBtn.addEventListener('click', () => {
+      const presetBtn = toggleBtn.previousElementSibling;
+      const goingPortrait = presetBtn.dataset.portrait !== 'true';
+      selectCropPreset(presetBtn);
+      presetBtn.dataset.portrait = goingPortrait ? 'true' : 'false';
+      presetBtn.textContent = goingPortrait ? presetBtn.dataset.labelPortrait : presetBtn.dataset.labelLandscape;
+      cropRatio = goingPortrait ? parseFloat(presetBtn.dataset.ratioPortrait) : parseFloat(presetBtn.dataset.ratio);
+    });
+  });
+
+  // Mirrors the current crop box's size into the width/height fields, so
+  // they always reflect whatever's actually drawn on the canvas -- whether
+  // that came from a hand drag, a position button, or the fields
+  // themselves. Sets .value directly, so this never fires the fields' own
+  // 'input' listener and loops back on itself.
+  function syncCropSizeInputs(box){
+    cropWidthInput.value = Math.round(box.w);
+    cropHeightInput.value = Math.round(box.h);
+  }
+
+  // Whenever crop is cleared out from under the fields (rotate, resize, or
+  // the Clear crop button), the width/height fields should stop showing the
+  // now-stale old crop size -- reset them to the full current frame, same
+  // as Image Transform's own fields always reflecting the full canvas size
+  // once there's no pending selection.
+  function resetCropSizeFieldsToFull(){
+    cropWidthInput.value = overlay.width;
+    cropHeightInput.value = overlay.height;
+  }
+
+  // ---------- crop quick-position buttons ----------
+  // Reuses whatever size is already set (drawn by hand, or set by an
+  // earlier position click) as long as it still fits the currently-selected
+  // ratio -- a position button only *moves* a selection, it doesn't resize
+  // it. A fresh default size (ratio-maximized, or 60% of the frame for
+  // Free) only kicks in when there's no crop yet, or the ratio changed.
+  function positionCropBox(anchor){
+    if (!hasVideo) return;
+    let w, h;
+    const sizeStillValid = crop && (!cropRatio || Math.abs((crop.w / crop.h) - cropRatio) < 0.01);
+    if (sizeStillValid){
+      w = crop.w;
+      h = crop.h;
+    } else if (cropRatio){
+      w = overlay.width;
+      h = w / cropRatio;
+      if (h > overlay.height){ h = overlay.height; w = h * cropRatio; }
+    } else {
+      w = overlay.width * 0.6;
+      h = overlay.height * 0.6;
+    }
+    const x = anchor.includes('left') ? 0 : anchor.includes('right') ? overlay.width - w : (overlay.width - w) / 2;
+    const y = anchor.includes('top') ? 0 : anchor.includes('bottom') ? overlay.height - h : (overlay.height - h) / 2;
+    crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    drawCropOverlay();
+    syncCropSizeInputs(crop);
+    previewCanvas.focus();
+  }
+
+  positionButtons.forEach(btn => {
+    btn.addEventListener('click', () => positionCropBox(btn.dataset.anchor));
+  });
+
+  // ---------- crop custom size ----------
+  // Sets an exact pixel-size crop directly, skipping drag/position
+  // entirely. Keeps the existing position if one's already set (clamped to
+  // the new size), otherwise centers it. Runs live on every keystroke, no
+  // previewCanvas.focus() here since stealing focus back mid-keystroke
+  // would knock the user out of the field they're still typing in.
+  function applyCropSizeFromInputs(){
+    if (!hasVideo) return;
+    const w = Math.min(parseInt(cropWidthInput.value, 10), overlay.width);
+    const h = Math.min(parseInt(cropHeightInput.value, 10), overlay.height);
+    if (!(w > 0) || !(h > 0)) return;
+    const x = crop ? Math.max(0, Math.min(crop.x, overlay.width - w)) : (overlay.width - w) / 2;
+    const y = crop ? Math.max(0, Math.min(crop.y, overlay.height - h)) : (overlay.height - h) / 2;
+    crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    drawCropOverlay();
+  }
+
+  cropWidthInput.addEventListener('input', applyCropSizeFromInputs);
+  cropHeightInput.addEventListener('input', applyCropSizeFromInputs);
+  setCropSizeBtn.addEventListener('click', () => {
+    applyCropSizeFromInputs();
+    previewCanvas.focus();
+  });
+
+  // ---------- number-input steppers ----------
+  // Custom +/- buttons standing in for the native spin arrows (hidden in
+  // shell.css since their glyph can't be recolored). Dispatches a real
+  // 'input' event after changing the value, so each field's own existing
+  // 'input' listener fires exactly as if the number had been typed.
+  function stepValue(input, delta, max){
+    const current = parseInt(input.value, 10);
+    let next = (isNaN(current) ? 0 : current) + delta;
+    const min = parseInt(input.min, 10);
+    if (!isNaN(min) && next < min) next = min;
+    if (typeof max === 'number' && next > max) next = max;
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // Holding a stepper button down repeats the step instead of requiring one
+  // click per pixel. See Image Transform's own copy of this helper for the
+  // full reasoning on didRepeat/pointerdown vs click.
+  function wireStepperHold(button, stepFn){
+    let holdTimeout = null;
+    let holdInterval = null;
+    let didRepeat = false;
+    function stop(){
+      clearTimeout(holdTimeout);
+      clearInterval(holdInterval);
+      holdTimeout = null;
+      holdInterval = null;
+    }
+    button.addEventListener('pointerdown', e => {
+      if (button.disabled || e.button > 0) return;
+      didRepeat = false;
+      holdTimeout = setTimeout(() => {
+        holdInterval = setInterval(() => { didRepeat = true; stepFn(); }, 80);
+      }, 400);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => button.addEventListener(evt, stop));
+    button.addEventListener('click', () => {
+      if (didRepeat){ didRepeat = false; return; }
+      stepFn();
+    });
+  }
+
+  wireStepperHold(cropWidthDownBtn, () => stepValue(cropWidthInput, -1, overlay.width));
+  wireStepperHold(cropWidthUpBtn, () => stepValue(cropWidthInput, 1, overlay.width));
+  wireStepperHold(cropHeightDownBtn, () => stepValue(cropHeightInput, -1, overlay.height));
+  wireStepperHold(cropHeightUpBtn, () => stepValue(cropHeightInput, 1, overlay.height));
+  wireStepperHold(resizeWidthDownBtn, () => stepValue(resizeWidthInput, -1));
+  wireStepperHold(resizeWidthUpBtn, () => stepValue(resizeWidthInput, 1));
+  wireStepperHold(resizeHeightDownBtn, () => stepValue(resizeHeightInput, -1));
+  wireStepperHold(resizeHeightUpBtn, () => stepValue(resizeHeightInput, 1));
+
+  // ---------- crop dragging (overlay always matches the live preview's
+  // own transformedDims(), so drag coordinates map 1:1 onto what's shown) ----------
+  let isDragging = false;
+  let dragStart = null;
+  let lastDragBox = null;
+
+  function clearOverlay(){ octx.clearRect(0, 0, overlay.width, overlay.height); }
+
+  function getOverlayPos(e){
+    const rect = overlay.getBoundingClientRect();
+    const scaleX = overlay.width / rect.width;
+    const scaleY = overlay.height / rect.height;
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  // Builds a bounding box from start->current, then (if a ratio is locked)
+  // stretches the shorter side to match it, anchored at the drag's own
+  // start corner so the box still grows in the direction being dragged.
+  function boxFromDrag(start, current){
+    let x0 = Math.min(start.x, current.x), y0 = Math.min(start.y, current.y);
+    let w = Math.abs(current.x - start.x), h = Math.abs(current.y - start.y);
+    if (cropRatio){
+      const wantH = w / cropRatio;
+      if (wantH > h){ w = h * cropRatio; } else { h = wantH; }
+      x0 = current.x < start.x ? start.x - w : start.x;
+      y0 = current.y < start.y ? start.y - h : start.y;
+    }
+    x0 = Math.max(0, Math.min(x0, overlay.width - w));
+    y0 = Math.max(0, Math.min(y0, overlay.height - h));
+    return { x: x0, y: y0, w, h };
+  }
+
+  function drawCropDragPreview(box){
+    clearOverlay();
+    Haven.strokeHalo(octx, overlay.width, () => { octx.beginPath(); octx.rect(box.x, box.y, box.w, box.h); }, strokeColor);
+  }
+
+  function onDown(e){
+    if (!hasVideo) return;
+    e.preventDefault();
+    isDragging = true;
+    lastDragBox = null;
+    dragStart = getOverlayPos(e);
+  }
+  function onMove(e){
+    if (!isDragging) return;
+    e.preventDefault();
+    lastDragBox = boxFromDrag(dragStart, getOverlayPos(e));
+    drawCropDragPreview(lastDragBox);
+    syncCropSizeInputs(lastDragBox);
+  }
+  function onUp(e){
+    if (!isDragging) return;
+    isDragging = false;
+    if (lastDragBox && lastDragBox.w > 4 && lastDragBox.h > 4){
+      crop = {
+        x: Math.round(lastDragBox.x), y: Math.round(lastDragBox.y),
+        w: Math.round(lastDragBox.w), h: Math.round(lastDragBox.h)
+      };
+      previewCanvas.focus(); // so arrow keys can nudge the selection right away
+    }
+    drawCropOverlay();
+  }
+
+  // #overlay has pointer-events:none (shell.css) -- it's a purely visual
+  // layer, same as redact/transform's own overlays. Drag listeners attach
+  // to the canvas underneath it instead.
+  previewCanvas.addEventListener('mousedown', onDown);
+  window.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  previewCanvas.addEventListener('touchstart', onDown, { passive: false });
+  previewCanvas.addEventListener('touchmove', onMove, { passive: false });
+  window.addEventListener('touchend', onUp);
+
+  // Arrow keys nudge the current crop by 5px (or 1px with Shift, for fine
+  // adjustment), clamped to the frame bounds. Only active once a crop
+  // exists -- otherwise arrow keys do nothing special here.
+  const NUDGE_STEP = 5, NUDGE_STEP_FINE = 1;
+  previewCanvas.addEventListener('keydown', e => {
+    if (!crop) return;
+    const deltas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+    const d = deltas[e.key];
+    if (!d) return;
+    e.preventDefault();
+    const step = e.shiftKey ? NUDGE_STEP_FINE : NUDGE_STEP;
+    crop.x = Math.max(0, Math.min(crop.x + d[0] * step, overlay.width - crop.w));
+    crop.y = Math.max(0, Math.min(crop.y + d[1] * step, overlay.height - crop.h));
+    drawCropOverlay();
+  });
+
+  clearCropBtn.addEventListener('click', () => {
+    crop = null;
+    clearOverlay();
+    renderPreview();
+    resetCropSizeFieldsToFull();
+    previewCanvas.focus();
+  });
+
+  // ---------- rotate / flip / resize ----------
+  rotateButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      rotateButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      rotation = parseInt(btn.dataset.rotate, 10);
+      // A 90°/270° rotation swaps width and height, which invalidates any
+      // existing crop (defined in the OLD transformedDims() coordinate
+      // space) and any custom resize (typed for the old orientation).
+      crop = null;
+      syncAspectRatio();
+      resetResizeToNative();
+      renderPreview();
+      resetCropSizeFieldsToFull();
+    });
+  });
+
+  flipHBtn.addEventListener('click', () => {
+    flipH = !flipH;
+    flipHBtn.classList.toggle('active');
+    renderPreview();
+  });
+  flipVBtn.addEventListener('click', () => {
+    flipV = !flipV;
+    flipVBtn.classList.toggle('active');
+    renderPreview();
+  });
+
+  // Same lock-aspect recipe as Image Transform's own Resize fields.
+  // Resizing changes transformedDims(), which invalidates any existing
+  // crop the same way rotating does.
+  resizeWidthInput.addEventListener('input', () => {
+    if (lockAspect.checked){
+      const w = parseInt(resizeWidthInput.value, 10);
+      if (w > 0) resizeHeightInput.value = Math.round(w / aspectRatio);
+    }
+    crop = null;
+    renderPreview();
+    resetCropSizeFieldsToFull();
+  });
+  resizeHeightInput.addEventListener('input', () => {
+    if (lockAspect.checked){
+      const h = parseInt(resizeHeightInput.value, 10);
+      if (h > 0) resizeWidthInput.value = Math.round(h * aspectRatio);
+    }
+    crop = null;
+    renderPreview();
+    resetCropSizeFieldsToFull();
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber,
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider'),
+    onFrame: renderPreview
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      crop = null;
+      cropRatio = null;
+      rotation = 0;
+      flipH = false;
+      flipV = false;
+      rotateButtons.forEach(b => b.classList.remove('active'));
+      rotateButtons[0].classList.add('active');
+      flipHBtn.classList.remove('active');
+      flipVBtn.classList.remove('active');
+      cropButtons.forEach(b => b.classList.remove('active'));
+      cropButtons[0].classList.add('active'); // "Free"
+      document.querySelectorAll('#cropModes .mode-btn[data-ratio-portrait]').forEach(b => {
+        b.dataset.portrait = 'false';
+        if (b.dataset.labelLandscape) b.textContent = b.dataset.labelLandscape;
+      });
+      syncAspectRatio();
+      resetResizeToNative();
+      cropWidthInput.value = sourceVideo.videoWidth;
+      cropHeightInput.value = sourceVideo.videoHeight;
+      sourceVideo.currentTime = 0;
+
+      dropzone.style.display = 'none';
+      canvasStack.classList.add('active');
+      videoControls.classList.add('active');
+      scrubber.value = 0;
+      cropFieldset.disabled = false;
+      resizeFieldset.disabled = false;
+      rotateFieldset.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = '';
+      previewCanvas.setAttribute('aria-label', `Video preview, ${sourceVideo.videoWidth} by ${sourceVideo.videoHeight} pixels. Drag to select a crop area, then use arrow keys to nudge it.`);
+      Haven.setLocalBytes(file.size);
+    };
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    canvasStack.classList.remove('active');
+    videoControls.classList.remove('active');
+    dropzone.style.display = 'flex';
+    cropFieldset.disabled = true;
+    resizeFieldset.disabled = true;
+    rotateFieldset.disabled = true;
+    [chooseAnotherBtn, exportBtn].forEach(el => el.disabled = true);
+    exportStatus.textContent = '';
+    fileInput.value = '';
+  });
+
+  // ---------- export ----------
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportStatus.textContent = 'Rendering… this takes about as long as the clip itself.';
+
+    // recordCanvasFromVideo seeks/plays sourceVideo internally, which would
+    // also fire renderPreview via wireVideoControls and resize previewCanvas
+    // back to transformedDims() (losing the crop) mid-export -- the
+    // `exporting` guard in renderPreview() is what stops that. Shipped
+    // without an equivalent guard once before: exported files silently came
+    // out uncropped, full-frame size.
+    exporting = true;
+    try {
+      const dims = outputDims();
+      previewCanvas.width = dims.width;
+      previewCanvas.height = dims.height;
+
+      const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, previewCanvas, pctx, {
+        drawFrame: drawExportFrame
+      });
+      exporting = false;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (transformed).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+      renderPreview();
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't export that video. Try a different file.";
+    } finally {
+      exporting = false;
+      exportBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/image-adjust">
+<title>adjust image brightness, contrast & saturation free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to adjust an image's brightness, contrast, and saturation. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="adjust image brightness, contrast & saturation online free, no upload | haven toolbox">
+<meta property="og:description" content="Adjust an image's brightness, contrast, and saturation for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/image-adjust/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Adjust</h1>
+
+    <fieldset>
+      <legend>Adjust</legend>
+      <div class="field" id="brightnessField" style="margin-top:10px;">
+        <label>Brightness <span id="brightnessOut">0%</span></label>
+        <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="contrastField" style="margin-top:10px;">
+        <label>Contrast <span id="contrastOut">0%</span></label>
+        <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="saturationField" style="margin-top:10px;">
+        <label>Saturation <span id="saturationOut">0%</span></label>
+        <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="autoAdjustBtn" disabled>Auto adjust</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <div class="history-row">
+        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+        </button>
+        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+        </button>
+      </div>
+      <button class="btn" id="resetBtn" disabled>Reset image</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new image</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
+      <div class="drop-title">Drop your image here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div id="canvasWrap" class="wide"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Adjust an image's brightness, contrast, and saturation right in your browser, for free. Drag a slider to preview the change live, and it applies as soon as you release it. Undo, redo, or reset the image at any point. Nothing ever leaves your device.</p>
+    <p>Each slider runs from -100 to +100, with 0 as the untouched original -- no separate "Apply" button, since releasing a slider (or pressing an arrow key while it's focused) commits that adjustment on its own. "Auto adjust" builds a brightness histogram from the image, clips the darkest and lightest outliers, and works out brightness/contrast values that stretch the image toward using more of its available tonal range -- the same basic idea behind an auto-levels feature in a full photo editor.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>What does the "Auto adjust" button do?</summary>
+      <p>It builds a brightness histogram from the image, clips the darkest and lightest 0.5% of pixels as outliers, and calculates brightness and contrast values that stretch the image toward using more of its available tonal range. It's a quick starting point -- you can still fine-tune the sliders afterward.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What does a value of 0 mean on the sliders?</summary>
+      <p>0 is the untouched original -- no brightness, contrast, or saturation change applied. Positive values increase that property; negative values decrease it, down to -100 for fully desaturated (in the saturation slider's case) or a much darker/flatter image (for brightness/contrast).</p>
+    </details>
+    <details class="faq-item">
+      <summary>Do I need to click an "Apply" button to save a slider change?</summary>
+      <p>No -- releasing a slider (or finishing a keyboard nudge while it's focused) commits that adjustment automatically. Undo and redo step back and forth through each committed change, and "Reset image" jumps straight back to the original.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I undo an adjustment after applying it?</summary>
+      <p>Yes -- every committed slider change is its own undo-able step. Use the undo/redo buttons to move through your edit history, or reset the image entirely to start over from the original file.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-adjust' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-adjust' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox image adjust",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to adjust an image's brightness, contrast, and saturation, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What does the \"Auto adjust\" button do?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It builds a brightness histogram from the image, clips the darkest and lightest 0.5% of pixels as outliers, and calculates brightness and contrast values that stretch the image toward using more of its available tonal range. It's a quick starting point -- you can still fine-tune the sliders afterward." }
+    },
+    {
+      "@type": "Question",
+      "name": "What does a value of 0 mean on the sliders?",
+      "acceptedAnswer": { "@type": "Answer", "text": "0 is the untouched original -- no brightness, contrast, or saturation change applied. Positive values increase that property; negative values decrease it, down to -100 for fully desaturated (in the saturation slider's case) or a much darker/flatter image (for brightness/contrast)." }
+    },
+    {
+      "@type": "Question",
+      "name": "Do I need to click an \"Apply\" button to save a slider change?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No -- releasing a slider (or finishing a keyboard nudge while it's focused) commits that adjustment automatically. Undo and redo step back and forth through each committed change, and \"Reset image\" jumps straight back to the original." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I undo an adjustment after applying it?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- every committed slider change is its own undo-able step. Use the undo/redo buttons to move through your edit history, or reset the image entirely to start over from the original file." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const sliders = [
+    { input: document.getElementById('brightnessSlider'), out: document.getElementById('brightnessOut') },
+    { input: document.getElementById('contrastSlider'), out: document.getElementById('contrastOut') },
+    { input: document.getElementById('saturationSlider'), out: document.getElementById('saturationOut') }
+  ];
+  const [brightnessSlider, contrastSlider, saturationSlider] = sliders.map(s => s.input);
+  const [brightnessOut, contrastOut] = sliders.map(s => s.out);
+
+  const backBtn = document.getElementById('backBtn');
+  const forwardBtn = document.getElementById('forwardBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const autoAdjustBtn = document.getElementById('autoAdjustBtn');
+
+  let hasImage = false;
+  let originalName = 'image';
+
+  // The fixed baseline every slider's value is measured against -- NOT
+  // re-synced on every commit, only when the visible canvas actually
+  // changes to a different checkpoint (undo/redo/reset/a new image loads).
+  // Sliders hold absolute values relative to this baseline, so nudging one
+  // slider after releasing another re-renders BOTH from the same
+  // untouched baseline instead of compounding the first onto the second.
+  const sourceCanvas = document.createElement('canvas');
+  const sourceCtx = sourceCanvas.getContext('2d');
+
+  function syncSourceFromCanvas(){
+    sourceCanvas.width = canvas.width;
+    sourceCanvas.height = canvas.height;
+    sourceCtx.drawImage(canvas, 0, 0);
+  }
+
+  // Tracks the slider values as of the last commit, so a 'change' event
+  // that didn't actually move any value (e.g. clicking a slider without
+  // dragging it) doesn't push a redundant no-op history entry. Reset
+  // alongside the sliders themselves -- both describe "neutral" together.
+  let lastCommitted = { brightness: 0, contrast: 0, saturation: 0 };
+
+  function resetSliders(){
+    sliders.forEach(({ input, out }) => { input.value = 0; out.textContent = '0%'; });
+    lastCommitted = { brightness: 0, contrast: 0, saturation: 0 };
+  }
+
+  function currentValues(){
+    return {
+      brightness: parseInt(brightnessSlider.value, 10),
+      contrast: parseInt(contrastSlider.value, 10),
+      saturation: parseInt(saturationSlider.value, 10)
+    };
+  }
+
+  function valuesEqual(a, b){
+    return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation;
+  }
+
+  const canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
+    backBtn, forwardBtn,
+    onRestore(){
+      syncSourceFromCanvas();
+      resetSliders();
+      syncActionButtons();
+    }
+  });
+
+  // Warns before leaving the page with an edit made but not yet
+  // downloaded. commit() is wrapped once here so every existing call
+  // site marks work dirty again for free, without needing its own flag
+  // update.
+  let downloaded = false;
+  const historyCommit = canvasHistory.commit;
+  canvasHistory.commit = (...args) => { downloaded = false; return historyCommit(...args); };
+  Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
+
+  // Reset/Download only make sense once an edit exists to reset or
+  // download -- gated on canUndo() (true once history has advanced past
+  // the seeded original), not just on an image being loaded.
+  function syncActionButtons(){
+    const can = canvasHistory.canUndo();
+    resetBtn.disabled = !can;
+    downloadBtn.disabled = !can;
+  }
+
+  // ---------- live preview ----------
+  function currentFilter(){
+    const [b, c, s] = sliders.map(({ input }) => 100 + parseInt(input.value, 10));
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+  }
+
+  function renderPreview(){
+    if (!hasImage) return;
+    ctx.save();
+    ctx.filter = currentFilter();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(sourceCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  // Commits the current live preview into history as one discrete
+  // undo-able step. Sliders are left exactly where the user put them --
+  // they represent absolute values against the fixed sourceCanvas
+  // baseline above, not a delta that needs zeroing after each commit.
+  function commitAdjustment(){
+    const current = currentValues();
+    if (valuesEqual(current, lastCommitted)) return;
+    canvasHistory.commit();
+    lastCommitted = current;
+    syncActionButtons();
+  }
+
+  function updateSliderOutput(input, out){
+    const v = parseInt(input.value, 10);
+    out.textContent = (v > 0 ? '+' : '') + v + '%';
+  }
+
+  sliders.forEach(({ input, out }) => {
+    // 'input' fires on every drag tick for a live preview; 'change' fires
+    // once when the user releases the slider (or completes a keyboard
+    // nudge), which is when the adjustment actually commits -- no separate
+    // Apply button, undo/redo/reset handle everything from here.
+    input.addEventListener('input', () => {
+      updateSliderOutput(input, out);
+      renderPreview();
+    });
+    input.addEventListener('change', commitAdjustment);
+  });
+
+  // ---------- auto adjust ----------
+  function sourcePixels(){
+    return sourceCtx.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height).data;
+  }
+
+  // Classic auto-levels: build a luminance histogram off the fixed
+  // baseline (sourceCanvas, not the live-previewed canvas), clip the
+  // darkest/lightest 0.5% as outliers, then compute brightness/contrast
+  // values that nudge the image toward using more of 0-255. Heuristic,
+  // not an exact stretch-to-full-range solve -- real auto-enhance tools
+  // are tuned by eye the same way, not derived from a closed-form formula.
+  function computeAutoLevels(){
+    const data = sourcePixels();
+    const hist = new Array(256).fill(0);
+    let sum = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4){
+      const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      hist[lum]++;
+      sum += lum;
+      count++;
+    }
+    const avg = sum / count;
+    const loCut = count * 0.005, hiCut = count * 0.995;
+    let running = 0, lo = 0, hi = 255;
+    for (let v = 0; v < 256; v++){
+      running += hist[v];
+      if (running >= loCut){ lo = v; break; }
+    }
+    running = 0;
+    for (let v = 0; v < 256; v++){
+      running += hist[v];
+      if (running >= hiCut){ hi = v; break; }
+    }
+    if (hi <= lo){ lo = 0; hi = 255; }
+
+    const range = hi - lo;
+    const desiredRange = 255 * 0.92;
+    const contrast = Math.max(-100, Math.min(100, Math.round((desiredRange / Math.max(range, 1) - 1) * 100)));
+    const brightness = Math.max(-100, Math.min(100, Math.round((128 - avg) * 0.5)));
+    return { brightness, contrast };
+  }
+
+  autoAdjustBtn.addEventListener('click', () => {
+    if (!hasImage) return;
+    const { brightness, contrast } = computeAutoLevels();
+    brightnessSlider.value = brightness;
+    contrastSlider.value = contrast;
+    updateSliderOutput(brightnessSlider, brightnessOut);
+    updateSliderOutput(contrastSlider, contrastOut);
+    renderPreview();
+    commitAdjustment();
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('image/')) return;
+    originalName = Haven.baseName(file.name);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      console.error(`Couldn't decode image: ${file.name}`);
+      URL.revokeObjectURL(url);
+      alert("Couldn't load that image. Try a different file or format.");
+    };
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      canvas.setAttribute('aria-label', `Image preview, ${img.naturalWidth} by ${img.naturalHeight} pixels`);
+
+      syncSourceFromCanvas();
+      canvasHistory.init();
+      hasImage = true;
+      resetSliders();
+
+      dropzone.style.display = 'none';
+      canvasWrap.classList.add('active');
+      chooseAnotherBtn.disabled = false;
+      autoAdjustBtn.disabled = false;
+      syncActionButtons();
+      sliders.forEach(({ input }) => input.disabled = false);
+      Haven.setLocalBytes(file.size);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  resetBtn.addEventListener('click', () => {
+    canvasHistory.resetToFirst();
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasImage = false;
+    canvasHistory.clear();
+    resetSliders();
+    canvasWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    [resetBtn, chooseAnotherBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
+    sliders.forEach(({ input }) => input.disabled = true);
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (adjusted).png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

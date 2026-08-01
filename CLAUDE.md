@@ -1,28 +1,83 @@
-# loopback — project context
+# haven toolbox — project context
 
-A small static site of free, client-side-only image tools: **redact** (blur/pixelate/blackout),
-**compress**, **convert**, **merge**, **transform** (crop/resize/rotate/flip), **adjust**
-(brightness/contrast/saturation), and **watermark** (text/logo overlay). The core promise is
-that nothing is ever uploaded to a server — everything runs in the browser. That promise
-should stay true through any future changes.
+A small static site of free, client-side-only **image**, **audio**, and **video** tools. Image:
+**redact** (blur/pixelate/blackout), **compress**, **convert**, **merge**, **transform**
+(crop/resize/rotate/flip), **adjust** (brightness/contrast/saturation), and **watermark**
+(text/logo overlay) -- image tool names all carry an "Image " prefix (Image Adjust, Image
+Compress, etc.) to match audio/video's own naming. Audio: **Audio Edit** (trim/fade/volume),
+**Audio Convert** (WAV/MP3), **Audio Merge**. Video: **Video Extract** (grab a still frame),
+**Video Trim**, **Video Transform** (crop/rotate/flip/scale), **Video Adjust**,
+**Video Watermark**, **Video GIF**, **Video Merge**. The core promise is that nothing is ever uploaded to a server — everything runs in
+the browser. That promise should stay true through any future changes.
+
+**The site was called "loopback" until 2026-07-22, then renamed to "haven"** — the user liked
+loopback but found two existing, unrelated products already using the name (see the old
+`project_loopback_name_conflict` memory note). Haven was picked over more literal options
+("Quiet Toolbox," "Local Toolbox," etc., which the user felt read as generic/techbro) for
+matching the site's actual function — a safe place things come to rest, nothing that arrives
+ever leaves — rather than just describing it. The rename touched every `<title>`/`og:title`/
+JSON-LD `"name"`, the `window.Loopback` → `window.Haven` JS namespace (so every
+`Loopback.render*`/`.baseName`/etc. call site-wide became `Haven.*`), the wordmark markup, and
+all body copy. The wordmark lost its old two-color "loop"/"back" span split in the process
+(nothing in "haven" splits the same way) — it's solid `--accent` color with the standard
+heading text-shadow now, matching every other heading on the site instead of being its own
+two-tone exception. If the site is renamed again later, grep for `Haven`/`haven` the same way
+this rename grepped for `Loopback`/`loopback` — nothing case-sensitive should be missed if
+both cases are swept separately.
+
+**"haven" alone was then extended to "haven toolbox"** — plain "haven" tested too vague on its
+own as a product name once actually in use. Notably, "Toolbox" as a standalone name was
+explicitly rejected during the loopback→haven rename (see above — "Quiet Toolbox"/"Local
+Toolbox" read as generic/techbro on their own); appending it to "haven" rather than using it
+alone sidesteps that problem, since "haven toolbox" still leads with the distinctive part.
+**This was an extension, not a full rename**: the domain (`haven.ydnim.com`), the
+`window.Haven` JS namespace and every `Haven.*` call site, and every internal id/file path
+(`tools/image-adjust/`, `id: 'image-adjust'`, etc.) all stayed exactly as they were — none of
+those are user-facing brand text, so none of them needed to change just because the displayed
+name grew a second word. What DID change: every `<title>`/`og:title`/JSON-LD `"name"` (the
+`| haven` suffix became `| haven toolbox`; JSON-LD names like `"haven image adjust"` became
+`"haven toolbox image adjust"`), the wordmark markup (still solid `--accent` color, same
+treatment as the loopback→haven rename settled on, just longer text now), the footer
+copyright line, and every body-copy sentence that names the site directly on the homepage and
+the three legal pages. A few of those sentences needed rewording rather than a literal
+find-replace, since "haven" + "toolbox" appearing back-to-back with "toolbox" or "tools"
+already in the sentence read redundant (homepage's "haven is a small toolbox of..." → "haven
+toolbox is a small collection of..."; terms' "All of haven's tools are free to use." → "haven
+toolbox's tools" read wrong, rewritten as "Everything in haven toolbox is free to use.").
+Casual references to "haven" as informal shorthand elsewhere in this file (e.g. "the same
+checklist applies to any project" a few lines below) were deliberately left alone — this
+document tracking exact brand text precisely doesn't mean every mention of the project by
+name here has to spell out the full display name every time.
 
 ## Structure
 
 ```
-index.html          homepage
+index.html          homepage (renders a categorized Image/Audio/Video grid, see below)
 shell.css            shared design tokens + shared component styles
 shell.js              shared header/footer rendering + the TOOLS list
+vendor/               shared third-party libraries used by 2+ tools (lame.min.js)
 tools/
-  redact/index.html
-  compress/index.html
-  convert/index.html
-  merge/index.html
-  transform/index.html
-  adjust/index.html
-  watermark/index.html
+  image-redact/index.html
+  image-compress/index.html
+  image-convert/index.html
+  image-merge/index.html
+  image-transform/index.html
+  image-adjust/index.html
+  image-watermark/index.html
+  audio-editor/index.html
+  audio-convert/index.html
+  audio-merge/index.html
+  extract-frame/index.html
+  video-trim/index.html
+  video-transform/index.html
+  video-adjust/index.html
+  video-watermark/index.html
+  video-to-gif/index.html
+    vendor/       self-hosted gif.js + its worker script (not shared -- see Open items)
+  video-merge/index.html
 privacy/index.html
 terms/index.html
-credits/index.html
+about/index.html      about the site + credits (fonts, outside code) -- see Open items
 robots.txt / sitemap.xml   contain a PLACEHOLDER domain — replace before going live
 ```
 
@@ -33,17 +88,36 @@ solo project that may eventually carry ads.
 `index.html` pattern (was flat `tools/redact.html`, `privacy.html`, etc. before). Every
 static host (Netlify, Vercel, Cloudflare Pages, GitHub Pages, plain Apache/nginx) serves the
 `index.html` inside a folder automatically when you visit that folder's path, no rewrite
-rules or host-specific config needed — that's what makes `/tools/redact` and `/privacy` work
+rules or host-specific config needed — that's what makes `/tools/image-redact` and `/privacy` work
 as clean URLs with no `.html` in the address bar (matching sites like cobalt.tools). This
 means every internal link site-wide (shell.js's `TOOLS` array, the wordmark href, the footer
 privacy/terms/credits links, `sitemap.xml`) points at the extensionless folder path, not a
 `.html` file. It also means every page's relative path back to the shared `shell.css`/
 `shell.js` is one level deeper than the page's apparent URL depth suggests — e.g.
-`tools/redact/index.html` is two directories below the site root, so it loads
+`tools/image-redact/index.html` is two directories below the site root, so it loads
 `../../shell.css`, not `../shell.css`; `privacy/index.html` is one level down, so it's
 `../shell.css`, not the homepage's bare `shell.css`. If you add a new page, follow this
 pattern (`newpage/index.html`, not `newpage.html`) and count directory depth carefully when
-wiring up its `<link>`/`<script>` tags and its `root` param in the `Loopback.render*` calls.
+wiring up its `<link>`/`<script>` tags and its `root` param in the `Haven.render*` calls.
+
+**The site is live on DreamHost (Apache) at `haven.ydnim.com`, a subdomain of the user's
+existing `ydnim.com`.** A folder request being served as clean, extensionless is automatic on
+every static host with no config, as noted above — but Apache's own default behavior is to
+301-redirect a bare folder request (`/tools/image-adjust`) to add a trailing slash
+(`/tools/image-adjust/`) *before* serving it, so the address bar shows the slash unless told
+otherwise. The project's root `.htaccess` suppresses that:
+- `DirectorySlash Off` stops the redirect — **but this alone does not serve the folder's
+  `index.html`**. Shipped once without realizing that, and it broke the live site: every tool
+  link fell through to Apache's `mod_autoindex` (a raw directory listing) instead of the page,
+  since nothing was left telling Apache what to actually serve for the slash-less request.
+- The fix is an explicit `RewriteRule` that internally rewrites the bare folder request to
+  that folder's own `index.html` (no visible redirect, URL stays clean) — that's the part that
+  actually serves content; `DirectorySlash Off` on its own only removes the redirect.
+- A second rule 301-redirects the trailing-slash form *to* the clean version, so the same page
+  doesn't live at two URLs (a minor duplicate-content SEO issue otherwise).
+- This can't be tested against the local dev server (`python -m http.server`, no Apache), so
+  any future `.htaccess` change needs verification on the real DreamHost deploy, not just
+  reasoning about what Apache directives are supposed to do.
 
 **Important:** every page loads its shared `shell.css`/`shell.js` via relative paths sized
 to its own folder depth (see above). A page will NOT render correctly opened in isolation
@@ -90,11 +164,11 @@ to its own folder depth (see above). A page will NOT render correctly opened in 
   the narrow, do-it-now version of the fuller "clean up" checklist below — run it right when
   something new is added, without waiting for a full cleanup pass. The general principle is
   "check a new file against existing similar files," not specifically about pages — it just
-  happens that pages are the unit loopback adds.
+  happens that pages are the unit haven adds.
 - **"Clean up" / "consolidate" is a standing request covering CSS, HTML, *and* JavaScript** —
   a short ask like "clean up the CSS" or "consolidate things" should trigger all of the below
   across all three, the same way earlier passes this project went through each one in turn.
-  This isn't unique to loopback — the same checklist applies to any project; "tool pages"
+  This isn't unique to haven — the same checklist applies to any project; "tool pages"
   below just means "the set of pages this particular project has," not something specific to
   the concept of a tool:
   - *Dead selectors/code*: grep every class/id declared in `shell.css` against all HTML/JS to
@@ -111,7 +185,7 @@ to its own folder depth (see above). A page will NOT render correctly opened in 
     blocks as to their `<style>` blocks — if 2+ tool pages independently wire up the same
     behavior (e.g. every tool's dropzone click/keydown/dragover/dragleave/drop handlers were
     identical boilerplate across all four tool pages until consolidated into a shared
-    `Loopback.wireDropzone()` helper in shell.js), extract it. A tool-specific algorithm
+    `Haven.wireDropzone()` helper in shell.js), extract it. A tool-specific algorithm
     (redact's canvas blur/pixelate math, compress's PNG encoder) stays local — only genuinely
     repeated *plumbing* moves to shell.js, same principle as CSS.
   - *Naming clarity*: class/id/token/function/variable names that are confusing, stale, or
@@ -181,23 +255,28 @@ to its own folder depth (see above). A page will NOT render correctly opened in 
 - Nav/tool cards use per-tool pastel tint classes (`tint-pink` / `tint-mint` / `tint-sky` /
   `tint-peach` / `tint-lemon` / `tint-purple`) driven by a `tint` field on each entry in
   `shell.js`'s `TOOLS` array.
-- **`TOOLS` is ordered alphabetically by name, with tint assigned by a fixed 6-color cycle
-  starting from pink** — pink(~319°) → peach(~33°) → lemon(~48°) → mint(~155°) → sky(~200°) →
-  purple(~285°), CYCLING back to pink once a 7th+ tool is added, rather than inventing a
-  7th/8th/etc. color. Pink leads the cycle by explicit user choice (judged to simply look
-  best going first), not because it's the "natural" hue-order start — the rest of the cycle
-  still runs in the same rotation as before, just starting from a different point on the
-  wheel. Current 7-tool mapping: Adjust=pink, Compress=peach, Convert=lemon, Merge=mint,
-  Redact=sky, Transform=purple, Watermark=pink (cycled). Tints are still not permanently tied
-  to a specific tool (redact isn't "the pink one" anymore, transform is) — this drives both
-  the homepage grid and every tool page's "other tools" row, since both read from the same
-  array.
-  **When adding a future tool**: re-sort `TOOLS` alphabetically by name first (inserting the
-  new tool wherever it lands), THEN reassign every entry's `tint` = the 6-color cycle (pink
-  first) by array position (position 7 = position 1's color, position 8 = position 2's,
-  etc.) — this means tools already in the array can and will change color when a new one is
-  inserted earlier in the alphabet; that's expected, not a bug to avoid. Don't just append a
-  new entry with a guessed tint at the end.
+- **`TOOLS` entries also carry a `category` field (`'image'` / `'audio'` / `'video'`), added
+  when audio/video tools shipped.** Each entry is ordered alphabetically by name *within its
+  own category* (not globally), with tint assigned by a fixed 6-color cycle **that restarts at
+  pink for each category** — pink(~319°) → peach(~33°) → lemon(~48°) → mint(~155°) → sky(~200°)
+  → purple(~285°), cycling back to pink once a category's 7th+ tool is added. Pink leads the
+  cycle by explicit user choice (judged to simply look best going first), not because it's the
+  "natural" hue-order start. `Haven.CATEGORIES` (an ordered `{id, label}` list: image, audio,
+  video) drives the homepage's grouped sections — index.html's own script filters `TOOLS` by
+  category and renders each as its own `<section>` with an `.other-tools-label`-styled `<h2>`
+  heading above a `.nav-grid`, skipping any category with zero tools (so audio/video sections
+  simply didn't render at all before their first tool existed). This categorized-grid rendering
+  lives in index.html's own script, not shell.js, since only the homepage needs it (same
+  "genuinely shared vs. tool-local" reuse threshold as everywhere else) — `renderOtherTools`
+  (the per-tool-page footer) deliberately still shows every OTHER tool uncategorized, unchanged,
+  since narrowing it by category wasn't the actual problem being solved (the homepage getting
+  crowded was) and it's a much smaller, simpler list already.
+  **When adding a future tool**: re-sort just that tool's *own category* alphabetically first,
+  THEN reassign every entry's `tint` = the 6-color cycle (pink first) by position **within that
+  category** — this means tools already in the array can and will change color when a new one
+  is inserted earlier in its category's alphabet; that's expected, not a bug to avoid. Tint
+  cycles do not carry across categories (image, audio, and video each restart at pink
+  independently). Don't just append a new entry with a guessed tint at the end.
 - Range sliders use fully custom track/thumb CSS (native browser styling looked like a
   "boring grey bar" and was rejected).
 - **Only weights 400 and 600 are self-hosted** (`fonts/`) — nothing else exists. Requesting
@@ -297,7 +376,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
 - **`--line-height`** (1.5) — every real text element on the site uses this now, not just
   headings. The `line-height:0` on `#canvasWrap`/`#canvasStack` is a deliberate, separate
   exception (an image-wrapping whitespace hack, not text) — don't "fix" those to match.
-- **`--content-width`** (1180px) — the one column-width shared by `main`,
+- **`--content-width`** (1200px) — the one column-width shared by `main`,
   `.other-tools`, and `.site-footer`.
 
 ### Layout rhythm
@@ -344,7 +423,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   assembly + the native `CompressionStream` API) that was tested end-to-end in a Node
   sandbox before shipping — round-trip integrity, real size reduction across quality levels,
   and performance on large images were all verified. It's the `PngEncoder` object inline in
-  `tools/compress/index.html`. If you touch PNG compression again, re-verify with a similar
+  `tools/image-compress/index.html`. If you touch PNG compression again, re-verify with a similar
   test harness rather than assuming a library or algorithm works.
 - **Merging the repeated `:hover`/`:focus-visible` treatment** (`border-color:var(--accent);
   transform:var(--hover-lift); box-shadow:var(--shadow-pop);`, independently declared on
@@ -365,8 +444,10 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   Compress and convert are images-only by design now.
 - **The word "utilities."** Site uses "tools" everywhere — deliberate SEO call (higher
   search volume/intent match than "utilities").
-- **Native `text-decoration:wavy` for multi-colored links** (e.g. the "loopback" wordmark,
-  split into a plain-color "loop" + accent-color "back" span). `text-decoration-color` isn't
+- **Native `text-decoration:wavy` for multi-colored links** (e.g. the wordmark back when the
+  site was still called "loopback," split into a plain-color "loop" + accent-color "back"
+  span — see the rename note below; the wordmark is single-color "haven toolbox" now, but the
+  underline mechanism this drove is still in use). `text-decoration-color` isn't
   inherited by descendants, so each differently-colored span painted its own portion of the
   underline in its own color no matter how the color was forced to match — a real
   cross-browser rendering limitation, not a value that was just set wrong. Replaced with a
@@ -380,13 +461,13 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
 - Unique `<title>` / `<meta description>` / Open Graph tags per page.
 - Exactly **one** true `<h1>` per page — the tool title (or hero heading on the homepage).
   The wordmark/logo is intentionally *not* an h1 (it's a styled `<span>` from
-  `Loopback.renderHeader` in shell.js). Don't reintroduce a second h1.
+  `Haven.renderHeader` in shell.js). Don't reintroduce a second h1.
 - JSON-LD `WebApplication`/`WebSite` structured data on each page.
-- `robots.txt`, `sitemap.xml`, and the homepage's JSON-LD `url` field all contain
-  `your-domain-here.com` as a placeholder — replace with the real domain before deploying.
+- `robots.txt`, `sitemap.xml`, and the homepage's JSON-LD `url` field all point at the real
+  live domain, `https://haven.ydnim.com/`.
 - **Every `<title>`, `<meta property="og:title">`, and JSON-LD `"name"` is all lowercase**
-  (`compress images online free (jpg, png, webp), no upload | loopback`, `"name": "loopback
-  compress"`), matching the wordmark's own deliberately-lowercase styling. Confirmed with the
+  (`compress images online free (jpg, png, webp), no upload | haven toolbox`, `"name": "haven
+  toolbox image compress"`), matching the wordmark's own deliberately-lowercase styling. Confirmed with the
   user that letter case has no effect on search ranking — this is a branding/voice choice, not
   an SEO one. **Scope is deliberately narrow**: `<meta name="description">`, on-page `<h1>`s,
   nav-card names, and all body copy stay in normal sentence/title case, since those are read
@@ -400,6 +481,166 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   Meta descriptions were left alone (character-limited, search-result-facing, not really
   "read" as prose the way on-page text is).
 
+## Contact email is never printed as plain text (bot-scraping defense)
+
+- Privacy/terms' "Questions" section used to print the site owner's real address
+  (`ydnimcom@proton.me`) as a literal string in the page's own HTML — trivial prey for the
+  simple regex-over-static-HTML bots that make up most email harvesting (they don't execute
+  JS, they just grep the page source for an `@`-shaped pattern).
+- **Fix: `Haven.renderContactEmail(el)` (shell.js) builds the address at runtime and injects
+  a real `<a href="mailto:...">`, so the raw HTML delivered by the server never contains it.**
+  The address is stored as a reversed string (`'em.notorp@mocmindy'.split('').reverse()...`)
+  so it doesn't appear as a contiguous, greppable string in shell.js either. Both privacy and
+  terms pages have `<span id="contactEmail"></span>` in place of a literal link, filled in by
+  `Haven.renderContactEmail(document.getElementById('contactEmail'))`.
+- **This can't stop a bot that runs a real browser and reads the rendered DOM** — nothing
+  client-side can, since a human visitor still needs to see and click the real address. It
+  does stop the much larger, much cheaper class of scraper that never executes JavaScript,
+  which is what actually put the address at risk. Verified by fetching the raw page HTML and
+  `shell.js` directly (bypassing JS execution): `proton.me` never appears in either response;
+  the rendered link's `href`/text are correct once the script actually runs.
+- **Calcugator (a sibling site) got the identical fix**, adapted to build the address from
+  character codes instead of a reversed string — same reasoning, different obfuscation
+  mechanic, so neither site's source contains the other's literal technique verbatim.
+
+## Page speed / Core Web Vitals audit
+
+- **Every one of the 21 HTML pages now preloads both self-hosted font
+  files** (`<link rel="preload" href=".../fonts/ibmplexmono-400.woff2"
+  as="font" type="font/woff2" crossorigin>`, same for the 600 weight) right
+  before its own `shell.css` `<link>` — lets the font request start
+  alongside CSS parsing instead of only after shell.css has been parsed and
+  matched against an element, shortening the fallback-face flash before
+  swapping to the real one. Applied via a scripted pass across all 21 files
+  (root / `../` / `../../` depth variants), not 21 individual edits, since
+  the insertion is identical each time. Calcugator (a sibling site) got the
+  identical fix.
+- **`.thumb`-style dynamic images (image-merge, video-merge thumbnails) and
+  Video GIF's `#resultImg` were checked for missing `width`/`height`
+  attributes and found not to be a real problem**: `.thumb` already has a
+  fixed 28x28px CSS box (`object-fit:cover`), so the natural image
+  dimensions never affect layout regardless of the attribute being present;
+  `#resultImg` only appears after a user-triggered export completes, well
+  after initial page load has settled, so it isn't a meaningful
+  Cumulative-Layout-Shift contributor in practice even without a fixed
+  height. Left both alone rather than adding attributes that wouldn't
+  change any actual behavior.
+
+## Title/meta description length audit
+
+- **Reviewed all 21 pages against real search-intent keywords and SERP
+  truncation risk** — titles already front-load their primary keyword
+  consistently ("compress images online free...", "trim video online
+  free...", etc.), no duplicates found. **13 tool pages shared one
+  identical, over-long meta-description tail** ("Runs entirely in your
+  browser: nothing is ever uploaded, no size limits, no signup." — 85
+  chars) — shortened to "Runs entirely in your browser: nothing is ever
+  uploaded, no signup." (67 chars) in one pass across all 13, rather than
+  13 separate edits, since it was one shared phrase. Four pages
+  (image-merge, image-redact, image-watermark, video-merge) still ran over
+  ~155 chars even after that trim (their own lead sentences were long too)
+  and got individually tightened. Two titles (image-adjust, video-adjust,
+  85 real chars) were trimmed by dropping the redundant "online" from
+  "...saturation online free..." Homepage description trimmed from 206 to
+  151 chars for the same reason. All changes are wording-only — no claim
+  changed, just shorter phrasing of the same claim.
+
+## Expanded "About this tool" content + FAQ sections (all 17 tool pages)
+
+- **Every tool page's `.about-section` got a second paragraph of genuinely
+  new, technically-accurate content** (not padding — each one explains a
+  real mechanic specific to that tool's own code, e.g. image-merge's
+  narrowest-width/shortest-height scaling behavior, image-adjust's auto-levels
+  histogram method, the video tools' real-time re-render tradeoff and audio
+  passthrough), plus **a second `.about-section` titled "Frequently asked
+  questions" with exactly 4 `<details class="faq-item">` entries** (first one
+  `open`), plus **a second `<script type="application/ld+json">` block per
+  page with `"@type":"FAQPage"` and 4 matching Q&As**. Same treatment already
+  applied to all 46 Calcugator pages this session — this extends it to
+  Haven's 17: image-redact, image-compress, image-convert, image-merge,
+  image-transform, image-adjust, image-watermark, audio-editor, audio-convert,
+  audio-merge, extract-frame, video-trim, video-transform, video-adjust,
+  video-watermark, video-to-gif, video-merge.
+- **Haven's JSON-LD placement differs from Calcugator's**: Haven's existing
+  WebApplication JSON-LD `<script>` sits right before the tool's own inline
+  logic `<script>`, not at the very end of the file near `</body>` — so the
+  new FAQPage block was inserted between those two, not appended at the end.
+  Get this insertion point wrong and the FAQPage script silently lands inside
+  or after the wrong `<script>` tag.
+- **Every fact came from reading each tool's own actual JS logic first**, not
+  from generic knowledge about what an image/audio/video tool "usually" does —
+  e.g. image-merge's FAQ about resizing only exists because the code's own
+  comment confirmed it scales to the narrowest width/shortest height
+  preserving aspect ratio; the video tools' "why does export take as long as
+  the clip" answers only exist because `Haven.recordCanvasFromVideo` really
+  does re-render in real time rather than transcode faster than playback.
+  Almost every fact was derivable directly from Haven's own source and
+  needed no external citation at all.
+- **Shared writing style/tone constraints carried over from the Calcugator
+  pass**: personable, not ad-copy (per [[feedback_personable_seo_copy]]),
+  stop-slop applied throughout, no forced citations where a fact is just the
+  tool's own documented behavior.
+- **Verified with the same Python file-parsing script developed during the
+  Calcugator pass** (not a live browser check — this project's browser
+  tooling had broken mid-session during Calcugator's verification and was
+  treated as a standing limitation for the rest of the session): confirmed
+  exactly 4 FAQ items and 2 valid JSON-LD script blocks per page, that the
+  second block is a well-formed `FAQPage` with exactly 4 Q&As, that visible
+  `<summary>`/`<p>` FAQ text matches the FAQPage JSON-LD `name`/
+  `acceptedAnswer.text` word-for-word after normalizing whitespace and HTML
+  entities, and that every page's `<details>`/`<section>`/`<script>`/`<div>`/
+  `<p>`/`<summary>` tags balance. **This caught one real bug**: image-merge's
+  visible FAQ content had been added in an earlier pass, but its FAQPage
+  JSON-LD block was never added at all (only 1 of the expected 2 JSON-LD
+  scripts was present) — found and fixed before re-confirming all 17 pages
+  passed clean.
+- **Follow-up citation-completeness check** (the user had just found the
+  same gap on Calcugator and asked whether Haven had it too) — a grep for
+  actual `<a href="https...">` links across all 17 pages turned up zero.
+  Unlike Calcugator, this genuinely wasn't a problem for almost every page:
+  the added content is mostly Haven's own tool mechanics (how the crop
+  overlay math works, why MP4 export can silently fail for one specific
+  track combination, etc.), which doesn't need a citation because it's true
+  by virtue of being a description of this site's own code, not an external
+  claim someone could dispute. **Two pages were real exceptions, both
+  missed the first time through**: Video GIF's about-section stated the GIF
+  format has no audio support "going back to its original 1987
+  specification" with nothing backing the date, and Audio Editor's
+  about-section named LUFS loudness normalization (used by streaming
+  platforms, contrasted with this tool's own peak normalization) with
+  nothing backing that either. Both are specific, checkable external facts,
+  not tool-mechanics — exactly the category that should have gotten a
+  citation the first time. Fixed: Video GIF's 1987 date now links
+  Wikipedia's GIF article (confirmed via WebFetch that it states CompuServe
+  introduced GIF on June 15, 1987); Audio Editor's LUFS mention now links
+  Wikipedia's LUFS article (confirmed it explains LUFS as the loudness
+  standard broadcast and streaming services normalize against). Re-ran the
+  same verification script afterward; all 17 pages still pass.
+
+## Monetization / AdSense
+
+- **haven shares ydnim.com's AdSense account** (see hosting note above) — no separate
+  `ads.txt` needed on haven itself; the root `ydnim.com/ads.txt` already authorizes the
+  shared publisher ID, and Google's crawler falls back to it when a subdomain has none of
+  its own.
+- **Privacy Policy already carries the AdSense-required disclosures**: Google/partner cookies
+  for ad serving and measurement, a link to Google's Ad Settings, and a link to Google's
+  partner sites policy. Written for when ads go live, not hypothetically — update if the ad
+  setup materially changes (e.g. adding a different ad network alongside AdSense).
+- **EU/UK/Switzerland consent is handled via Google's own "Privacy & messaging" CMP**
+  (AdSense account settings → Privacy & messaging → European regulations, shown active). This
+  is Google's first-party CMP, not a third-party one (Cookiebot etc.) — it does **not** need
+  a separate script pasted into the site. The consent dialog shows automatically as part of
+  the AdSense ad-serving script itself once real ad unit code is added to the pages, because
+  the account already has European regulations configured. Don't go looking for a CMP script
+  to integrate — there isn't one for this setup.
+- **US state regulations** (the CCPA-style card in the same dashboard) was left unconfigured
+  by choice, not an oversight — not as strict a requirement as the EU one. Revisit only if
+  the user wants that coverage later.
+- **Not yet done**: the actual AdSense ad unit code (`<script>`/`<ins class="adsbygoogle">`
+  tags) hasn't been added to any page yet. That's the remaining integration step once the
+  user has real ad unit code to hand over.
+
 ## Open items / likely next asks
 
 - **No Web Worker yet**, for the PNG encoder or redact's pixel operations, on purpose —
@@ -410,14 +651,156 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   a full WASM office suite at 100MB+) — treat as a separate, bigger project if it comes up.
 - **Tool roadmap (consolidated, see the Architecture principle above)**: **Transform** (crop +
   resize + rotate + flip), **Adjust** (brightness + contrast + saturation), and **Watermark**
-  (text + logo/image overlay) have all shipped — 7 tools total now. **Background removal**
-  and **filters** (grayscale/sepia/invert) were discussed but not scheduled — background
-  removal needs its own scoping conversation (likely a heavier ML-based feature); filters may
-  end up as a fourth mode inside Adjust rather than its own tool, undecided. The user has also
-  floated expanding the site to **video and audio tools** at some point — no scoping done yet,
-  but worth keeping the site's plain multi-page/no-framework architecture flexible enough
-  that a non-image media type wouldn't require a rewrite (e.g. don't bake "image" assumptions
-  into shell.css/shell.js where a generic name would do just as well).
+  (text + logo/image overlay) have all shipped for images — 7 image tools total. **Background
+  removal** was tried (ONNX Runtime Web + a segmentation model) and later pulled back out at
+  the user's request — quality didn't meet the bar and the size/complexity tradeoff wasn't
+  worth it for where the site's scope is right now; it may come back later with a different
+  approach. **Filters** (grayscale/sepia/invert) were discussed but not scheduled — may end up
+  as a fourth mode inside Adjust rather than its own tool, undecided.
+  **Audio and video tools have since shipped** (see the dedicated bullets below) — 3 audio
+  tools and 7 video tools, organized into their own homepage sections via the `category` field
+  documented above. `video convert` (arbitrary codec/format conversion, e.g. to MP4 from
+  something else) was explicitly scoped OUT of this round, same reasoning as background
+  removal: real transcoding needs an ffmpeg.wasm-scale dependency (25MB+), a much bigger
+  size/complexity tradeoff than the rest of this batch, and was deliberately left as a
+  separate, later decision rather than bundled in.
+- **Audio tools use the native Web Audio API only, no library** — audio is genuinely easy to
+  do client-side by hand, same hand-rolled spirit as every image tool.
+  - **`Haven.encodeWav(audioBuffer)`** (shell.js) is a hand-rolled 16-bit PCM WAV encoder --
+    was duplicated identically between Audio Editor and Audio Convert before being promoted
+    (same "2+ usages" reuse threshold as everywhere else). WAV's format is simple enough to
+    write directly (RIFF/WAVE header + raw PCM), no library needed, matching the site's
+    existing PNG-encoder precedent.
+  - **Audio Edit** (trim/fade/volume) renders every preview and export from the same
+    `buildGraph(ctx)` function — a `createBufferSource` → `GainNode` chain with the fade
+    ramps and volume baked into the SAME gain automation regardless of whether `ctx` is a
+    live `AudioContext` (preview playback) or an `OfflineAudioContext` (export render). This
+    is what guarantees "preview sounds like the download," the same reasoning as Watermark's
+    `stampWatermark()` being shared between live preview and export. The waveform is drawn
+    once from `audioBuffer.getChannelData(0)` (min/max per pixel column); its trim handles are
+    a plain drag-to-set-time interaction, not deriving from any existing shared helper.
+  - **Audio Convert** added the site's second third-party library: **lamejs** (an LGPL-3.0
+    JS port of LAME) for MP3 encoding, self-hosted at `vendor/lame.min.js`
+    (~156KB, confirmed via the package's own LICENSE file, following its own suggested LGPL
+    compliance method of linking the file unmodified). Originally lived at
+    `tools/audio-convert/vendor/` since it was single-consumer at the time; promoted to the
+    root-level `vendor/` folder once Audio Merge also needed MP3 export (the same "genuinely
+    reused 2+ times" threshold as every other shared-vs-local call on this site), loaded via
+    the root-absolute `/vendor/lame.min.js` path both tools now share. WAV export reuses
+    `Haven.encodeWav`. MP3 encoding follows lamejs's own documented usage: 16-bit PCM fed
+    through `Mp3Encoder.encodeBuffer()` in 1152-sample chunks (one MP3 frame's worth), not an
+    arbitrary chunk size.
+  - **Audio Merge** reuses image Merge's `.file-list`/drag-reorder pattern (up/down/remove
+    buttons) and concatenates via `OfflineAudioContext`, scheduling each clip's decoded
+    `AudioBuffer` to `source.start(cumulativeOffset)` in sequence -- letting Web Audio's own
+    automatic resampling/channel up-mixing handle any clips with mismatched sample
+    rates/channel counts, rather than hand-rolling that.
+- **Video tools that only need to re-render frames (not decode/re-encode arbitrary codecs)
+  don't need ffmpeg.wasm at all** -- `canvas.captureStream()` + `MediaRecorder` covers Extract
+  Frame, Video Trim, Video Transform, Video Adjust, and Video Watermark, all with zero added
+  dependency weight. Only genuine format/codec conversion (`Video Convert`, scoped out, see
+  above) would need that.
+  - **`Haven.pickVideoMimeType()`** (shell.js) tries `video/mp4;codecs=avc1,mp4a` /
+    plain `video/mp4` first (some browsers, e.g. Safari, can record MP4 directly via
+    MediaRecorder), then falls back through WebM variants -- whichever the visitor's browser
+    actually supports, not a hardcoded format.
+  - **`Haven.recordCanvasFromVideo(video, canvas, ctx, {drawFrame, startTime, endTime, fps})`**
+    (shell.js) is the shared "re-render a video frame-by-frame through a canvas, record the
+    result" pipeline -- extracted from Video Trim (built first) once Transform/Adjust/Watermark
+    needed the identical thing with only their own per-frame drawing differing. It combines
+    `canvas.captureStream()`'s video track with the SOURCE video element's own
+    `captureStream()` audio track into one output stream, so the original audio passes through
+    untouched -- confirmed end-to-end with a real audio track (nonzero decoded byte count) in
+    Video Trim's own testing, not assumed to work. The real tradeoff: rendering is tied to
+    actual playback speed (no way to decode faster than realtime this way), so export always
+    takes about as long as the rendered range does -- disclosed in each tool's own copy.
+  - **Video Transform's crop UI shipped with a real bug, caught in testing**: a leftover
+    `sourceVideo` `'seeked'` listener (used for the live scrubbing preview) also fired during
+    `recordCanvasFromVideo`'s own internal seek, resetting the export canvas back to full
+    (uncropped) size mid-export -- exported files came out silently full-frame instead of
+    cropped. Fixed by detaching that listener for the duration of export and reattaching
+    it afterward. Also worth remembering: crop is drawn as an overlay on the always-visible
+    FULL (post-rotate/flip/scale, pre-crop) frame, never shrinking the live preview itself --
+    cropping only narrows the final export's canvas size (drawn from a same-sized scratch
+    canvas holding the full transform, then copied down to the crop rect) -- so a crop can
+    always be readjusted without losing sight of what's outside it, same reasoning as Audio
+    Editor dimming (not hiding) the trimmed-away part of its waveform.
+  - **Video GIF** doesn't use `recordCanvasFromVideo` at all -- GIF frames don't need
+    realtime playback, so each frame is grabbed by seeking directly to its own timestamp and
+    reading the paused frame, which runs faster than realtime. Uses **gif.js** (MIT), the
+    site's third third-party library, self-hosted at `tools/video-to-gif/vendor/` (`gif.js` +
+    `gif.worker.js`, ~30KB total) -- it offloads the actual LZW encoding to a Web Worker,
+    configured via the `workerScript` option pointed at the root-absolute vendor path (same
+    root-absolute-path lesson as Background Remover's own vendor files).
+  - **Video Merge required a genuinely different approach from the other video tools**, and
+    hit two more real bugs before working correctly:
+    - Swapping which `MediaStream` feeds a single `MediaRecorder` mid-recording isn't reliable,
+      so audio isn't captured from each clip's own `captureStream()` the way the other video
+      tools do it. Instead every clip's audio is decoded up front and scheduled onto one
+      persistent `MediaStreamAudioDestinationNode`, at each clip's own cumulative time offset
+      -- a real-time (not offline) version of the same "decode once, schedule with start-time
+      offsets" approach Audio Merge already uses, so it can run live alongside the canvas's
+      video track. Visually, clips play back-to-back into one shared canvas (scaled to the
+      first clip's own dimensions), muted (since audio comes from the scheduled buffers, not
+      this element).
+    - **MP4 output silently dropped the video track entirely** for this specific track
+      combination (canvas video + a synthetic `AudioContext` destination's audio, as opposed
+      to the other video tools' canvas + a real `<video>` element's own captureStream) --
+      confirmed directly (a minimal repro produced a "playable," correct-duration, correct-audio
+      file with `videoWidth`/`videoHeight` of 0). WebM handled the identical stream correctly
+      in the same test. Video Merge therefore always forces WebM, deliberately not calling
+      `Haven.pickVideoMimeType()` (which prefers MP4) -- this is specific to this tool's
+      unusual track combination, not a reason to doubt MP4 for the other four video tools.
+    - **Some WebM clips never fire `.ended` at the point their real content actually stops**
+      (confirmed with MediaRecorder-produced test clips; a real risk for user-uploaded
+      screen-recordings too) even though they decode and seek correctly -- left uncapped, a
+      clip could keep "playing" for several extra seconds before Merge ever advanced to the
+      next one. Fixed by also bounding each clip's playback loop with
+      `sourceVideo.currentTime >= clip.duration`, using the SAME duration already shown to the
+      user in the file list (from a clean separate metadata probe when the file was added),
+      not just `.paused`/`.ended`.
+- **A cleanup pass after the audio/video batch shipped fixed three more things**, all from
+  direct user feedback on the finished result:
+  - **Image tools got the "Image" prefix** (Adjust → Image Adjust, Compress → Image Compress,
+    etc.) to match the "Audio X"/"Video X" naming pattern the new categories established —
+    nav card name, page `<h1>`, and JSON-LD `"name"` all updated together per tool. This
+    first shipped as a display-name-only change (URLs/ids deliberately left at `tools/adjust/`,
+    `id: 'adjust'`), but the user later asked for the URL migration too, since the "Image "
+    prefix existing everywhere EXCEPT the URL read as an inconsistency once the site had
+    grown past image-only scope. Folders were renamed with `git mv` to preserve history
+    (`tools/adjust/` → `tools/image-adjust/`, and so on for compress/convert/merge/redact/
+    transform/watermark), and each entry's `id` in `TOOLS` was renamed to match its new folder
+    (`'adjust'` → `'image-adjust'`) so `activeId` and the URL stay in sync, the same as every
+    audio/video tool's id already matches its own folder. `sitemap.xml` was updated to the new
+    paths too. Since "Image " is a common prefix added to every entry in that category,
+    alphabetical order (and therefore the tint cycle) was unaffected.
+  - **Three tool names broke the "[Category] [Verb]" pattern the rest of the site
+    established** and were renamed for consistency: `Audio Editor` → `Audio Edit`,
+    `Extract Frame` → `Video Extract`, `Video to GIF` → `Video GIF`. Unlike the "Image "
+    prefix above, these DID shift alphabetical position within their category (`Audio Edit`
+    happens to sort identically to where `Audio Editor` did, but `Video Extract`/`Video GIF`
+    landed at different points than `Extract Frame`/`Video to GIF` did), so the whole video
+    category's tint cycle was recomputed: Video Adjust=pink, Video Extract=peach,
+    Video GIF=lemon, Video Merge=mint, Video Transform=sky, Video Trim=purple,
+    Video Watermark=pink (cycled). Audio's tint cycle didn't change (Convert=pink,
+    Edit=peach, Merge=lemon) since "Edit" sorts to the same position "Editor" did.
+  - **The mobile stacked layout buried the dropzone below a wall of disabled controls** --
+    `main.tool-main`'s toolbar (controls) is first in the HTML (needed for the desktop
+    grid's `240px 1fr` column order), which is fine side-by-side but meant it also landed
+    first when the `@media (max-width:800px)` breakpoint collapsed to a single column.
+    Fixed with `order` on `.toolbar`/`.preview-area`, scoped inside that same media query
+    only -- flips the stacked order without touching the DOM or desktop's grid layout at all.
+  - **`Haven.renderOtherTools` (flat, single "Other tools" list) was replaced by
+    `Haven.renderToolSections(el, {root, activeId})`**, which groups by category the same way
+    the homepage already did -- because a 17-tool flat grid read as "a jumbled mess" once
+    the audio/video tools existed (direct user feedback). One function now serves both
+    the homepage (call with no `activeId` -- shows every tool, plain "Image tools"/"Audio
+    tools"/"Video tools" labels) and every tool page's footer (`activeId` given -- excludes
+    that tool and labels its OWN category "Other image tools"/"Other audio tools"/"Other
+    video tools", since that section no longer holds the complete set). index.html's own
+    inline category-rendering script (written when the homepage was first categorized) was
+    deleted in favor of calling this shared function too, once a second caller made the
+    duplication real rather than coincidental -- same reuse threshold as everywhere else.
 - **`.nav-card.tint-purple` deliberately reuses the site's own base purple tokens**
   (`--border-color`/`--accent`/`--text-color`) rather than a one-off hex, the same way
   `tint-pink` reuses `--pink-soft`/`--pink-vivid`/`--pink-text` (the toolbar buttons' own
@@ -430,7 +813,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
 - **Transform's tint is `purple`** (current, per the tint-cycling note above) — tool→tint
   mapping is expected to keep shifting as more tools are added; don't treat any tool's current
   tint as permanent when writing about it.
-- **`Loopback.strokeHalo()`** in shell.js is the marching-ants dashed-stroke helper shared by
+- **`Haven.strokeHalo()`** in shell.js is the marching-ants dashed-stroke helper shared by
   redact's brush/shape preview and transform's crop-selection preview — extracted the same
   way `wireDropzone()` was, since a second tool now needed the identical algorithm. `#overlay`,
   `#canvasStack`, and `.hint-text` moved from redact's/transform's local `<style>` blocks into
@@ -624,12 +1007,17 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   visible canvas and redraws `sourceCanvas` through the current filter string, rather than
   compounding the filter on top of an already-filtered canvas. Sliders are a signed
   -100..100 range (0 = no change, matching `100%` in filter terms) rather than 0-200%,
-  since a centered "no change" value reads more like a normal photo-editing slider. "Apply
-  adjustments" bakes the current live preview into history as one discrete undo-able step
-  (via the same `history`/`historyIndex`/`MAX_HISTORY` pattern as redact/Transform, not yet
+  since a centered "no change" value reads more like a normal photo-editing slider.
+  **There's no separate "Apply" button** — each slider commits its own adjustment
+  automatically via the native `change` event (fires once on mouse release or after a
+  keyboard nudge), while `input` (fires on every drag tick) only drives the live preview.
+  `change` bakes the current live preview into history as one discrete undo-able step (via
+  the same `history`/`historyIndex`/`MAX_HISTORY` pattern as redact/Transform, not yet
   extracted to a shared helper — see below) and resets all three sliders back to 0, since 0
-  is a true neutral baseline and a second adjustment should start fresh on top of the first,
-  not continue stacking onto wherever the sliders happened to be left.
+  is a true neutral baseline and the next adjustment should start fresh on top of the last,
+  not continue stacking onto wherever the sliders happened to be left. Undo/redo/reset are
+  the only way to walk back a change — this was a deliberate simplification the user asked
+  for after trying the original separate-Apply-button version.
 - **Watermark has two mode-groups (Text / Image-logo) sharing one "Placement" fieldset**
   (opacity + a 9-anchor position grid + the Apply button) that sits *outside* either mode's
   own fields — the established "a field lives inside the fieldset whose choice controls its
@@ -649,7 +1037,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   as long as some element on the page already triggered the browser to load it (verified via
   `document.fonts.check()`), which every page here already does just by rendering its own
   headings in the same font.
-- **`Loopback.createCanvasHistory(canvas, ctx, { backBtn, forwardBtn, maxHistory, onRestore })`**
+- **`Haven.createCanvasHistory(canvas, ctx, { backBtn, forwardBtn, maxHistory, onRestore })`**
   is the shared undo/redo helper now used by all four canvas tools (redact, transform, adjust,
   watermark) — extracted after the pattern had been copy-pasted independently four times (each
   with its own `history` array, `historyIndex`, `MAX_HISTORY`, commit/restore, and
@@ -673,7 +1061,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   live after migrating all four tools: commit/undo/redo pixel values, dimension changes on
   undo/redo (transform's rotate), `sourceCanvas` re-sync correctness (adjust/watermark), and
   both reset behaviors, all matched pre-refactor behavior exactly.
-- **`Loopback.baseName(filename)`** (strips the extension) moved to shell.js, used by
+- **`Haven.baseName(filename)`** (strips the extension) moved to shell.js, used by
   compress/convert/redact/transform/adjust/watermark — was duplicated in compress's and
   convert's own scripts, and redact/transform/adjust/watermark's downloads used a fixed
   generic name (`'redacted.png'` etc.) instead of the original filename at all. **Every
@@ -777,6 +1165,466 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   other custom control on the site needed this: the stepper +/- buttons are real `<button>`s
   (forced-colors already styles buttons correctly on its own), and hiding the native number
   spin arrows doesn't touch color at all.
+- **A round of direct user feedback on Merge and the video-edit tools fixed five more things**:
+  - **Every image tool's file loading was missing `img.onerror` entirely**, root-caused from
+    a genuine bug report ("image merge is broken, nothing happens when I try to upload an
+    image"). An undecodable file (confirmed with a synthetic file reporting an `image/*` MIME
+    type but bytes the browser can't actually decode — the same failure mode a real HEIC photo
+    from an iPhone would hit on a desktop browser) left `img.onload` never firing and, since
+    Merge's UI update was gated on an entire batch finishing (`remaining === 0`), the whole
+    upload silently did nothing with zero feedback — not just for the bad file, for the ENTIRE
+    batch, since one bad file blocked the UI update for every good file alongside it. Fixed in
+    all seven image tools (`redact`, `compress`, `convert`, `transform`, `adjust`, `watermark`,
+    `merge`) with an `img.onerror` handler that logs to console and `alert()`s a friendly
+    message — the same established pattern Audio Editor/Convert already use for
+    `decodeAudioData` failures, just applied to the one place it was missing. Merge's batch
+    logic also now settles (and drops just the failed item) instead of hanging forever on one
+    bad file in a multi-file batch.
+  - **Video Merge got real thumbnails (grabbed via a metadata-probe video, seeked to a
+    representative frame rather than the first, which is sometimes blank), and a Format choice
+    (WebM/MP4)** — the user had uploaded MP4s and been surprised the tool silently produced
+    WebM. MP4 muxing for THIS tool's specific track combination (canvas video + a synthetic
+    `AudioContext` destination's audio) was previously confirmed broken via a quick synthetic
+    preflight test, but that same preflight turned out to be an unreliable predictor: a short,
+    trivial test recording could report success even when the real, longer render still
+    produced an unplayable file (confirmed directly — a preflight-passed export still came
+    back with `videoWidth`/`videoHeight` of 0 when actually checked). The fix validates the
+    ACTUAL rendered output instead of a stand-in for it: attempt the requested format for
+    real, check the real blob's `videoWidth`/`height` are nonzero, and if not, re-render (the
+    full render, not just a retry) as WebM automatically with a status message explaining why.
+    This costs a second full render only in the failure case, which is the honest tradeoff for
+    giving the user a real MP4 attempt instead of a silent hardcoded WebM-always choice.
+    Thumbnails live on the same clip objects that already get reordered via array splice, so
+    drag-reordering moves them for free with no extra code.
+  - **Audio Merge got a generic waveform-glyph icon per clip** (the same "something to look
+    at" affordance video Merge's real thumbnails give, since audio has no visual frame to grab)
+    and **a WAV/MP3 format choice**, matching Audio Convert's own Format fieldset. This made
+    **lamejs** (previously single-consumer, `tools/audio-convert/vendor/lame.min.js`) a
+    genuinely shared dependency, so it was promoted to a root-level `vendor/lame.min.js` and
+    both tools now load it from `/vendor/lame.min.js` — the same "2+ real consumers" reuse
+    threshold as every other shared-vs-local call on this site.
+  - **`.thumb-btn` and `.thumb` (image/video Merge's up/down/remove icon buttons and preview
+    thumbnail) were promoted from three tools' near-identical local `<style>` blocks into
+    shell.css** once Video Merge's new thumbnails made `.thumb` a second consumer alongside
+    Image Merge (same reuse threshold again). This also fixed two real bugs caught in the same
+    pass: **`.file-row` had no `gap`**, so a row's trailing content (a clip's duration text)
+    could end up visually flush against the reorder buttons with zero space between them —
+    `justify-content:space-between` alone doesn't guarantee a gap when the leading flex child
+    already grows to fill all remaining room. And **`.thumb-btn`'s hover/focus rule was
+    missing the `:not(:disabled)` guard** every other disabled-aware control on the site
+    already has (`.btn`, `.field select`, etc.), so a disabled reorder button (e.g. "move up"
+    on the first row) still showed the active-looking hover treatment.
+  - **Video Adjust, Transform, and Watermark's plain `<input type=range>` scrubber was
+    replaced with a shared custom playback bar** (`Haven.wireVideoControls`, shell.js) after
+    the user compared it unfavorably to a real native video player. A true native
+    `<video controls>` element was considered and ruled out for Transform and Watermark
+    specifically: Transform's crop-drag needs a paused frame to drag a selection box on, and
+    both Transform's rotate/flip and Watermark's stamp preview are canvas-drawn specifically
+    so the live preview is GUARANTEED to match the exported file pixel-for-pixel (the same
+    principle that gave Watermark's `stampWatermark()` and Audio Editor's `buildGraph()` this
+    guarantee) — a real `<video controls>` element can't have its frames intercepted and
+    redrawn with an overlay/transform without either breaking the drag interaction or
+    reintroducing exactly the preview/export mismatch risk this site has deliberately avoided
+    elsewhere. Video Adjust alone has no such conflict (a CSS filter could apply directly to
+    a real video element), but the same custom bar was used there too for consistency across
+    all three tools, per explicit user choice when offered the tradeoff. The bar drives the
+    existing hidden `sourceVideo` (play/pause/seek/volume/mute) and calls the tool's own
+    `onFrame` callback on every seek AND on every animation frame during real playback (not
+    just discrete paused-frame scrubbing as before), so canvas-based live preview — including
+    Transform's crop overlay and Watermark's stamp — now updates continuously while the clip
+    actually plays. **Every tool using it needs its own `exporting` guard flag**, checked at
+    the top of its `onFrame`/render callback: `Haven.recordCanvasFromVideo` drives the same
+    `sourceVideo` internally during export (seeking and playing it for real), which would
+    otherwise also fire the live-preview callback mid-export — harmless wasted redraws for
+    Adjust/Watermark, but a real bug for Transform specifically (reintroducing the exact
+    "canvas silently resizes back to full frame, dropping the crop" bug already fixed once
+    before, now via a different trigger). `.video-controls`'s range inputs reuse the same
+    custom track/thumb recipe as `.field input[type=range]` (selector broadened to cover both)
+    rather than duplicating the recipe a second time. **This shipped with a real specificity
+    bug the first time**: `.video-controls .volume-slider{width:70px}` looks more specific
+    than the shared `.field input[type=range], .video-controls input[type=range]{width:100%}`
+    rule, but isn't — `[type=range]` counts as a specificity point the same as a class, so the
+    shared rule (`0,2,1`) actually beats a plain two-class selector (`0,2,0`). The volume
+    slider silently inherited `width:100%` and overflowed the whole bar; the scrubber (whose
+    sizing depends on the same shared rule) got squeezed instead. Fixed by sizing both range
+    inputs with the `flex` shorthand instead of `width` (`.video-controls
+    input[type=range]:not(.volume-slider){flex:1 1 0%}`, `.video-controls
+    .volume-slider{flex:0 0 70px}`) — flex-basis wins over `width` for sizing a flex item
+    regardless of which one the cascade picks, so this can't regress the same way again.
+- **The shared playback bar was rolled out to Extract Frame, Video Trim, and Video GIF too**,
+  replacing their real native `<video controls>` — after direct feedback that Adjust/
+  Transform/Watermark's new bar and these three tools' native browser chrome looked
+  inconsistent side by side. These three don't have Transform/Watermark's canvas-preview
+  constraint (no crop-drag, no live pixel overlay to keep in sync), so native controls would
+  have worked fine here technically — but visual consistency across every video tool won out
+  over "use native where you technically can." No `onFrame` callback needed for any of the
+  three (Extract Frame/Trim/GIF all just read `sourceVideo.currentTime` on demand from a
+  button click, they don't redraw a canvas continuously), so `Haven.wireVideoControls` is
+  called without one. Also fixed in the same pass: all three (plus Video Adjust/Watermark
+  already had it) were missing an actual `border` on their video/canvas box — only
+  `border-radius` was set, so the rounded corners showed but no visible frame line, an easy
+  gap to miss since `border-radius` alone still looks *slightly* different from a square box
+  and reads as "probably fine" at a glance.
+- **Video Transform was still missing that same border** even after the above pass, for a
+  different reason: its preview is a stacked `#canvasStack` (previewCanvas + overlay, the
+  overlay positioned absolutely on top for the crop selection), and the border had been left
+  off `#canvasStack` entirely rather than just misplaced on the wrong element. Putting the
+  border on `previewCanvas` alone would sit a layer beneath the overlay instead of framing
+  both, so it's on `#canvasStack.active` instead — one box around the whole stack.
+- **Video Merge (and Audio Merge, matching it) had a real "big empty space" problem**: the
+  right-hand preview area showed nothing at all once clips were added — the dropzone hides,
+  and the export canvas/video stay invisible until export actually runs, so there was
+  genuinely nothing to look at. Fixed by making each file-row clickable (reusing the
+  `.file-row.active` pattern Watermark's image list already established) to preview that clip
+  through the same shared playback bar, auto-selecting the first clip on load and
+  auto-reselecting a remaining clip if the previewed one gets removed or fails to decode. This
+  preview is a SEPARATE `<video>`/`<audio>` element from the one export uses internally
+  (`previewVideo`/`previewAudio` vs. the existing hidden `sourceVideo`), specifically so
+  clicking around to preview clips can never interfere with an in-progress export the way
+  sharing one element would risk. Audio Merge's clips only ever stored a decoded `AudioBuffer`
+  before (needed for the actual merge render) with no separate object URL kept for playback —
+  added one purely for the `<audio>` preview, since `decodeAudioData` doesn't give you
+  something an `<audio>` element can play directly. `Haven.wireVideoControls` needed no
+  changes to work here despite its name: it's built entirely on the standard
+  `HTMLMediaElement` API (`play`/`pause`/`currentTime`/`duration`/`volume`/`muted`), which
+  `<audio>` and `<video>` both implement identically, so the same helper drives both. The
+  class is still named `.video-controls` / the function `wireVideoControls` even though it
+  now also serves an audio-only tool — a `.media-controls` rename would be the more accurate
+  name but wasn't done as part of this fix, to avoid an unrelated rename touching every file
+  that already uses it; worth doing in a future cleanup pass if asked.
+- **Image tool URLs were migrated to match their already-"Image "-prefixed display names**
+  (`tools/adjust/` → `tools/image-adjust/`, and the same for compress/convert/merge/redact/
+  transform/watermark), reversing the earlier deliberate "display-name only, not a URL
+  migration" call — the user asked for the follow-through once the mismatch between the
+  prefixed name and the un-prefixed URL read as inconsistent. Folders were renamed with
+  `git mv` to preserve history; each entry's `id` in `TOOLS` (shell.js) was renamed to match
+  its new folder so `activeId` and the URL stay in sync, same as every audio/video tool's id
+  already matches its own folder; `sitemap.xml` was updated to the new paths. Since the last
+  deployed commit at the time of this rename still serves the OLD paths live, `.htaccess`
+  also got seven `RewriteRule ... [R=301,L]` redirects (old path → new path, matching with or
+  without a trailing slash) so existing links, bookmarks, and any search index entries for
+  `/tools/adjust` etc. keep working instead of 404ing once this is deployed. **Not verifiable
+  locally** (same as every other `.htaccess` change — the local dev server isn't Apache) —
+  confirm the redirects actually fire on the real DreamHost deploy, not just by reasoning
+  about the rules.
+- **Contact email is no longer printed as plain text on privacy/terms** — `Haven.renderContactEmail(el)`
+  (shell.js) builds the `mailto:` link at runtime from a reversed string, so a bot scraping raw
+  page source won't find a bare `user@domain` to harvest. Real visitors still get a normal
+  clickable link; this doesn't defend against a scraper that actually executes JS, but that
+  covers the common case (regex/text scrapers) with zero server-side involvement, matching the
+  site's "everything client-side" approach.
+- **Ran the Vercel Web Interface Guidelines checklist against the site and fixed what applied**:
+  `color-scheme:light` added to `:root` (site has no dark theme, so this stops the browser from
+  guessing and mismatching native control chrome under a dark OS preference — not a first step
+  toward an actual dark theme); `<meta name="theme-color" content="#FBF8FF">` added to every
+  page; `font-variant-numeric:tabular-nums` added to the stat readouts (`--sent`/`--local`/
+  `.stat-value`) and every video/audio time display (`.video-time`, both tool pages' own local
+  `.time-readout`) so digits don't jiggle width as they change; `text-wrap:balance` added to
+  `.hero h1` and `.tool-title`. Image/Video/Audio Merge's "Clear all" now confirms first
+  (`Remove all N clips/images from this list?`) since it was a destructive action with no
+  confirmation — mirrors real file count and singular/plural correctly. Guideline items that
+  didn't apply here: no real forms (login/email/codes) exist to check autocomplete/spellcheck
+  against; no list on the site gets anywhere near the 50+ items virtualization threshold; fonts
+  are already self-hosted so there's no CDN to preconnect to.
+- **Basic backlink/share prep**: every page got a self-referencing `<link rel="canonical">`
+  (no duplicate-URL issue exists today, but it's standard practice and cheap insurance if one
+  ever does) and a shared `og-image.jpg` (1200×630, root of the site) plus
+  `og:image`/`og:image:width`/`og:image:height`/`twitter:card` meta tags, so a link shared to
+  Reddit/HN/Twitter/Slack shows a real branded preview card instead of nothing. The card is
+  ONE shared image for the whole site, not per-tool — a reasonable v1, per-tool cards would be
+  a nicer but bigger follow-up. **How the card was made**: drawn programmatically on an
+  HTML5 canvas (same `--accent`/`--pink-soft`/`--sky-soft` tokens and Plex Mono as the rest of
+  the site) and exported as JPEG, not a literal screenshot — the Browser pane wasn't visible in
+  this session, so `computer{screenshot}` couldn't be used; canvas `toDataURL()` sidesteps that
+  by returning pixel data directly through JS, no compositing/pane-visibility needed. PNG
+  export was ~890KB (too large to move through a single tool response); JPEG at quality 0.85
+  compressed the same flat-color/gradient image down to ~40KB, which is what shipped.
+- **`og-image.jpg` was redrawn once already**, after direct user feedback on the first version:
+  the three category chips (image/audio/video) originally used the same pink/peach/sky colors
+  as the homepage's own tint cycle, but read as a flat purple-outlined box rather than matching
+  the site's actual nav-card/sticker look -- redrawn to reuse the real `tint-pink`/`tint-mint`/
+  `tint-sky` recipe (tinted gradient fill, colored border, colored text, hard offset shadow) and
+  reordered to pink → mint → blue specifically, not the homepage's own pink → peach → sky
+  category-tint order. The wordmark's `>` prompt also rendered visibly darker than the rest of
+  "haven toolbox" in the first version -- a bug in the canvas draw code (not a real style
+  difference; both are `--accent` with the same `--shadow-color` text-shadow in the live site),
+  fixed by drawing the whole wordmark through one shared helper instead of drawing the prompt
+  separately.
+- **Credits was folded into a new, fuller About page** (`about/index.html`, replacing
+  `credits/index.html`) -- the user felt a page that was just three short paragraphs of credits
+  didn't earn being its own destination. About keeps all of Credits' original content (Fonts,
+  Outside code, Why so few dependencies) and adds a new opening section ("Why it's built this
+  way") explaining the actual client-side mechanism (Canvas API / Web Audio API / MediaRecorder)
+  behind the site's core promise, something the homepage's own about-section only asserts in
+  one sentence without elaborating. The footer's "Credits" link is now "About"
+  (`Haven.renderSiteFooter` in shell.js); `sitemap.xml` points at `/about`; a `RewriteRule` in
+  `.htaccess` 301s the old `/credits` path to `/about` so existing links/bookmarks/search index
+  entries don't 404 (same pattern as the earlier image-tool URL migration) -- **not verifiable
+  locally**, same caveat as every other `.htaccess` change in this file.
+- **About's layout was adjusted twice more after direct feedback**: its separate "Fonts" and
+  "Outside code" sections read as arbitrarily split, so they're now one merged "Credits"
+  section covering the font, the framework-free approach, and both third-party libraries in one
+  paragraph. The footer link order also changed to About/Privacy/Terms (was Privacy/Terms/
+  About) -- About leads now since it's the more general, more likely first stop of the three.
+  Both changes are in `renderSiteFooter` (shell.js) and `about/index.html` only.
+- **`.hero h1` and `.tool-title` were both sized up** (1.125rem → 2rem for `.hero h1`; the old
+  15px `--font-size-base` → 1.25rem for `.tool-title`) after the user flagged every page's main
+  heading as reading too small -- `.hero h1` was previously smaller than the wordmark's own
+  1.25rem, so a page's actual h1 read as less prominent than the logo above it, and
+  `.tool-title` was the same size as ordinary body text, giving tool pages no real heading
+  hierarchy at all. Verified `.tool-title` still fits on one line at the new size inside the
+  240px toolbar column for the longest tool names (Image Watermark, Video Watermark, Video
+  Transform) before shipping -- a font-size bump on a fixed-width column risks wrapping ugly,
+  so this was checked, not assumed.
+- **About's "Why it's built this way" section got a real rewrite**, after the user pointed out
+  the original just asserted the "Sent to server" counter stays at 0 B with no way for a
+  visitor to tell that from a hardcoded "0" someone typed in. It's true, though, and
+  checkable: grepping this whole codebase confirms nothing ever writes to `.stat-sent` --
+  there's no code path anywhere that could move it off 0 B, since no tool ever makes a network
+  request with file data. The rewrite explains this mechanism instead of just asserting the
+  number (no code path exists that could send a file, unlike the "Processed locally" counter,
+  which DOES move -- `Haven.setLocalBytes()` reads the real loaded file's own `.size` from the
+  browser's File API) and gives a stronger, visitor-runnable check than watching a static
+  number: open dev tools' Network tab and use any tool, no request fires.
+- **Credits' wording was also trimmed** -- it repeated "hosted right here" once per item (font,
+  then each of the two libraries), which read as padding once pointed out. Now states once,
+  up front, that everything on the site is self-hosted, then just lists the three dependencies
+  and their licenses without repeating the same justification three times.
+- **`.hero h1`'s 2rem size (from the sizing-up pass above) was one step too far** -- the user
+  asked to bring it back down closer to Calcugator's own hero h1 (a sibling site, local at
+  `../Calcugator/`), which uses `1.4rem`. Haven's `.hero h1` now matches that exact value;
+  `.tool-title` (1.25rem, sized up in the same earlier pass) wasn't touched, since only the
+  hero was called out as too big. **Verifying this locally hit a real caching trap**: Python's
+  `http.server` sends no `Cache-Control` header, so the Browser pane's own HTTP cache served a
+  stale `shell.css` across multiple reloads and even a fresh tab, silently showing the OLD
+  font-size no matter how the page was reloaded -- `curl` against the same URL correctly showed
+  the new value the whole time, which is what exposed the mismatch as a caching artifact rather
+  than a real bug. Confirmed by fetching the stylesheet from within the page with
+  `{cache:'no-store'}` (returned the new value) versus a plain `fetch()` (returned the old one).
+  If a future local-preview check ever shows a CSS/JS edit "not taking effect" against this
+  same `python -m http.server` setup, suspect this caching behavior before suspecting the edit
+  itself -- swap in a cache-busted `<link>`/`<script src>` (or just append `?v=` to the URL) to
+  get a real read.
+- **A second full web-design-guidelines audit (post-About-page) found one real, fixable gap**:
+  all 6 video tools' `#exportStatus` text (goes "Preparing…" → "Rendering…" → "Done."/an error,
+  during a real multi-second export) had no `aria-live`, so a screen reader user got zero
+  announcement as it changed -- confirmed via a sitewide grep that `aria-live` didn't appear
+  anywhere at all before this. Fixed with `aria-live="polite"` on all 6
+  (video-adjust/merge/to-gif/transform/trim/watermark). **A second gap was found but NOT
+  auto-fixed, left as a suggestion instead**: no tool anywhere warns before navigating away
+  with unsaved work (`beforeunload` is unused sitewide), even though several tools hold real
+  in-progress state that'd be silently lost (redact/transform/adjust/watermark's undo history,
+  merge's whole clip list). Unlike the `aria-live` fix, this changes real, visible browser
+  behavior (a native "leave site?" confirmation) on every affected page, and arguably isn't
+  worth it for a trivial tool like Extract Frame -- a judgment call left for the user rather
+  than applied unprompted.
+- **A skip link was added site-wide**, another explicit guideline item ("include skip link for
+  main content") that was missing everywhere -- confirmed via grep, zero hits for `skip-link`
+  or `#main` before this. Implemented once, centrally, in `Haven.renderHeader` (shell.js)
+  rather than touching all 21 pages' markup: it finds the page's own `<main>`, gives it
+  `id="main-content"` if it doesn't already have one, and inserts a real `<a href="#main-
+  content" class="skip-link">` immediately before the header element (the first thing in
+  `<body>` on every page already). `.skip-link` in shell.css sits `position:fixed` off-screen
+  via `transform:translateY(-80px)` and slides to `translateY(0)` on `:focus` -- transform
+  only, not `top`/`left`, matching the animation guideline this same audit pass was checking
+  against. Verified live: Tab from a fresh page load focuses it first, confirmed by checking
+  `document.activeElement` directly (not just visually) since the Browser pane wasn't
+  compositing screenshots in this session; checked on both a plain `<main>` page (homepage)
+  and a `<main class="tool-main">` tool page to confirm the id-assignment logic doesn't
+  clobber the existing class either way.
+- **The footer's About/Privacy/Terms links now mark the current page** with
+  `aria-current="page"`, set in `renderSiteFooter` (shell.js) by comparing the last segment of
+  `location.pathname` against each link's own id -- works identically whether the path has a
+  trailing slash or not (local `python -m http.server` and the live Apache `.htaccess` rewrite
+  serve it differently), verified on both. `.footer-links a[aria-current="page"]` in shell.css
+  gives it the same accent-color/pink-vivid-underline treatment `:hover`/`:focus-visible`
+  already use, permanently, so it's visible at a glance which of the three you're already on,
+  not just exposed to assistive tech. This wasn't a guideline-checklist item specifically, it
+  came out of the same "how's site navigation" pass -- three identical links with zero
+  indication of which one you're currently reading was a real, if minor, gap.
+- **The previously-flagged `beforeunload` suggestion was implemented, once confirmed** --
+  `Haven.warnBeforeUnload(isDirty)` (shell.js) attaches one `beforeunload` listener that calls
+  `isDirty()` live on every unload attempt, so a tool's dirty state can flip clean right after a
+  download without re-registering anything. Wired into the 7 tools that actually hold real,
+  non-trivial state a visitor would be upset to lose: the 4 canvas-history tools (redact,
+  transform, adjust, watermark) and the 3 list-based merge tools (image/audio/video-merge) --
+  deliberately NOT the other 10 (compress/convert have no undo history, a single loaded file is
+  trivial to re-pick; the trim/GIF/extract video tools just re-scrub a still-present source
+  file), matching the exact scope already described when this was first flagged as a
+  suggestion rather than auto-applied.
+  - **Canvas-history tools**: `canvasHistory.commit` is monkey-patched once, right where each
+    tool creates its `canvasHistory`, to flip a local `downloaded` flag back to `false` --
+    every existing `commit()` call site across the file (stroke commits, slider `change`
+    commits, Apply-watermark, etc.) gets this dirty-tracking for free with zero changes to
+    those call sites themselves. `downloaded` flips back to `true` in the download handler.
+    Dirty = `canvasHistory.canUndo() && !downloaded`. Watermark is the one exception -- it
+    holds one `canvasHistory` PER loaded image, so `downloaded` lives on each image's own
+    entry object instead of one shared variable, and the dirty check is
+    `images.some(entry => entry.canvasHistory.canUndo() && !entry.downloaded)` -- any one
+    image with an undownloaded edit is enough to warn, not just the currently active one.
+  - **Merge tools**: no undo history exists here, so dirty tracking is simpler -- a plain
+    `downloaded` flag reset to `false` at each list-mutation site (add/reorder/remove) and set
+    to `true` right after the actual download/export fires. Image Merge already had a
+    `currentBlob` cache (the live merged preview) to piggyback on; Audio/Video Merge merge
+    fresh on click with no such cache, so their flag is wired directly at each mutation call
+    site instead. Dirty = `clips.length >= 2 && !downloaded` (Image Merge additionally checks
+    `currentBlob` is non-null, since a merge can still be mid-encode).
+  - **Verified live, not just by reading the code**: loaded a synthetic canvas-generated image
+    via a real `DataTransfer`-backed file input change event (the Browser pane couldn't
+    composite screenshots this session, so `computer{left_click_drag}` wasn't available --
+    dispatched real `mousedown`/`mousemove`/`mouseup` MouseEvents at the canvas's own
+    `getBoundingClientRect()` coordinates instead, which the tools' own listeners can't tell
+    apart from real input). Confirmed, per tool tested (redact via mouse-drag, adjust via a
+    slider's `change` event, image-merge via a 2-file batch): dispatching a synthetic
+    `beforeunload` event is NOT prevented on fresh load, IS prevented after the edit/merge,
+    and goes back to NOT prevented immediately after clicking Download -- the full dirty →
+    clean lifecycle, not just "the listener exists."
+- **Video Transform's crop-drag had a real, user-reported bug**: dragging out a crop area
+  left a smeared trail of every previous frame's rectangle instead of showing just the current
+  one, worse the longer the drag went. Root cause: `Haven.strokeHalo()`'s contract requires the
+  caller's `pathFn` callback to call `octx.beginPath()` itself before adding a shape (`ctx.rect()`
+  appends to the canvas's current path rather than replacing it, and `beginPath()` is the only
+  thing that resets that path -- `clearRect()` only clears pixels, it does NOT touch the current
+  path). Image Transform's and Redact's own `pathFn` callbacks already call `beginPath()`
+  correctly; Video Transform's two call sites (the settled-crop overlay and the live drag
+  preview) never did, so every `strokeHalo()` call kept re-stroking the ENTIRE accumulated path
+  -- all its own rects, from every prior call since page load -- immediately after each
+  `clearRect()`, which is what made the trail visible despite clearing genuinely happening
+  every time. Fixed by adding `octx.beginPath()` to both call sites. **Root-caused and verified
+  with real instrumentation, not just code reading**: monkey-patched `clearRect`/`stroke` to
+  count calls (confirmed clears were firing correctly, ruling out that theory), then sampled
+  actual overlay pixel alpha at a point that should be transparent mid-drag but wasn't --
+  confirmed 0 leftover pixels there after the fix, across a 40-step rapid-fire drag sequence
+  that reliably reproduced the bug before it.
+- **Video Transform was then brought to full control parity with Image Transform**, per direct
+  user request ("they're the same exact tool just with different media"): the Crop fieldset
+  gained the same ratio presets (Free/Square/Wide+portrait-toggle/Standard+portrait-toggle),
+  custom width/height fields with steppers + "Set crop size" button, and the 9-button quick
+  position grid -- all ported near-verbatim from Image Transform, since `.modes`/`.position-grid`/
+  `.field-unit`/`.stepper` were already generic shell.css classes. A new Resize fieldset
+  (exact width/height + lock-aspect-ratio + steppers) replaced the old "Scale" percentage
+  slider entirely, matching Image Transform's exact-pixel resize instead of a vague %.
+  - **The underlying architecture is genuinely different and that difference was preserved,
+    not papered over**: Image Transform commits each edit destructively with full undo/redo
+    history; Video Transform has no history at all -- crop/rotate/flip/resize stay live,
+    non-destructive settings applied only at export time (`transformedDims()`/`outputDims()`).
+    So there's no "Apply crop"/"Apply resize" step here (unlike Image Transform) -- setting a
+    crop (drag, position button, or custom size) updates `crop` immediately, and Rotate/flip/
+    Resize already applied immediately before this pass too. "Same options," not "same commit
+    model."
+  - **Crop coordinates live in `transformedDims()` space (post rotate/flip/resize, pre-crop)**,
+    which changes whenever rotation or resize changes -- unlike Image Transform, where crop
+    coordinates are just canvas pixels that don't move under later edits. This means an existing
+    crop becomes stale (measured against a frame size that no longer exists) if rotation or
+    resize changes after it's set. Handled by clearing `crop` in both the rotate-button handler
+    and the resize width/height `input` handlers, and resetting the crop width/height fields
+    back to the new full-frame size (`resetCropSizeFieldsToFull()`) so the fields don't keep
+    showing a stale size after the crop itself silently cleared -- this second half was a real
+    bug caught only by directly sampling overlay pixel alpha after a resize (the fields still
+    showed the old crop's dimensions even though the crop variable itself was correctly `null`
+    and the overlay was genuinely empty). Flip does NOT clear crop, since flipping doesn't
+    change frame dimensions -- only rotation and resize invalidate crop coordinates.
+  - **Rotation resets the Resize fields to the new (rotation-swapped) native size**, discarding
+    any custom resize typed for the old orientation -- a 90°/270° rotation swaps which side is
+    longer, so old width/height numbers wouldn't make sense in the new orientation anyway.
+  - **`previewCanvas` gained `tabindex="0"` and the same arrow-key nudge behavior** (5px, 1px
+    with Shift) as Image Transform's canvas, focusing itself after a drag, position click, or
+    "Set crop size" so nudging works immediately with no extra click -- previously Video
+    Transform's canvas wasn't keyboard-focusable at all.
+  - **The about-section and FAQ copy were updated to say "resize" instead of "scale"**
+    throughout (visible text AND the matching FAQPage JSON-LD), plus a new sentence/FAQ note
+    that rotating or resizing after setting a crop clears it, so this behavior is documented
+    rather than left as a silent surprise.
+  - **Verified live end-to-end**, not just read: loaded a synthetic video via a real
+    `DataTransfer`-backed file input change event, then for each feature confirmed by direct
+    state/pixel inspection (not assumed from code reading) -- Square ratio correctly constrained
+    a 140×50 drag down to 50×50; the position grid reused that same 50×50 size when repositioning;
+    custom-size fields + stepper produced the expected 101×80; resize-with-lock-aspect produced
+    an exact 160×120 from a 160-width input; rotating 90° correctly swapped 320×240 to 240×320
+    and reset both the crop and resize fields to match; resizing after setting a crop left the
+    overlay canvas with zero non-transparent pixels (crop genuinely cleared, not just visually);
+    arrow-key nudge moved a crop's left edge by exactly 5px (confirmed via alpha sampling at the
+    boundary, before/after). **The export hang seen while testing was ruled out as a pre-existing
+    environment artifact, not a regression**: the identical hang was reproduced on Video Trim (a
+    tool untouched by this change) with the same synthetic ffmpeg-generated test clip and the
+    same automated-event testing approach, confirming it's specific to this testing environment
+    (likely background-tab throttling of the `requestAnimationFrame`-driven recording loop
+    during automated, non-genuinely-focused interaction) rather than anything this change broke.
+- **Per-tool OG share images replaced the single shared card**, per direct user request after
+  it was flagged as an optional polish item. Each of the 17 tool pages now has its own
+  `og-image.jpg` (1200×630, saved alongside that tool's own `index.html`, e.g.
+  `tools/image-adjust/og-image.jpg`), reusing that tool's own nav-card tint (pink/peach/lemon/
+  mint/sky/purple, same values as `TOOLS` in shell.js) so a shared link visually matches the
+  card you'd click on the homepage. Layout: the small sitewide wordmark up top (unchanged from
+  the shared card), then one big nav-card-style rounded panel below holding a
+  "image/audio/video tool" eyebrow label, the tool's own name, its one-line description, and
+  the standard "nothing you use here ever leaves your browser" line -- all drawn the same
+  programmatic-canvas way as the original shared card (see the earlier "Basic backlink/share
+  prep" entry above for why canvas instead of a real screenshot). The homepage, About, Privacy,
+  and Terms pages deliberately kept the original shared `og-image.jpg` at the site root --
+  they aren't tools, so a per-tool card doesn't apply to them.
+  - **Generated all 17 in one browser session**: one `TOOLS`-driven loop drew all 17 canvases
+    and stashed each as a data URL on `window`, then each was extracted and decoded to its own
+    file via the same base64-JSON-then-Python-decode path as the original shared card. A mid-
+    task tool failure reset the Browser pane entirely (lost the in-memory canvases), but 15 of
+    17 extractions had already round-tripped through auto-saved tool-result files on disk by
+    that point, so only 2 needed regenerating after the reset -- nothing already-extracted was
+    lost.
+  - **Meta tag update was a single scripted sed pass** across all 17 `tools/*/index.html` files,
+    rewriting `og:image` from the shared root path to each tool's own `tools/<id>/og-image.jpg`
+    path -- verified after with a grep count (17 pages on their own image, 0 remaining on the
+    shared one).
+- **A cleanup pass over shell.css/shell.js and every tool page's local `<style>`/inline
+  `<script>` found five real, genuine (not coincidental) duplicates, all promoted to the
+  shared files**:
+  - `.lock-row` (Resize's lock-aspect-ratio row) and `.ratio-row`/`.ratio-row .mode-btn`/
+    `.ratio-row .orientation-btn` (the Crop ratio-preset + portrait-toggle pairing) were
+    declared identically in both Image Transform's and Video Transform's own local `<style>`
+    blocks -- Video Transform's own comment even said "Same recipe as image-transform's own,"
+    confirming it was a known, deliberate copy rather than an accident. Moved to shell.css
+    next to `.position-grid`; each tool's local block keeps only what's still genuinely its
+    own (`#canvas`/`#previewCanvas` cursor rules, image-transform's still-single-use
+    `.rotate-row`).
+  - `#sourceVideo{display:none;}` (hides the raw decode-only source video for tools whose
+    live preview draws through a canvas instead) was identical across Video Adjust,
+    Transform, Watermark, and Merge -- 4 copies. The different, more complete
+    `#sourceVideo`/`#sourceVideo.active` recipe used by Extract Frame/Video Trim/Video GIF
+    (where the source video itself IS the visible preview) is a genuinely different rule and
+    was left local to those three.
+  - `#previewCanvas`/`#previewCanvas.active` (the toggleable bordered preview box) was
+    identical across Video Adjust, Watermark, and Merge; Merge's own `#previewVideo` used the
+    exact same recipe a second time on its `<video>` preview element. Both ids now share one
+    rule in shell.css (`#previewCanvas, #previewVideo{...}`). Video Transform's own
+    `#previewCanvas{max-width:100%;}` is deliberately simpler (sits inside `#canvasStack`,
+    which owns the show/hide) and was left alone.
+  - `.time-readout` was declared in Audio Edit, Video Trim, and Video GIF's own local
+    `<style>` blocks -- Video Trim's and Video GIF's copies were byte-identical (including
+    `font-variant-numeric:tabular-nums`), but Audio Edit's copy was missing that property, a
+    real, if minor, inconsistency (its own digits could jiggle width where the other two
+    tools' didn't). Consolidating on the complete version and promoting it to shell.css fixed
+    that gap as a side effect of removing the duplication, not a separate fix.
+  - Two JS time-formatting helpers, each duplicated verbatim across multiple tool pages'
+    inline `<script>` blocks, were promoted to shell.js as `Haven.formatClipTime` (one
+    decimal place -- Audio Edit, Video Trim, Video GIF's trim/scrub readouts) and
+    `Haven.formatDuration` (rounded to the second -- Audio Merge, Video Merge's clip-list
+    summaries). Each tool page now does `const formatTime = Haven.formatClipTime;` (or
+    `formatDuration`) instead of redefining the function locally, so every existing call site
+    (`formatTime(...)`) needed no other changes.
+  - Verified live in the browser after each change: computed-style checks confirming the
+    promoted CSS rules still apply (`.ratio-row`/`.lock-row` display/gap, `#sourceVideo`/
+    `#previewCanvas`/`#previewVideo` display states, `.time-readout`'s tabular-nums), zero
+    console errors across all 9 touched tool pages, and a direct call to both
+    `Haven.formatDuration`/`Haven.formatClipTime` confirming correct output
+    (`formatDuration(125.7) → "2:06"`, `formatClipTime(125.7) → "2:05.7"`). That last check
+    hit the same local-server disk-cache quirk noted elsewhere in this file (a stale cached
+    `shell.js` briefly made the new functions look missing); confirmed it was purely a test-
+    environment artifact, not a real defect, via the same `fetch(..., {cache:'no-store'})`
+    workaround already documented for this issue.
+  - Everything else checked and found already clean: no dead CSS selectors or JS functions
+    (`Haven.TOOLS`/`Haven.CATEGORIES`/`Haven.pickVideoMimeType` are exposed but only used
+    internally within shell.js itself -- not literally dead, just not called directly from
+    any page, which matches their documented intent), no stale comments referencing removed
+    code, no broken markup/selectors from any prior pass.
 
 ## How this person likes to work
 
@@ -803,6 +1651,4 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
 
 ## To do
 
-- [ ] Replace `your-domain-here.com` in `robots.txt`, `sitemap.xml`, and index.html's
-      JSON-LD once a real domain is picked.
 - [ ] Add a Web Worker for compress/redact only if real-world use shows it's needed.

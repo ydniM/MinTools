@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/audio-convert">
+<title>convert audio formats online free (wav, mp3), no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to convert audio between WAV and MP3. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="convert audio formats online free (wav, mp3), no upload | haven toolbox">
+<meta property="og:description" content="Convert audio between WAV and MP3 for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/audio-convert/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Audio Convert</h1>
+
+    <fieldset>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="mp3">MP3</button>
+        <button class="mode-btn" data-format="wav">WAV</button>
+      </div>
+      <div class="field" id="bitrateField" style="margin-top:10px;">
+        <label>Quality</label>
+        <select id="bitrateSelect">
+          <option value="96">96 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new audio</button>
+      <button class="btn primary" id="convertBtn" disabled>Convert &amp; download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an audio file here, or press Enter to choose a file">
+      <div class="drop-title">Drop your audio here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    <div id="fileInfo" style="display:none;">
+      <p><strong id="fileName"></strong></p>
+      <p class="hint-text" id="fileMeta"></p>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Audio Convert swaps an audio file between WAV and MP3, right in your browser. Pick MP3 for a smaller file that's easy to share, or WAV for lossless, uncompressed quality. Nothing ever leaves your device.</p>
+    <p>MP3's bitrate setting trades file size for quality: 320 kbps keeps the most detail and is hardest to tell apart from the original, while 96 kbps produces a much smaller file at a more noticeable quality cost. There's no equivalent setting for WAV, since it stores audio uncompressed with nothing to trade off -- the file is simply larger.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>What bitrate should I choose for MP3?</summary>
+      <p>320 kbps keeps the most detail and is the hardest to tell apart from the original, at the largest MP3 file size. 128 kbps is a reasonable middle ground for everyday listening, and 96 kbps trades more quality for a smaller file. Pick based on whether file size or fidelity matters more for your use.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does converting to MP3 lose quality?</summary>
+      <p>Yes -- MP3 is always a lossy format, even at its highest bitrate (320 kbps). It discards some audio detail during encoding to shrink the file. Convert to WAV instead if you need a lossless copy.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this change the sample rate or number of channels?</summary>
+      <p>No -- the output keeps the original file's sample rate and channel count (mono or stereo) exactly as they were. Only the file format and, for MP3, the bitrate change.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why is there no quality setting for WAV?</summary>
+      <p>WAV stores audio uncompressed, so there's no bitrate to trade off the way there is with MP3 -- it always preserves full quality, just at a larger file size.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-convert' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-convert' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox audio convert",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to convert audio between WAV and MP3, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What bitrate should I choose for MP3?",
+      "acceptedAnswer": { "@type": "Answer", "text": "320 kbps keeps the most detail and is the hardest to tell apart from the original, at the largest MP3 file size. 128 kbps is a reasonable middle ground for everyday listening, and 96 kbps trades more quality for a smaller file. Pick based on whether file size or fidelity matters more for your use." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does converting to MP3 lose quality?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- MP3 is always a lossy format, even at its highest bitrate (320 kbps). It discards some audio detail during encoding to shrink the file. Convert to WAV instead if you need a lossless copy." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this change the sample rate or number of channels?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No -- the output keeps the original file's sample rate and channel count (mono or stereo) exactly as they were. Only the file format and, for MP3, the bitrate change." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is there no quality setting for WAV?",
+      "acceptedAnswer": { "@type": "Answer", "text": "WAV stores audio uncompressed, so there's no bitrate to trade off the way there is with MP3 -- it always preserves full quality, just at a larger file size." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/lame.min.js"></script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileInfo = document.getElementById('fileInfo');
+  const fileName = document.getElementById('fileName');
+  const fileMeta = document.getElementById('fileMeta');
+
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const bitrateField = document.getElementById('bitrateField');
+  const bitrateSelect = document.getElementById('bitrateSelect');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const convertBtn = document.getElementById('convertBtn');
+
+  let format = 'mp3';
+  let hasAudio = false;
+  let originalName = 'audio';
+  let audioBuffer = null;
+  let audioCtx = null;
+
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      format = btn.dataset.format;
+      bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
+    });
+  });
+
+  // ---------- MP3 encoding ----------
+  // lamejs expects 16-bit PCM Int16Array input per channel, fed through in
+  // 1152-sample chunks (one MP3 frame's worth) -- this is its documented
+  // usage pattern, not an arbitrary chunk size.
+  function floatTo16(data){
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++){
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeMp3(buffer, bitrate){
+    const channels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < left.length; i += blockSize){
+      const l = left.subarray(i, i + blockSize);
+      const r = right ? right.subarray(i, i + blockSize) : undefined;
+      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  async function loadFile(file){
+    if (!file || !file.type.startsWith('audio/')) return;
+    originalName = Haven.baseName(file.name);
+    const ctx = ensureAudioCtx();
+    const arrayBuf = await file.arrayBuffer();
+    try {
+      audioBuffer = await ctx.decodeAudioData(arrayBuf);
+    } catch (err){
+      console.error(err);
+      alert("Couldn't read that audio file. Try a different file or format.");
+      return;
+    }
+
+    hasAudio = true;
+    dropzone.style.display = 'none';
+    fileInfo.style.display = 'block';
+    fileName.textContent = file.name;
+    const mins = Math.floor(audioBuffer.duration / 60);
+    const secs = Math.round(audioBuffer.duration % 60).toString().padStart(2, '0');
+    fileMeta.textContent = `${mins}:${secs} · ${audioBuffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${audioBuffer.sampleRate} Hz`;
+    chooseAnotherBtn.disabled = false;
+    convertBtn.disabled = false;
+    Haven.setLocalBytes(file.size);
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasAudio = false;
+    audioBuffer = null;
+    dropzone.style.display = 'flex';
+    fileInfo.style.display = 'none';
+    chooseAnotherBtn.disabled = true;
+    convertBtn.disabled = true;
+    fileInput.value = '';
+  });
+
+  convertBtn.addEventListener('click', () => {
+    if (!hasAudio || !audioBuffer) return;
+    convertBtn.disabled = true;
+    try {
+      let blob, ext;
+      if (format === 'wav'){
+        blob = Haven.encodeWav(audioBuffer);
+        ext = 'wav';
+      } else {
+        blob = encodeMp3(audioBuffer, parseInt(bitrateSelect.value, 10));
+        ext = 'mp3';
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + '.' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      convertBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

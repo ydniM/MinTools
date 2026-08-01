@@ -3,11 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>privacy policy | loopback</title>
-<meta name="description" content="loopback's privacy policy: no accounts, no tracking, no uploads. Your images never leave your browser.">
-<meta property="og:title" content="privacy policy | loopback">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/privacy">
+<title>privacy policy | haven toolbox</title>
+<meta name="description" content="haven toolbox's privacy policy: no accounts, no tracking, no uploads. Your files never leave your browser.">
+<meta property="og:title" content="privacy policy | haven toolbox">
 <meta property="og:description" content="No accounts, no tracking, no uploads. Here's exactly what that means.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shell.css">
 </head>
 <body>
@@ -17,27 +30,27 @@
 <main>
   <section class="hero">
     <h1>Privacy Policy</h1>
-    <p>The short version: we don't collect anything. Below is the longer version.</p>
+    <p>The short version: your files never leave your browser, and any data collection here comes only from ads. Below is the longer version.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Your files</p>
-    <p>Every image you use with loopback stays on your device. Nothing gets uploaded, stored, or seen by anyone else. Blurring, compressing, converting, and merging all happen right in your browser.</p>
+    <p>Every file you use with haven toolbox stays on your device. Nothing gets uploaded, stored, or seen by anyone else. Editing, converting, and merging all happen right in your browser, whether it's an image, an audio clip, or a video.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">What we collect</p>
-    <p>Nothing. We don't ask you to make an account, and we don't use cookies, analytics, or tracking. We don't know who you are, or what you've used loopback for.</p>
+    <p>We don't ask you to make an account, and haven toolbox itself doesn't track you. The one exception is ads: see below for what Google collects on our behalf to show them.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Fonts &amp; assets</p>
-    <p>Every font and file this site uses is hosted right here. Nothing loads from Google or anyone else's servers.</p>
+    <p>Every font and tool on this site is hosted right here. Ads, described below, are the one thing that loads from Google's servers instead of ours.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Ads</p>
-    <p>loopback doesn't run ads today. If that changes, we'll update this page first. Any future ads will never have access to your files.</p>
+    <p>haven toolbox uses Google AdSense to show ads. Google and its advertising partners may use cookies or similar technology to serve ads based on your visits to this and other sites, and to measure how those ads perform. None of this reaches the files you edit here: that part of the site still runs entirely in your browser and never touches a server. You can see and adjust how Google personalizes ads for you at <a href="https://myadcenter.google.com/" target="_blank" rel="noopener">Google's Ad Settings</a>, and read more about how Google uses data from sites that use its services at <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener">Google's partner sites policy</a>.</p>
   </section>
 
   <section class="about-section">
@@ -47,7 +60,7 @@
 
   <section class="about-section">
     <p class="about-label">Questions</p>
-    <p>Reach out at your-email-here@your-domain-here.com with anything you're unsure about.</p>
+    <p>Reach out at <span id="contactEmail"></span> with anything you're unsure about.</p>
   </section>
 </main>
 
@@ -57,8 +70,9 @@
 
 <script src="../shell.js"></script>
 <script>
-  Loopback.renderHeader(document.getElementById('shell-header'), { root: '../', tagline: 'Privacy policy' });
-  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: '../' });
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../', tagline: 'Privacy policy' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../' });
+  Haven.renderContactEmail(document.getElementById('contactEmail'));
 </script>
 
 </body>

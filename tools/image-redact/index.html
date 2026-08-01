@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/image-redact">
+<title>blur & redact images online free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to blur, pixelate, or black out parts of an image -- for redacting IDs or sensitive photos. Runs entirely in your browser, never uploaded.">
+<meta property="og:title" content="blur & redact images online free, no upload | haven toolbox">
+<meta property="og:description" content="Blur, pixelate, or black out parts of an image for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/image-redact/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  .swatch{width:14px;height:14px;border-radius:var(--radius);flex-shrink:0;}
+  /* var(--pink-vivid), not var(--pink-live) -- matches the toolbar buttons' hover pink exactly. */
+  .swatch.pixelate{background:linear-gradient(135deg,var(--pink-vivid) 25%,transparent 25%,transparent 50%,var(--pink-vivid) 50%,var(--pink-vivid) 75%,transparent 75%);background-size:6px 6px;}
+  .swatch.blur{background:var(--pink-vivid);filter:blur(2px);}
+  .swatch.blackout{background:var(--blackout);border:var(--border-default);}
+  #canvas{cursor:none;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Redact</h1>
+    <fieldset>
+      <legend>Effect</legend>
+      <div class="modes" id="effectModes">
+        <button class="mode-btn" data-mode="blur"><span class="swatch blur"></span>Blur</button>
+        <button class="mode-btn active" data-mode="pixelate"><span class="swatch pixelate"></span>Pixelate</button>
+        <button class="mode-btn" data-mode="blackout"><span class="swatch blackout"></span>Blackout</button>
+      </div>
+      <div class="field" id="strengthField" style="margin-top:10px;">
+        <label>Strength <span id="strengthOut">5</span></label>
+        <input type="range" id="strengthSlider" min="1" max="10" step="1" value="5">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Shape</legend>
+      <div class="modes" id="shapeModes">
+        <button class="mode-btn active" data-shape="freehand">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-1 3-8 6-8s2 9 5 9 2-11 5-11"/></svg></span>
+          Freehand
+        </button>
+        <button class="mode-btn" data-shape="ellipse">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></span>
+          Oval
+        </button>
+        <button class="mode-btn" data-shape="rectangle">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12"/></svg></span>
+          Rectangle
+        </button>
+      </div>
+      <p class="hint-text" id="shapeHint" style="display:none;margin-top:8px;">Drag on the image to draw the shape</p>
+      <div class="field" id="sizeField" style="margin-top:10px;">
+        <label>Brush size <span id="sizeOut">5</span></label>
+        <input type="range" id="sizeSlider" min="1" max="10" step="1" value="5">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <div class="history-row">
+        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+        </button>
+        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+        </button>
+      </div>
+      <button class="btn" id="resetBtn" disabled>Reset image</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new image</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
+      <div class="drop-title">Drop your image here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="image/*">
+    </div>
+    <div id="canvasWrap" class="wide">
+      <div id="canvasStack">
+        <canvas id="canvas" role="img" aria-label="Image preview"></canvas>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Blur, pixelate, or black out the parts of an image you'd rather keep private. It's free and runs right in your browser. Great for hiding IDs, addresses, or faces before you post or send a screenshot.</p>
+    <p>Of the three effects, blackout is the only one that's truly irreversible, since it replaces the pixels entirely rather than obscuring them. Blur and pixelation can sometimes be partially reversed with the right tools, especially at a light strength setting -- for anything genuinely sensitive, blackout is the safer choice, or use a strong setting if you specifically want the blurred/pixelated look.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Is blurring or pixelating an image completely secure?</summary>
+      <p>Not necessarily. Both effects can sometimes be partially reversed with the right tools, especially at a light strength setting. Blackout is the only one of the three effects that's truly irreversible, since it replaces the covered pixels entirely instead of obscuring them.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Which effect should I use for genuinely sensitive information?</summary>
+      <p>Blackout, if you want a guarantee that the covered content can't be recovered. Blur and pixelate are better suited for cases where you want the underlying shape to remain vaguely visible, at some risk of partial reversal with the right tools.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I undo or adjust a redaction after applying it?</summary>
+      <p>Yes -- use the undo/redo buttons to step back through your edit history, or the Reset button to return to the original image and start over.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this work with touch on a phone or tablet?</summary>
+      <p>Yes -- drawing with a finger works the same way as dragging with a mouse, for both freehand brushing and the shape tools.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-redact' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-redact' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox image redact",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to blur, pixelate, or black out parts of an image, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is blurring or pixelating an image completely secure?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not necessarily. Both effects can sometimes be partially reversed with the right tools, especially at a light strength setting. Blackout is the only one of the three effects that's truly irreversible, since it replaces the covered pixels entirely instead of obscuring them." }
+    },
+    {
+      "@type": "Question",
+      "name": "Which effect should I use for genuinely sensitive information?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Blackout, if you want a guarantee that the covered content can't be recovered. Blur and pixelate are better suited for cases where you want the underlying shape to remain vaguely visible, at some risk of partial reversal with the right tools." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I undo or adjust a redaction after applying it?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- use the undo/redo buttons to step back through your edit history, or the Reset button to return to the original image and start over." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this work with touch on a phone or tablet?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- drawing with a finger works the same way as dragging with a mouse, for both freehand brushing and the shape tools." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const overlay = document.getElementById('overlay');
+  const octx = overlay.getContext('2d');
+
+  // Reads --text-color's live value once (not per-stroke), so a future
+  // shell.css change reaches this automatically. #RRGGBBAA hex works in
+  // canvas fillStyle/strokeStyle in all current browsers.
+  const strokeColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() + 'E6';
+  // Same reasoning as strokeColor above -- stays in sync with --blackout automatically.
+  const blackoutColor = getComputedStyle(document.documentElement).getPropertyValue('--blackout').trim();
+
+  const sizeField = document.getElementById('sizeField');
+  const sizeSlider = document.getElementById('sizeSlider');
+  const sizeOut = document.getElementById('sizeOut');
+  const strengthSlider = document.getElementById('strengthSlider');
+  const strengthOut = document.getElementById('strengthOut');
+  const strengthField = document.getElementById('strengthField');
+  const shapeHint = document.getElementById('shapeHint');
+
+  const backBtn = document.getElementById('backBtn');
+  const forwardBtn = document.getElementById('forwardBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  const effectButtons = document.querySelectorAll('#effectModes .mode-btn');
+  const shapeButtons = document.querySelectorAll('#shapeModes .mode-btn');
+
+  let mode = 'pixelate';       // effect: pixelate | blur | blackout
+  let shape = 'freehand';      // freehand | ellipse | rectangle
+
+  // Sliders show a friendly 0-10 scale; these map that to real pixel values.
+  function mapBrushSize(v){ return Math.round(10 + (v - 1) / 9 * (200 - 10)); }
+  function mapStrength(v){ return Math.round(1 + (v - 1) / 9 * (12 - 1)); }
+
+  let brushSize = mapBrushSize(parseInt(sizeSlider.value, 10));
+  let strength = mapStrength(parseInt(strengthSlider.value, 10));
+
+  let hasImage = false;
+  let originalName = 'image';
+  const canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
+    backBtn, forwardBtn,
+    onRestore(){ syncActionButtons(); }
+  });
+
+  // Warns before leaving the page with an edit made but not yet
+  // downloaded. commit() is wrapped once here so every existing call
+  // site (stroke commits, reset, etc.) marks work dirty again for free,
+  // without needing its own flag update.
+  let downloaded = false;
+  const historyCommit = canvasHistory.commit;
+  canvasHistory.commit = (...args) => { downloaded = false; return historyCommit(...args); };
+  Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
+
+  // Reset/Download only make sense once an edit exists to reset or
+  // download -- gated on canUndo() (true once history has advanced past
+  // the seeded original), not just on an image being loaded.
+  function syncActionButtons(){
+    const can = canvasHistory.canUndo();
+    resetBtn.disabled = !can;
+    downloadBtn.disabled = !can;
+  }
+
+  let isDragging = false;
+  let dragStart = null;
+  let lastPoint = null;
+  let strokeSnapshot = null;
+
+  // ---------- mode / shape switching ----------
+  effectButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      effectButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      strengthField.style.display = mode === 'blackout' ? 'none' : 'flex';
+    });
+  });
+
+  shapeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      shapeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      shape = btn.dataset.shape;
+      sizeField.style.display = shape === 'freehand' ? 'flex' : 'none';
+      shapeHint.style.display = shape === 'freehand' ? 'none' : 'block';
+      canvas.style.cursor = shape === 'freehand' ? 'none' : 'crosshair';
+      clearOverlay();
+    });
+  });
+
+  sizeSlider.addEventListener('input', () => {
+    const v = parseInt(sizeSlider.value, 10);
+    sizeOut.textContent = v;
+    brushSize = mapBrushSize(v);
+  });
+  strengthSlider.addEventListener('input', () => {
+    const v = parseInt(strengthSlider.value, 10);
+    strengthOut.textContent = v;
+    strength = mapStrength(v);
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file.type.startsWith('image/')) return;
+    originalName = Haven.baseName(file.name);
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      console.error(`Couldn't decode image: ${file.name}`);
+      URL.revokeObjectURL(url);
+      alert("Couldn't load that image. Try a different file or format.");
+    };
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      overlay.width = img.naturalWidth;
+      overlay.height = img.naturalHeight;
+      ctx.drawImage(img, 0, 0);
+      canvas.setAttribute('aria-label', `Image preview, ${img.naturalWidth} by ${img.naturalHeight} pixels`);
+
+      canvasHistory.init();
+
+      hasImage = true;
+      dropzone.style.display = 'none';
+      canvasWrap.classList.add('active');
+      chooseAnotherBtn.disabled = false;
+      syncActionButtons();
+      Haven.setLocalBytes(file.size);
+      URL.revokeObjectURL(url);
+    };
+    img.src = url;
+  }
+
+  // ---------- history (back / forward) ----------
+  // Reset repaints the original and commits a fresh entry on top of the
+  // existing chain (so Undo after Reset goes back to the last edit, not
+  // straight to "nothing to undo"), rather than collapsing history down to
+  // one entry the way Transform/Adjust/Watermark's Reset does -- so this
+  // calls first()/commit() directly instead of resetToFirst().
+  resetBtn.addEventListener('click', () => {
+    const original = canvasHistory.first();
+    if (!original) return;
+    ctx.putImageData(original.data, 0, 0);
+    canvasHistory.commit();
+    syncActionButtons();
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasImage = false;
+    canvasHistory.clear();
+    isDragging = false;
+    dragStart = null;
+    lastPoint = null;
+    clearOverlay();
+    canvasWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    chooseAnotherBtn.disabled = true;
+    resetBtn.disabled = true;
+    downloadBtn.disabled = true;
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (redacted).png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+    downloaded = true;
+  });
+
+  // ---------- coordinate helpers ----------
+  function getPos(e){
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    const clientX = touch ? touch.clientX : e.clientX;
+    const clientY = touch ? touch.clientY : e.clientY;
+    return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+  }
+
+  function clearOverlay(){ octx.clearRect(0, 0, overlay.width, overlay.height); }
+
+  function strokeWithHalo(pathFn){
+    Haven.strokeHalo(octx, canvas.width, pathFn, strokeColor);
+  }
+
+  function drawHoverPreview(p){
+    clearOverlay();
+    strokeWithHalo(() => {
+      octx.beginPath();
+      octx.arc(p.x, p.y, brushSize / 2, 0, Math.PI * 2);
+    });
+  }
+
+  function drawShapePreview(start, current){
+    clearOverlay();
+    const x0 = Math.min(start.x, current.x), y0 = Math.min(start.y, current.y);
+    const w = Math.abs(current.x - start.x), h = Math.abs(current.y - start.y);
+    strokeWithHalo(() => {
+      octx.beginPath();
+      if (shape === 'ellipse'){
+        octx.ellipse(x0 + w/2, y0 + h/2, w/2, h/2, 0, 0, Math.PI * 2);
+      } else {
+        octx.rect(x0, y0, w, h);
+      }
+    });
+  }
+
+  // Pulls a bw x bh region out of a full-canvas ImageData snapshot, the same
+  // shape ctx.getImageData(cx0, cy0, bw, bh) would return.
+  function extractRegion(fullData, cx0, cy0, bw, bh){
+    const out = ctx.createImageData(bw, bh);
+    const srcW = fullData.width;
+    for (let y = 0; y < bh; y++){
+      const srcStart = ((cy0 + y) * srcW + cx0) * 4;
+      out.data.set(fullData.data.subarray(srcStart, srcStart + bw * 4), y * bw * 4);
+    }
+    return out;
+  }
+
+  // ---------- core effect application ----------
+  // maskFn: which pixels get affected. fillInfo: the exact shape for the
+  // fast blackout path. sourceSnapshot, when given, keeps overlapping
+  // stamps within one freehand stroke from compounding on each other.
+  function runEffect(x0, y0, w, h, maskFn, fillInfo, sourceSnapshot){
+    const cx0 = Math.max(0, Math.floor(x0));
+    const cy0 = Math.max(0, Math.floor(y0));
+    const cx1 = Math.min(canvas.width, Math.ceil(x0 + w));
+    const cy1 = Math.min(canvas.height, Math.ceil(y0 + h));
+    const bw = cx1 - cx0, bh = cy1 - cy0;
+    if (bw <= 0 || bh <= 0) return;
+
+    if (mode === 'blackout'){
+      ctx.save();
+      ctx.fillStyle = blackoutColor;
+      ctx.beginPath();
+      if (fillInfo.circle){
+        ctx.arc(fillInfo.circle.x, fillInfo.circle.y, fillInfo.circle.r, 0, Math.PI * 2);
+      } else if (fillInfo.ellipse){
+        ctx.ellipse(fillInfo.ellipse.cx, fillInfo.ellipse.cy, fillInfo.ellipse.rx, fillInfo.ellipse.ry, 0, 0, Math.PI * 2);
+      } else {
+        ctx.rect(fillInfo.rect.x, fillInfo.rect.y, fillInfo.rect.w, fillInfo.rect.h);
+      }
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+
+    // destData starts as a copy of the live canvas, so pixels outside this
+    // stamp's mask keep whatever an earlier stamp already painted. src is
+    // only read from for the new blur/pixelate values.
+    const destData = ctx.getImageData(cx0, cy0, bw, bh);
+    const data = destData.data;
+    const src = sourceSnapshot ? extractRegion(sourceSnapshot, cx0, cy0, bw, bh).data : data;
+
+    if (mode === 'pixelate'){
+      const block = Math.max(2, strength);
+      for (let by = 0; by < bh; by += block){
+        for (let bx = 0; bx < bw; bx += block){
+          let rSum=0,gSum=0,bSum=0,count=0;
+          const blockW = Math.min(block, bw - bx);
+          const blockH = Math.min(block, bh - by);
+          for (let yy=0; yy<blockH; yy++){
+            for (let xx=0; xx<blockW; xx++){
+              const idx = ((by+yy)*bw + (bx+xx))*4;
+              rSum += src[idx]; gSum += src[idx+1]; bSum += src[idx+2];
+              count++;
+            }
+          }
+          const avgR = rSum/count, avgG = gSum/count, avgB = bSum/count;
+          for (let yy=0; yy<blockH; yy++){
+            for (let xx=0; xx<blockW; xx++){
+              const px = bx+xx, py = by+yy;
+              if (maskFn(cx0+px, cy0+py)){
+                const idx = (py*bw + px)*4;
+                data[idx]=avgR; data[idx+1]=avgG; data[idx+2]=avgB;
+              }
+            }
+          }
+        }
+      }
+    } else if (mode === 'blur'){
+      const radius = Math.max(1, Math.round(strength/2));
+      for (let py=0; py<bh; py++){
+        for (let px=0; px<bw; px++){
+          if (!maskFn(cx0+px, cy0+py)) continue;
+          let rSum=0,gSum=0,bSum=0,count=0;
+          for (let ky=-radius; ky<=radius; ky++){
+            for (let kx=-radius; kx<=radius; kx++){
+              const sx = px+kx, sy = py+ky;
+              if (sx<0||sy<0||sx>=bw||sy>=bh) continue;
+              const idx = (sy*bw+sx)*4;
+              rSum += src[idx]; gSum += src[idx+1]; bSum += src[idx+2];
+              count++;
+            }
+          }
+          const idx = (py*bw+px)*4;
+          data[idx]=rSum/count; data[idx+1]=gSum/count; data[idx+2]=bSum/count;
+        }
+      }
+    }
+    ctx.putImageData(destData, cx0, cy0);
+  }
+
+  function stampFreehand(x, y){
+    const r = brushSize / 2;
+    runEffect(
+      x - r, y - r, r*2, r*2,
+      (ax, ay) => (ax-x)*(ax-x) + (ay-y)*(ay-y) <= r*r,
+      { circle: { x, y, r } },
+      strokeSnapshot
+    );
+  }
+
+  function applyShapeEffect(start, current){
+    const x0 = Math.min(start.x, current.x), y0 = Math.min(start.y, current.y);
+    const w = Math.abs(current.x - start.x), h = Math.abs(current.y - start.y);
+    if (w < 2 || h < 2) return;
+    if (shape === 'ellipse'){
+      const cx = x0 + w/2, cy = y0 + h/2, rx = w/2, ry = h/2;
+      runEffect(
+        x0, y0, w, h,
+        (ax, ay) => { const nx = (ax-cx)/rx, ny = (ay-cy)/ry; return nx*nx + ny*ny <= 1; },
+        { ellipse: { cx, cy, rx, ry } }
+      );
+    } else {
+      runEffect(x0, y0, w, h, () => true, { rect: { x: x0, y: y0, w, h } });
+    }
+  }
+
+  function strokeTo(x, y){
+    if (lastPoint){
+      const dist = Math.hypot(x - lastPoint.x, y - lastPoint.y);
+      const step = Math.max(4, brushSize / 4);
+      const steps = Math.max(1, Math.floor(dist / step));
+      for (let i=1; i<=steps; i++){
+        const ix = lastPoint.x + (x - lastPoint.x) * (i/steps);
+        const iy = lastPoint.y + (y - lastPoint.y) * (i/steps);
+        stampFreehand(ix, iy);
+      }
+    } else {
+      stampFreehand(x, y);
+    }
+    lastPoint = {x, y};
+  }
+
+  // ---------- pointer events ----------
+  function onDown(e){
+    if (!hasImage) return;
+    e.preventDefault();
+    const p = getPos(e);
+    isDragging = true;
+    if (shape === 'freehand'){
+      lastPoint = null;
+      strokeSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      strokeTo(p.x, p.y);
+    } else {
+      dragStart = p;
+      clearOverlay();
+    }
+  }
+
+  function onMove(e){
+    if (!hasImage) return;
+    const p = getPos(e);
+
+    if (shape === 'freehand'){
+      // Always keep the brush outline glued to the cursor, whether the
+      // mouse button is down (actively painting) or not (just hovering).
+      drawHoverPreview(p);
+      if (isDragging){
+        e.preventDefault();
+        strokeTo(p.x, p.y);
+      }
+      return;
+    }
+
+    if (!isDragging){
+      // No custom overlay in shape modes until the user actually starts
+      // dragging -- the native crosshair cursor (set when the shape button
+      // is clicked) is enough while just hovering.
+      clearOverlay();
+      return;
+    }
+    e.preventDefault();
+    drawShapePreview(dragStart, p);
+  }
+
+  function onUp(e){
+    if (!isDragging) return;
+    isDragging = false;
+    if (shape === 'freehand'){
+      lastPoint = null;
+      canvasHistory.commit();
+      syncActionButtons();
+    } else if (dragStart) {
+      const p = getPos(e);
+      applyShapeEffect(dragStart, p);
+      clearOverlay();
+      canvasHistory.commit();
+      syncActionButtons();
+      dragStart = null;
+    }
+  }
+
+  function onLeave(){
+    if (!isDragging) clearOverlay();
+  }
+
+  canvas.addEventListener('mousedown', onDown);
+  canvas.addEventListener('mousemove', onMove);
+  canvas.addEventListener('mouseleave', onLeave);
+  window.addEventListener('mouseup', onUp);
+
+  canvas.addEventListener('touchstart', onDown, {passive:false});
+  canvas.addEventListener('touchmove', onMove, {passive:false});
+  window.addEventListener('touchend', onUp);
+})();
+</script>
+
+</body>
+</html>

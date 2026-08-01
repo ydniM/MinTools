@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/image-watermark">
+<title>add a watermark to images online free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to stamp a text or image watermark onto photos, as a single mark or repeating pattern. Runs entirely in your browser, never uploaded.">
+<meta property="og:title" content="add a watermark to images online free, no upload | haven toolbox">
+<meta property="og:description" content="Stamp a text or image watermark onto one or more images for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/image-watermark/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  /* Watermark's image list is a selectable "which image am I editing"
+     choice (click a row to make it active), unlike Merge's plain file-row
+     list -- the pointer cursor is scoped here rather than added to the
+     shared .file-row rule, since Merge's rows aren't clickable. */
+  #imageList .file-row{cursor:pointer;}
+  #imageList .file-row .btn{flex-shrink:0;width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;}
+  /* Same reason as .file-row .name in shell.css -- shows the chosen
+     watermark image's real file name, not our own copy. */
+  #wmLogoName{text-transform:none;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Watermark</h1>
+
+    <fieldset>
+      <legend>Images</legend>
+      <ul class="file-list" id="imageList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addImagesBtn">Add images</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Watermark type</legend>
+      <div class="modes" id="wmModes">
+        <button class="mode-btn active" data-mode="text">Text</button>
+        <button class="mode-btn" data-mode="image">Image</button>
+      </div>
+
+      <div class="field" id="wmTextField" style="margin-top:10px;">
+        <label>Watermark text</label>
+        <input type="text" id="wmTextInput" placeholder="Your text" maxlength="60" disabled>
+      </div>
+      <div class="field" id="wmFontSizeField" style="margin-top:10px;">
+        <label>Font size <span id="wmFontSizeOut">48px</span></label>
+        <input type="range" id="wmFontSizeSlider" min="12" max="200" step="1" value="48" disabled>
+      </div>
+      <div class="field" id="wmColorField" style="margin-top:10px;">
+        <label>Text color</label>
+        <input type="color" id="wmColorInput" value="#ffffff" disabled>
+      </div>
+
+      <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
+        <label>Watermark image</label>
+        <div class="actions" style="margin-top:6px;">
+          <button class="btn" id="chooseLogoBtn" disabled>Choose watermark image</button>
+        </div>
+        <input type="file" id="wmLogoInput" accept="image/*">
+        <p class="hint-text" id="wmLogoName" style="margin-top:8px;display:none;"></p>
+      </div>
+      <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
+        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <input type="range" id="wmScaleSlider" min="5" max="100" step="1" value="25" disabled>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Placement</legend>
+      <div class="modes" id="wmLayoutModes">
+        <button class="mode-btn active" data-layout="single" disabled>Single position</button>
+        <button class="mode-btn" data-layout="tiled" disabled>Repeating pattern</button>
+      </div>
+      <div class="field" id="wmOpacityField" style="margin-top:10px;">
+        <label>Opacity <span id="wmOpacityOut">50%</span></label>
+        <input type="range" id="wmOpacitySlider" min="5" max="100" step="1" value="50" disabled>
+      </div>
+
+      <p class="hint-text" id="wmPositionHint" style="margin-top:8px;">Choose where the watermark sits on the image.</p>
+      <div class="position-grid" id="wmPositionGrid">
+        <button class="btn active" data-anchor="top-left" disabled title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Place watermark at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Place watermark at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Place watermark at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Place watermark at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Place watermark at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Place watermark at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Place watermark at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Place watermark at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+      </div>
+
+      <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
+        <label>Angle <span id="wmAngleOut">-30°</span></label>
+        <input type="range" id="wmAngleSlider" min="-90" max="90" step="1" value="-30" disabled>
+      </div>
+      <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
+        <label>Spacing <span id="wmSpacingOut">60px</span></label>
+        <input type="range" id="wmSpacingSlider" min="0" max="400" step="5" value="60" disabled>
+      </div>
+
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="applyWatermarkBtn" disabled>Apply watermark</button>
+        <button class="btn" id="applyAllBtn" disabled>Apply to all images</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <div class="history-row">
+        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+        </button>
+        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+        </button>
+      </div>
+      <button class="btn" id="resetBtn" disabled>Reset image</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Remove all images</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop one or more images here, or press Enter to choose files">
+      <div class="drop-title">Drop your images here</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <div id="canvasWrap" class="wide"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Stamp a text or image watermark onto one or more images, right in your browser, for free. Place it in one corner, or repeat it in a diagonal pattern across the whole photo. Load several images and switch between them to apply the same watermark to each. Nothing ever leaves your device.</p>
+    <p>This draws a visible mark directly onto the image's own pixels -- it's meant to deter someone from passing your photo off as their own, the same way a photographer's or stock-photo watermark does, not to hide an invisible tracking signal. A repeating pattern is harder to crop out cleanly than a single corner stamp, which is why it exists as an option here.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>What's the difference between "single position" and "repeating pattern"?</summary>
+      <p>Single position places one watermark at a corner or edge you choose from the 9-point grid. Repeating pattern tiles the same text or logo diagonally across the entire image at an adjustable angle and spacing -- harder for someone to crop out than a single stamp in one corner.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I watermark several images at once?</summary>
+      <p>Yes -- add multiple images to the list, configure your watermark once, then click "Apply to all images" to stamp every loaded image the same way in one click. Each image still keeps its own separate undo history if you want to adjust just one afterward.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this permanently remove the original, unwatermarked image?</summary>
+      <p>No -- undo, or "Reset image," restores the original file for as long as you keep the tab open. Once you download the watermarked version, though, that's the file you're left with; the tool doesn't keep a copy anywhere after you close the page.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can someone remove this watermark from my image?</summary>
+      <p>A visible watermark like this is a deterrent, not an unbreakable seal -- someone determined enough with photo-editing skills could potentially remove or crop around it, especially a small single-corner mark. A larger, repeating pattern across the whole image is significantly harder to remove cleanly.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-watermark' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-watermark' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox image watermark",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to stamp a text or image watermark onto one or more images, as a single mark or a repeating pattern, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What's the difference between \"single position\" and \"repeating pattern\"?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Single position places one watermark at a corner or edge you choose from the 9-point grid. Repeating pattern tiles the same text or logo diagonally across the entire image at an adjustable angle and spacing -- harder for someone to crop out than a single stamp in one corner." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I watermark several images at once?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- add multiple images to the list, configure your watermark once, then click \"Apply to all images\" to stamp every loaded image the same way in one click. Each image still keeps its own separate undo history if you want to adjust just one afterward." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this permanently remove the original, unwatermarked image?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No -- undo, or \"Reset image,\" restores the original file for as long as you keep the tab open. Once you download the watermarked version, though, that's the file you're left with; the tool doesn't keep a copy anywhere after you close the page." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can someone remove this watermark from my image?",
+      "acceptedAnswer": { "@type": "Answer", "text": "A visible watermark like this is a deterrent, not an unbreakable seal -- someone determined enough with photo-editing skills could potentially remove or crop around it, especially a small single-corner mark. A larger, repeating pattern across the whole image is significantly harder to remove cleanly." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const imageListEl = document.getElementById('imageList');
+  const addImagesBtn = document.getElementById('addImagesBtn');
+
+  const wmModeButtons = document.querySelectorAll('#wmModes .mode-btn');
+  const wmTextField = document.getElementById('wmTextField');
+  const wmTextInput = document.getElementById('wmTextInput');
+  const wmFontSizeField = document.getElementById('wmFontSizeField');
+  const wmFontSizeSlider = document.getElementById('wmFontSizeSlider');
+  const wmFontSizeOut = document.getElementById('wmFontSizeOut');
+  const wmColorField = document.getElementById('wmColorField');
+  const wmColorInput = document.getElementById('wmColorInput');
+
+  const wmLogoField = document.getElementById('wmLogoField');
+  const chooseLogoBtn = document.getElementById('chooseLogoBtn');
+  const wmLogoInput = document.getElementById('wmLogoInput');
+  const wmLogoName = document.getElementById('wmLogoName');
+  const wmScaleField = document.getElementById('wmScaleField');
+  const wmScaleSlider = document.getElementById('wmScaleSlider');
+  const wmScaleOut = document.getElementById('wmScaleOut');
+
+  const wmLayoutButtons = document.querySelectorAll('#wmLayoutModes .mode-btn');
+  const wmOpacitySlider = document.getElementById('wmOpacitySlider');
+  const wmOpacityOut = document.getElementById('wmOpacityOut');
+  const wmPositionHint = document.getElementById('wmPositionHint');
+  const wmPositionGrid = document.getElementById('wmPositionGrid');
+  const positionButtons = document.querySelectorAll('#wmPositionGrid .btn');
+  const wmAngleField = document.getElementById('wmAngleField');
+  const wmAngleSlider = document.getElementById('wmAngleSlider');
+  const wmAngleOut = document.getElementById('wmAngleOut');
+  const wmSpacingField = document.getElementById('wmSpacingField');
+  const wmSpacingSlider = document.getElementById('wmSpacingSlider');
+  const wmSpacingOut = document.getElementById('wmSpacingOut');
+  const applyWatermarkBtn = document.getElementById('applyWatermarkBtn');
+  const applyAllBtn = document.getElementById('applyAllBtn');
+
+  const backBtn = document.getElementById('backBtn');
+  const forwardBtn = document.getElementById('forwardBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  // These enable as soon as an image is loaded, regardless of whether a
+  // watermark has actually been configured yet -- they're the "entry
+  // points" (type text, pick a logo) or apply to the tool as a whole
+  // (reset/remove/download). Everything about *how* the watermark looks
+  // (font size, color, image size, opacity, layout, position) only makes
+  // sense once there's actual content, so those are gated separately by
+  // updatePlacementControls() below instead of living in this list.
+  // resetBtn/downloadBtn are deliberately not in this list -- unlike these
+  // fields (which just need *an* image loaded), they only make sense once
+  // an edit exists to reset or download. syncNavButtons() below gates them
+  // on canUndo() instead.
+  const fieldsToToggle = [
+    wmTextInput, chooseLogoBtn,
+    chooseAnotherBtn
+  ];
+
+  // Fields that only matter once there's an actual watermark to configure
+  // (non-empty text, or a chosen logo image) -- greyed out otherwise, same
+  // "don't let a control look interactive when it can't do anything yet"
+  // rule already applied to Adjust's sliders and Transform's crop fields.
+  // Includes font size/color/image size too (adjusting how a watermark
+  // looks is meaningless before there's a watermark to look at), not just
+  // the Placement fieldset's own opacity/angle/spacing/layout/position.
+  const placementControls = [
+    wmFontSizeSlider, wmColorInput, wmScaleSlider,
+    wmOpacitySlider, wmAngleSlider, wmSpacingSlider
+  ];
+
+  // ---------- multi-image state ----------
+  // Each loaded image gets its own canvasHistory (so undo/redo, and the
+  // current pixel state, stay independent per image) and its own
+  // sourceCanvas (the last-committed baseline the live preview redraws
+  // from). All images share the single visible canvas/ctx -- switching the
+  // active image just repaints that image's current snapshot onto it.
+  // backBtn/forwardBtn are deliberately NOT passed to createCanvasHistory
+  // here (unlike every other tool) -- if every image's helper wired its own
+  // click listener to the same buttons, one click would fire undo/redo on
+  // ALL images at once. Nav buttons are wired once, centrally, below, and
+  // delegate to whichever image is currently active.
+  let images = [];
+  let activeIndex = -1;
+  let totalBytes = 0;
+  let mode = 'text';           // text | image
+  let layout = 'single';       // single | tiled
+  let currentAnchor = 'top-left';
+  let logoImg = null;
+
+  // Warns before leaving the page if ANY loaded image has an edit that
+  // hasn't been downloaded yet, not just the currently active one.
+  Haven.warnBeforeUnload(() => images.some(entry => entry.canvasHistory.canUndo() && !entry.downloaded));
+
+  function syncSourceFromCanvas(entry){
+    entry.sourceCanvas.width = canvas.width;
+    entry.sourceCanvas.height = canvas.height;
+    entry.sourceCtx.drawImage(canvas, 0, 0);
+  }
+
+  function activeEntry(){
+    return activeIndex >= 0 ? images[activeIndex] : null;
+  }
+
+  // Also gates Reset/Download -- both only make sense once an edit exists
+  // to reset or download, not just because an image is loaded.
+  function syncNavButtons(){
+    const entry = activeEntry();
+    const canUndo = !!entry && entry.canvasHistory.canUndo();
+    backBtn.disabled = !canUndo;
+    forwardBtn.disabled = !entry || !entry.canvasHistory.canRedo();
+    resetBtn.disabled = !canUndo;
+    downloadBtn.disabled = !canUndo;
+  }
+
+  backBtn.addEventListener('click', () => {
+    const entry = activeEntry();
+    if (!entry) return;
+    entry.canvasHistory.back();
+    syncNavButtons();
+  });
+  forwardBtn.addEventListener('click', () => {
+    const entry = activeEntry();
+    if (!entry) return;
+    entry.canvasHistory.forward();
+    syncNavButtons();
+  });
+
+  function renderImageList(){
+    imageListEl.innerHTML = images.map((entry, i) => `
+      <li class="file-row${i === activeIndex ? ' active' : ''}" data-index="${i}">
+        <span class="name">${entry.name}</span>
+        <button type="button" class="btn" data-remove="${i}" title="Remove" aria-label="Remove ${entry.name}">&times;</button>
+      </li>
+    `).join('');
+  }
+
+  imageListEl.addEventListener('click', e => {
+    const removeBtn = e.target.closest('[data-remove]');
+    if (removeBtn){
+      removeImage(parseInt(removeBtn.dataset.remove, 10));
+      return;
+    }
+    const row = e.target.closest('.file-row');
+    if (row) selectImage(parseInt(row.dataset.index, 10));
+  });
+
+  function selectImage(index){
+    if (index < 0 || index >= images.length || index === activeIndex) return;
+    activeIndex = index;
+    const entry = images[index];
+    const snap = entry.canvasHistory.current();
+    canvas.width = snap.width;
+    canvas.height = snap.height;
+    ctx.putImageData(snap.data, 0, 0);
+    canvas.setAttribute('aria-label', `Image preview, ${snap.width} by ${snap.height} pixels`);
+    syncSourceFromCanvas(entry);
+    syncNavButtons();
+    renderImageList();
+    renderPreview();
+  }
+
+  function removeImage(index){
+    if (index < 0 || index >= images.length) return;
+    images.splice(index, 1);
+    if (!images.length){
+      resetToEmptyState();
+      return;
+    }
+    if (index < activeIndex) activeIndex--;
+    else if (index === activeIndex) activeIndex = Math.min(index, images.length - 1);
+    const entry = images[activeIndex];
+    const snap = entry.canvasHistory.current();
+    canvas.width = snap.width;
+    canvas.height = snap.height;
+    ctx.putImageData(snap.data, 0, 0);
+    syncSourceFromCanvas(entry);
+    syncNavButtons();
+    renderImageList();
+    renderPreview();
+  }
+
+  function resetToEmptyState(){
+    images = [];
+    activeIndex = -1;
+    totalBytes = 0;
+    logoImg = null;
+    wmLogoName.style.display = 'none';
+    wmLogoInput.value = '';
+    canvasWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    [applyWatermarkBtn, applyAllBtn, ...fieldsToToggle].forEach(el => el.disabled = true);
+    updatePlacementControls(false);
+    fileInput.value = '';
+    renderImageList();
+    syncNavButtons();
+  }
+
+  // ---------- mode switching (Text / Image-logo) ----------
+  wmModeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      wmModeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      const isText = mode === 'text';
+      wmTextField.style.display = isText ? 'flex' : 'none';
+      wmFontSizeField.style.display = isText ? 'flex' : 'none';
+      wmColorField.style.display = isText ? 'flex' : 'none';
+      wmLogoField.style.display = isText ? 'none' : 'flex';
+      wmScaleField.style.display = isText ? 'none' : 'flex';
+      renderPreview();
+    });
+  });
+
+  // ---------- layout switching (Single position / Repeating pattern) ----------
+  wmLayoutButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      wmLayoutButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      layout = btn.dataset.layout;
+      const isSingle = layout === 'single';
+      wmPositionHint.style.display = isSingle ? 'block' : 'none';
+      wmPositionGrid.style.display = isSingle ? 'grid' : 'none';
+      wmAngleField.style.display = isSingle ? 'none' : 'flex';
+      wmSpacingField.style.display = isSingle ? 'none' : 'flex';
+      renderPreview();
+    });
+  });
+
+  // ---------- position grid (Single layout only) ----------
+  positionButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      positionButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentAnchor = btn.dataset.anchor;
+      renderPreview();
+    });
+  });
+
+  // Returns the top-left corner of a boxW x boxH stamp for the given
+  // anchor, inset by pad -- same anchor-math shape as Transform's crop
+  // position grid, generalized to an arbitrary stamp size.
+  function anchorBox(anchor, boxW, boxH, pad){
+    const x = anchor.includes('left') ? pad
+      : anchor.includes('right') ? canvas.width - boxW - pad
+      : (canvas.width - boxW) / 2;
+    const y = anchor.includes('top') ? pad
+      : anchor.includes('bottom') ? canvas.height - boxH - pad
+      : (canvas.height - boxH) / 2;
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  // Repeats drawFn(x, y) across a rotated grid big enough to fully cover the
+  // canvas at any angle (sized off the canvas's own diagonal, since a
+  // rotated tile grid needs more reach than the canvas's plain width/height
+  // to avoid leaving untiled corners). x/y passed to drawFn are already in
+  // the translated+rotated coordinate space, so the same anchor-free
+  // drawImage/fillText call works regardless of angle. Spacing is a flat
+  // pixel gap added to each stamp's own size (not a multiple of it), so the
+  // gap stays the same physical width regardless of font size/logo scale.
+  function drawTiledStamp(drawFn, stampW, stampH){
+    const angle = parseInt(wmAngleSlider.value, 10) * Math.PI / 180;
+    const spacingPx = parseInt(wmSpacingSlider.value, 10);
+    const cellW = stampW + spacingPx;
+    const cellH = stampH * 1.6 + spacingPx;
+    const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
+    const cols = Math.ceil(diag / cellW) + 2;
+    const rows = Math.ceil(diag / cellH) + 2;
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(angle);
+    for (let row = -rows; row <= rows; row++){
+      for (let col = -cols; col <= cols; col++){
+        drawFn(col * cellW - stampW / 2, row * cellH - stampH / 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- logo file ----------
+  chooseLogoBtn.addEventListener('click', () => wmLogoInput.click());
+  wmLogoInput.addEventListener('change', () => {
+    const file = wmLogoInput.files && wmLogoInput.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      console.error(`Couldn't decode image: ${file.name}`);
+      URL.revokeObjectURL(url);
+      alert("Couldn't load that image. Try a different file or format.");
+    };
+    img.onload = () => {
+      logoImg = img;
+      wmLogoName.textContent = file.name + ' selected';
+      wmLogoName.style.display = 'block';
+      URL.revokeObjectURL(url);
+      renderPreview();
+    };
+    img.src = url;
+  });
+
+  // ---------- live preview ----------
+  // Draws the currently-configured watermark (text or logo, single or
+  // tiled) straight onto the shared canvas/ctx exactly as they stand right
+  // now -- no dependency on which image is "active", so it's reused as-is
+  // by both the live preview (below) and "Apply to all images" (further
+  // down), which repaints each image in turn before calling this.
+  function stampWatermark(){
+    const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
+    const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
+    let hasContent = false;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+
+    if (mode === 'text'){
+      const text = wmTextInput.value.trim();
+      if (text){
+        const fontSize = parseInt(wmFontSizeSlider.value, 10);
+        ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
+        ctx.fillStyle = wmColorInput.value;
+        ctx.textBaseline = 'top';
+        const boxW = ctx.measureText(text).width;
+        if (layout === 'tiled'){
+          drawTiledStamp((x, y) => ctx.fillText(text, x, y), boxW, fontSize);
+        } else {
+          const { x, y } = anchorBox(currentAnchor, boxW, fontSize, pad);
+          ctx.fillText(text, x, y);
+        }
+        hasContent = true;
+      }
+    } else if (logoImg){
+      const scale = parseInt(wmScaleSlider.value, 10) / 100;
+      const boxW = canvas.width * scale;
+      const boxH = boxW * (logoImg.naturalHeight / logoImg.naturalWidth);
+      if (layout === 'tiled'){
+        drawTiledStamp((x, y) => ctx.drawImage(logoImg, x, y, boxW, boxH), boxW, boxH);
+      } else {
+        const { x, y } = anchorBox(currentAnchor, boxW, boxH, pad);
+        ctx.drawImage(logoImg, x, y, boxW, boxH);
+      }
+      hasContent = true;
+    }
+
+    ctx.restore();
+    return hasContent;
+  }
+
+  // Greys out every "how it looks/where it sits" control until there's
+  // actual watermark content -- matches applyWatermarkBtn/applyAllBtn's own
+  // gating, just extended to the fields themselves instead of only the
+  // final action buttons.
+  function updatePlacementControls(hasContent){
+    placementControls.forEach(el => el.disabled = !hasContent);
+    wmLayoutButtons.forEach(btn => btn.disabled = !hasContent);
+    positionButtons.forEach(btn => btn.disabled = !hasContent);
+  }
+
+  // Re-renders from the active image's sourceCanvas (its last committed
+  // state) every time, so dragging a slider or retyping the text never
+  // compounds a half-applied watermark on top of itself.
+  function renderPreview(){
+    const entry = activeEntry();
+    if (!entry) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(entry.sourceCanvas, 0, 0);
+    const hasContent = stampWatermark();
+    applyWatermarkBtn.disabled = !hasContent;
+    applyAllBtn.disabled = !hasContent;
+    updatePlacementControls(hasContent);
+  }
+
+  wmTextInput.addEventListener('input', renderPreview);
+  wmFontSizeSlider.addEventListener('input', () => {
+    wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px';
+    renderPreview();
+  });
+  wmColorInput.addEventListener('input', renderPreview);
+  wmScaleSlider.addEventListener('input', () => {
+    wmScaleOut.textContent = wmScaleSlider.value + '%';
+    renderPreview();
+  });
+  wmOpacitySlider.addEventListener('input', () => {
+    wmOpacityOut.textContent = wmOpacitySlider.value + '%';
+    renderPreview();
+  });
+  wmAngleSlider.addEventListener('input', () => {
+    wmAngleOut.textContent = wmAngleSlider.value + '°';
+    renderPreview();
+  });
+  wmSpacingSlider.addEventListener('input', () => {
+    wmSpacingOut.textContent = wmSpacingSlider.value + 'px';
+    renderPreview();
+  });
+
+  // Bakes the current live preview (already real pixels, drawn straight
+  // onto the visible canvas) into the active image's own history as one
+  // discrete, undo-able step. Fields are deliberately left as-is afterward
+  // (unlike Adjust's sliders, which reset to neutral) -- a watermark's
+  // text/opacity/position is a reusable description the user likely wants
+  // to stamp again on another image, not a one-off delta.
+  applyWatermarkBtn.addEventListener('click', () => {
+    const entry = activeEntry();
+    if (!entry || applyWatermarkBtn.disabled) return;
+    entry.canvasHistory.commit();
+    syncSourceFromCanvas(entry);
+    syncNavButtons();
+  });
+
+  // Applies the same configured watermark to every loaded image, not just
+  // the active one -- each image is briefly repainted onto the shared
+  // canvas from its own sourceCanvas, stamped, and committed to its own
+  // history in turn. None of this depends on activeIndex (stampWatermark()
+  // only reads canvas/ctx and the shared field values), so the loop doesn't
+  // need to touch which image is "active" at all. Afterward the visible
+  // canvas is restored to the active image's own freshly-updated state --
+  // deliberately NOT re-running the live preview on top of it, since that
+  // would draw a second copy over the one just committed.
+  applyAllBtn.addEventListener('click', () => {
+    if (applyAllBtn.disabled) return;
+    images.forEach(entry => {
+      canvas.width = entry.sourceCanvas.width;
+      canvas.height = entry.sourceCanvas.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(entry.sourceCanvas, 0, 0);
+      stampWatermark();
+      entry.canvasHistory.commit();
+      syncSourceFromCanvas(entry);
+    });
+    const active = activeEntry();
+    if (active){
+      canvas.width = active.sourceCanvas.width;
+      canvas.height = active.sourceCanvas.height;
+      ctx.drawImage(active.sourceCanvas, 0, 0);
+    }
+    syncNavButtons();
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => addFiles(files));
+  addImagesBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileList){
+    Array.from(fileList).forEach(file => {
+      if (!file || !file.type.startsWith('image/')) return;
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        URL.revokeObjectURL(url);
+        alert("Couldn't load that image. Try a different file or format.");
+      };
+      img.onload = () => {
+        const entry = {
+          name: Haven.baseName(file.name),
+          sourceCanvas: document.createElement('canvas'),
+          sourceCtx: null,
+          canvasHistory: null,
+          downloaded: false
+        };
+        entry.sourceCtx = entry.sourceCanvas.getContext('2d');
+
+        // Draw this image onto the shared canvas just long enough to seed
+        // its own history with its original pixels -- if another image is
+        // currently active, its own state was already safely captured in
+        // its own canvasHistory/sourceCanvas, so briefly repainting the
+        // shared canvas here doesn't lose anything.
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        ctx.drawImage(img, 0, 0);
+        entry.canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
+          onRestore(){ syncSourceFromCanvas(entry); }
+        });
+        // Wrapped once here so every existing commit() call site marks
+        // this image dirty again for free, without needing its own flag
+        // update (see the warnBeforeUnload wiring below).
+        const historyCommit = entry.canvasHistory.commit;
+        entry.canvasHistory.commit = (...args) => { entry.downloaded = false; return historyCommit(...args); };
+        entry.canvasHistory.init();
+        syncSourceFromCanvas(entry);
+
+        images.push(entry);
+        totalBytes += file.size;
+        Haven.setLocalBytes(totalBytes);
+
+        dropzone.style.display = 'none';
+        canvasWrap.classList.add('active');
+        fieldsToToggle.forEach(el => el.disabled = false);
+
+        selectImage(images.length - 1);
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    });
+  }
+
+  resetBtn.addEventListener('click', () => {
+    const entry = activeEntry();
+    if (!entry) return;
+    entry.canvasHistory.resetToFirst();
+    syncNavButtons();
+    renderPreview();
+  });
+
+  chooseAnotherBtn.addEventListener('click', resetToEmptyState);
+
+  downloadBtn.addEventListener('click', () => {
+    const entry = activeEntry();
+    if (!entry) return;
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = entry.name + ' (watermarked).png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+    entry.downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

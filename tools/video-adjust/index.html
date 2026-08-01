@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/video-adjust">
+<title>adjust video brightness, contrast & saturation free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to adjust a video's brightness, contrast, and saturation. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="adjust video brightness, contrast & saturation online free, no upload | haven toolbox">
+<meta property="og:description" content="Adjust a video's brightness, contrast, and saturation for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/video-adjust/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Adjust</h1>
+
+    <fieldset id="adjustFieldset" disabled>
+      <legend>Adjust</legend>
+      <div class="field" style="margin-top:10px;">
+        <label>Brightness <span id="brightnessOut">0%</span></label>
+        <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0">
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Contrast <span id="contrastOut">0%</span></label>
+        <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0">
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Saturation <span id="saturationOut">0%</span></label>
+        <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="resetBtn" disabled>Reset</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="exportBtn" disabled>Adjust &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <canvas id="previewCanvas"></canvas>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Video Adjust changes a video's brightness, contrast, and saturation, right in your browser. Drag a slider to preview the change on the current frame, scrub through the clip to check other moments, and download the adjusted result when you're happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
+    <p>Each slider setting applies the same way to every frame of the video, not just whatever moment happens to be showing in the preview -- the preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Does the adjustment apply to the whole video or just the frame I'm viewing?</summary>
+      <p>The whole video -- each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you're on.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I see the adjustment while the video is playing, not just paused?</summary>
+      <p>Yes -- the preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why does exporting take as long as the clip itself?</summary>
+      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does the adjusted video keep its original audio?</summary>
+      <p>Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-adjust' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-adjust' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox video adjust",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to adjust a video's brightness, contrast, and saturation, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does the adjustment apply to the whole video or just the frame I'm viewing?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The whole video -- each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you're on." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I see the adjustment while the video is playing, not just paused?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does exporting take as long as the clip itself?",
+      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the adjusted video keep its original audio?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const pctx = previewCanvas.getContext('2d');
+  const videoControls = document.getElementById('videoControls');
+  const scrubber = document.getElementById('scrubber');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const adjustFieldset = document.getElementById('adjustFieldset');
+  const brightnessSlider = document.getElementById('brightnessSlider');
+  const brightnessOut = document.getElementById('brightnessOut');
+  const contrastSlider = document.getElementById('contrastSlider');
+  const contrastOut = document.getElementById('contrastOut');
+  const saturationSlider = document.getElementById('saturationSlider');
+  const saturationOut = document.getElementById('saturationOut');
+  const resetBtn = document.getElementById('resetBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let exporting = false;
+
+  function currentFilter(){
+    const b = 100 + parseInt(brightnessSlider.value, 10);
+    const c = 100 + parseInt(contrastSlider.value, 10);
+    const s = 100 + parseInt(saturationSlider.value, 10);
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+  }
+
+  function renderPreview(){
+    // Export drives sourceVideo's own play/seek internally (recordCanvasFromVideo),
+    // which would otherwise fire this same callback redundantly alongside
+    // export's own per-frame draw -- both draw the same pixels, so this is
+    // just wasted work during export, not a correctness bug for THIS tool,
+    // but every video tool sharing wireVideoControls guards it the same way
+    // since Transform's equivalent callback resizing the canvas mid-export
+    // would be a real bug (see Video Transform).
+    if (!hasVideo || exporting) return;
+    pctx.save();
+    pctx.filter = currentFilter();
+    pctx.drawImage(sourceVideo, 0, 0, previewCanvas.width, previewCanvas.height);
+    pctx.restore();
+  }
+
+  function updateSliderOutputs(){
+    brightnessOut.textContent = brightnessSlider.value + '%';
+    contrastOut.textContent = contrastSlider.value + '%';
+    saturationOut.textContent = saturationSlider.value + '%';
+  }
+
+  [brightnessSlider, contrastSlider, saturationSlider].forEach(s => {
+    s.addEventListener('input', () => { updateSliderOutputs(); renderPreview(); });
+  });
+
+  // ---------- playback controls ----------
+  // renderPreview runs on every seek AND on every animation frame while
+  // playing, so the filtered canvas preview stays in sync with real
+  // playback, not just paused-frame scrubbing.
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber,
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider'),
+    onFrame: renderPreview
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      previewCanvas.width = sourceVideo.videoWidth;
+      previewCanvas.height = sourceVideo.videoHeight;
+      sourceVideo.currentTime = 0;
+
+      dropzone.style.display = 'none';
+      previewCanvas.classList.add('active');
+      videoControls.classList.add('active');
+      scrubber.value = 0;
+      adjustFieldset.disabled = false;
+      resetBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = '';
+      Haven.setLocalBytes(file.size);
+    };
+  }
+
+  resetBtn.addEventListener('click', () => {
+    brightnessSlider.value = 0; contrastSlider.value = 0; saturationSlider.value = 0;
+    updateSliderOutputs();
+    renderPreview();
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    previewCanvas.classList.remove('active');
+    videoControls.classList.remove('active');
+    dropzone.style.display = 'flex';
+    adjustFieldset.disabled = true;
+    [resetBtn, chooseAnotherBtn, exportBtn].forEach(el => el.disabled = true);
+    exportStatus.textContent = '';
+    fileInput.value = '';
+  });
+
+  // ---------- export ----------
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportStatus.textContent = 'Rendering… this takes about as long as the clip itself.';
+
+    const filter = currentFilter();
+    exporting = true;
+    try {
+      const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, previewCanvas, pctx, {
+        drawFrame: (video, canvas, ctx) => {
+          ctx.save();
+          ctx.filter = filter;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          ctx.restore();
+        }
+      });
+      exporting = false;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (adjusted).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+      renderPreview();
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't export that video. Try a different file.";
+    } finally {
+      exporting = false;
+      exportBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

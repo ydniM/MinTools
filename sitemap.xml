@@ -1,47 +1,87 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://your-domain-here.com/</loc>
+    <loc>https://haven.ydnim.com/</loc>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/redact</loc>
+    <loc>https://haven.ydnim.com/tools/image-redact</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/compress</loc>
+    <loc>https://haven.ydnim.com/tools/image-compress</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/convert</loc>
+    <loc>https://haven.ydnim.com/tools/image-convert</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/merge</loc>
+    <loc>https://haven.ydnim.com/tools/image-merge</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/transform</loc>
+    <loc>https://haven.ydnim.com/tools/image-transform</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/adjust</loc>
+    <loc>https://haven.ydnim.com/tools/image-adjust</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/tools/watermark</loc>
+    <loc>https://haven.ydnim.com/tools/image-watermark</loc>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/privacy</loc>
+    <loc>https://haven.ydnim.com/tools/audio-convert</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/audio-editor</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/audio-merge</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/extract-frame</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-adjust</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-merge</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-to-gif</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-transform</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-trim</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/tools/video-watermark</loc>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://haven.ydnim.com/privacy</loc>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/terms</loc>
+    <loc>https://haven.ydnim.com/terms</loc>
     <priority>0.3</priority>
   </url>
   <url>
-    <loc>https://your-domain-here.com/credits</loc>
+    <loc>https://haven.ydnim.com/about</loc>
     <priority>0.3</priority>
   </url>
 </urlset>

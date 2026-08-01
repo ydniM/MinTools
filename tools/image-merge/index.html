@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/image-merge">
+<title>merge images online free (vertical or horizontal), no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to merge images into one, stacked vertically or side by side with an optional border. Runs entirely in your browser, never uploaded.">
+<meta property="og:title" content="merge images online free, no upload | haven toolbox">
+<meta property="og:description" content="Combine multiple images into one, vertically or side by side, for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/image-merge/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  input[type=color]{
+    -webkit-appearance:none;
+    appearance:none;
+    width:100%;
+    height:36px;
+    border:var(--border-default);
+    border-radius:var(--radius);
+    padding:2px;
+    background:var(--panel-bg-solid);
+    cursor:pointer;
+    transition:var(--transition-hover);
+  }
+  /* Same hover recipe as a plain (non-active) mode-btn. */
+  input[type=color]:hover, input[type=color]:focus-visible{
+    border-color:var(--accent);
+    transform:var(--hover-lift);
+    box-shadow:var(--shadow-pop);
+  }
+  input[type=color]:focus-visible{outline:none;}
+  input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
+  /* 3px = --radius (5px) minus the input's own 2px padding, so the inner
+     swatch stays concentric with the outer border. Keep in sync if
+     --radius or the padding above ever changes. */
+  input[type=color]::-webkit-color-swatch{border:none;border-radius:3px;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Merge</h1>
+
+    <div>
+      <h2>Images <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Direction</legend>
+      <div class="modes" id="directionModes">
+        <button class="mode-btn active" data-direction="vertical">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="8"/><rect x="5" y="13" width="14" height="8"/></svg></span>
+          Vertical
+        </button>
+        <button class="mode-btn" data-direction="horizontal">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="8" height="14"/><rect x="13" y="5" width="8" height="14"/></svg></span>
+          Horizontal
+        </button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Border</legend>
+      <div class="modes" id="borderModes">
+        <button class="mode-btn active" data-border="none">No border</button>
+        <button class="mode-btn" data-border="color">Colored border</button>
+      </div>
+      <div class="field" id="borderColorField" style="display:none;margin-top:10px;">
+        <label>Color</label>
+        <input type="color" id="borderColorInput" value="#FF6FD0">
+      </div>
+      <div class="field" id="borderWidthField" style="display:none;margin-top:10px;">
+        <label>Thickness <span id="borderWidthOut">5px</span></label>
+        <input type="range" id="borderWidthSlider" min="1" max="50" step="1" value="5">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
+      <div class="drop-title">Drop your images here</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <div id="canvasWrap"><canvas id="canvas" role="img" aria-label="Merged image preview"></canvas></div>
+    <div class="result-panel" id="resultPanel">
+      <div class="stat-row"><span>Images merged</span><span class="stat-value" id="countOut">—</span></div>
+      <div class="stat-row"><span>Output size</span><span class="stat-value" id="dimsOut">—</span></div>
+      <div class="stat-row"><span>File size</span><span class="stat-value good" id="fileSizeOut">—</span></div>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Combine two or more images into one. Stack them vertically or lay them side by side, with an optional colored border in between. It's free, and it runs right in your browser, so your photos never leave your device.</p>
+    <p>When your images aren't the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image's own aspect ratio intact. That avoids upscaling any image past its original resolution, and it's why the edges of a finished merge always line up cleanly instead of leaving ragged gaps.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Why did my images get resized when I merged them?</summary>
+      <p>When your images aren't the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image's own aspect ratio intact. That avoids upscaling any image past its original resolution, and it's why the edges of a finished merge always line up cleanly instead of leaving ragged gaps.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What's the difference between vertical and side-by-side layout?</summary>
+      <p>Vertical stacks your images top to bottom, matching them to the narrowest image's width. Side-by-side arranges them left to right, matching them to the shortest image's height. Pick whichever orientation fits how you want the final image to read.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I reorder the images before merging?</summary>
+      <p>Yes -- use the up and down arrows next to each file in the list to move it earlier or later in the sequence. The merged image updates automatically to reflect the new order.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Is there a limit to how many images I can merge?</summary>
+      <p>There's no hard cap built into the tool, but every image is processed in your browser's own memory, so a very large batch of high-resolution photos could slow things down depending on your device. For most everyday uses -- combining a handful of screenshots or photos -- it runs instantly.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox image merge",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to merge or combine multiple images into one, vertically or side by side, with an optional colored border, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why did my images get resized when I merged them?",
+      "acceptedAnswer": { "@type": "Answer", "text": "When your images aren't the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image's own aspect ratio intact. That avoids upscaling any image past its original resolution, and it's why the edges of a finished merge always line up cleanly instead of leaving ragged gaps." }
+    },
+    {
+      "@type": "Question",
+      "name": "What's the difference between vertical and side-by-side layout?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Vertical stacks your images top to bottom, matching them to the narrowest image's width. Side-by-side arranges them left to right, matching them to the shortest image's height. Pick whichever orientation fits how you want the final image to read." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I reorder the images before merging?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- use the up and down arrows next to each file in the list to move it earlier or later in the sequence. The merged image updates automatically to reflect the new order." }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a limit to how many images I can merge?",
+      "acceptedAnswer": { "@type": "Answer", "text": "There's no hard cap built into the tool, but every image is processed in your browser's own memory, so a very large batch of high-resolution photos could slow things down depending on your device. For most everyday uses -- combining a handful of screenshots or photos -- it runs instantly." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const resultPanel = document.getElementById('resultPanel');
+
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  const directionButtons = document.querySelectorAll('#directionModes .mode-btn');
+  const borderButtons = document.querySelectorAll('#borderModes .mode-btn');
+  const borderColorField = document.getElementById('borderColorField');
+  const borderColorInput = document.getElementById('borderColorInput');
+  const borderWidthField = document.getElementById('borderWidthField');
+  const borderWidthSlider = document.getElementById('borderWidthSlider');
+  const borderWidthOut = document.getElementById('borderWidthOut');
+
+  const downloadBtn = document.getElementById('downloadBtn');
+  const countOut = document.getElementById('countOut');
+  const dimsOut = document.getElementById('dimsOut');
+  const fileSizeOut = document.getElementById('fileSizeOut');
+
+  let images = []; // { id, img, url, name, size }
+  let nextId = 1;
+  let direction = 'vertical';       // vertical | horizontal
+  let borderMode = 'none';          // none | color
+  let borderWidth = parseInt(borderWidthSlider.value, 10);
+  let currentBlob = null;
+  let downloaded = false;
+
+  // Warns before leaving the page with a merged result ready but not yet
+  // downloaded.
+  Haven.warnBeforeUnload(() => images.length >= 2 && !!currentBlob && !downloaded);
+
+  // ---------- adding / removing images ----------
+  function addFiles(fileListArg){
+    const files = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    // Pre-allocate slots in drop order so async decode timing can't scramble it.
+    const batch = files.map(file => ({
+      id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, size: file.size
+    }));
+    images.push(...batch);
+    let remaining = batch.length;
+    const failedNames = [];
+    function settle(){
+      remaining--;
+      if (remaining === 0){
+        if (failedNames.length){
+          images = images.filter(i => i.img);
+          alert(`Couldn't load ${failedNames.length === 1 ? failedNames[0] : failedNames.length + ' of the files'}. Try a different file or format.`);
+        }
+        renderFileList();
+        updateStageVisibility();
+        render();
+      }
+    }
+    batch.forEach(item => {
+      const img = new Image();
+      img.onload = () => { item.img = img; settle(); };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${item.name}`);
+        URL.revokeObjectURL(item.url);
+        failedNames.push(item.name);
+        settle();
+      };
+      img.src = item.url;
+    });
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = images.map((item, idx) => `
+      <li class="file-row">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name">${item.name}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${item.name} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === images.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${item.name} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </li>
+    `).join('');
+    imgCount.textContent = '(' + images.length + ')';
+    clearAllBtn.disabled = images.length === 0;
+  }
+
+  fileList.addEventListener('click', e => {
+    const btn = e.target.closest('.thumb-btn');
+    if (!btn) return;
+    const id = parseInt(btn.dataset.id, 10);
+    const idx = images.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    if (btn.dataset.act === 'remove'){
+      URL.revokeObjectURL(images[idx].url);
+      images.splice(idx, 1);
+    } else if (btn.dataset.act === 'up' && idx > 0){
+      [images[idx - 1], images[idx]] = [images[idx], images[idx - 1]];
+    } else if (btn.dataset.act === 'down' && idx < images.length - 1){
+      [images[idx + 1], images[idx]] = [images[idx], images[idx + 1]];
+    }
+    renderFileList();
+    updateStageVisibility();
+    render();
+  });
+
+  function updateStageVisibility(){
+    const has = images.length > 0;
+    dropzone.style.display = has ? 'none' : 'flex';
+    canvasWrap.classList.toggle('active', has);
+    resultPanel.classList.toggle('active', has);
+    // Merging needs 2+ images -- a single image has nothing to merge with,
+    // so downloading it back out unchanged would be pointless.
+    downloadBtn.disabled = images.length < 2;
+  }
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  clearAllBtn.addEventListener('click', () => {
+    if (!confirm(`Remove all ${images.length} image${images.length === 1 ? '' : 's'} from this list?`)) return;
+    images.forEach(i => URL.revokeObjectURL(i.url));
+    images = [];
+    currentBlob = null;
+    renderFileList();
+    updateStageVisibility();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    countOut.textContent = '—';
+    dimsOut.textContent = '—';
+    fileSizeOut.textContent = '—';
+  });
+
+  // ---------- direction / border controls ----------
+  directionButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      directionButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      direction = btn.dataset.direction;
+      render();
+    });
+  });
+
+  borderButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      borderButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      borderMode = btn.dataset.border;
+      const show = borderMode === 'color';
+      borderColorField.style.display = show ? 'flex' : 'none';
+      borderWidthField.style.display = show ? 'flex' : 'none';
+      render();
+    });
+  });
+
+  borderColorInput.addEventListener('input', render);
+  borderWidthSlider.addEventListener('input', () => {
+    borderWidth = parseInt(borderWidthSlider.value, 10);
+    borderWidthOut.textContent = borderWidth + 'px';
+    render();
+  });
+
+  // ---------- merge rendering ----------
+  // Each image is scaled to the narrowest width (vertical) or shortest
+  // height (horizontal) in the set, preserving aspect ratio, so nothing
+  // gets upscaled and edges line up cleanly.
+  function render(){
+    if (!images.length || images.some(i => !i.img)) return;
+    const gap = borderMode === 'color' ? borderWidth : 0;
+    let canvasW, canvasH;
+    let scaled; // [{ item, w, h }]
+
+    if (direction === 'vertical'){
+      const targetW = Math.min(...images.map(i => i.img.naturalWidth));
+      scaled = images.map(item => ({
+        item, w: targetW, h: item.img.naturalHeight * (targetW / item.img.naturalWidth)
+      }));
+      canvasW = targetW + gap * 2;
+      canvasH = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.h, 0);
+    } else {
+      const targetH = Math.min(...images.map(i => i.img.naturalHeight));
+      scaled = images.map(item => ({
+        item, h: targetH, w: item.img.naturalWidth * (targetH / item.img.naturalHeight)
+      }));
+      canvasH = targetH + gap * 2;
+      canvasW = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.w, 0);
+    }
+
+    canvas.width = Math.round(canvasW);
+    canvas.height = Math.round(canvasH);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (gap > 0){
+      ctx.fillStyle = borderColorInput.value;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    let cursor = gap;
+    scaled.forEach(d => {
+      if (direction === 'vertical'){
+        ctx.drawImage(d.item.img, gap, cursor, d.w, d.h);
+        cursor += d.h + gap;
+      } else {
+        ctx.drawImage(d.item.img, cursor, gap, d.w, d.h);
+        cursor += d.w + gap;
+      }
+    });
+
+    encodeOutput();
+  }
+
+  function encodeOutput(){
+    const imgWord = images.length === 1 ? 'image' : 'images';
+    canvas.setAttribute('aria-label', `Merged image preview, ${images.length} ${imgWord}, ${canvas.width} by ${canvas.height} pixels`);
+    canvas.toBlob(blob => {
+      currentBlob = blob;
+      downloaded = false;
+      countOut.textContent = images.length;
+      dimsOut.textContent = canvas.width + ' × ' + canvas.height;
+      fileSizeOut.textContent = Haven.formatBytes(blob.size);
+      Haven.setLocalBytes(images.reduce((s, i) => s + i.size, 0));
+    }, 'image/png');
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    if (!currentBlob) return;
+    const url = URL.createObjectURL(currentBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'merged.png';
+    a.click();
+    URL.revokeObjectURL(url);
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

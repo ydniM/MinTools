@@ -3,11 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>terms of use | loopback</title>
-<meta name="description" content="The terms for using loopback's free image tools: simple, short, and easy to understand.">
-<meta property="og:title" content="terms of use | loopback">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/terms">
+<title>terms of use | haven toolbox</title>
+<meta name="description" content="The terms for using haven toolbox: simple, short, and easy to understand.">
+<meta property="og:title" content="terms of use | haven toolbox">
 <meta property="og:description" content="Free to use, provided as-is, and it's on you to use them responsibly. The short version, and the slightly longer one.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../favicon-16x16.png">
+<link rel="icon" href="../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png">
+<link rel="preload" href="../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../shell.css">
 </head>
 <body>
@@ -22,27 +35,27 @@
 
   <section class="about-section">
     <p class="about-label">It's free</p>
-    <p>All of loopback's tools are free to use. You don't need an account, and there's no sign-up.</p>
+    <p>Everything in haven toolbox is free to use. You don't need an account, and there's no sign-up.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">As-is, no guarantees</p>
-    <p>loopback is provided as-is, with no warranty. We do our best to make sure everything works correctly, but we can't guarantee perfection every time. Keep a backup of anything important.</p>
+    <p>haven toolbox is provided as-is, with no warranty. We do our best to make sure everything works correctly, but we can't guarantee perfection every time. Keep a backup of anything important.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Use it responsibly</p>
-    <p>Don't use loopback for anything illegal. One heads-up: blur and pixelation can sometimes be reversed with the right tools. For extremely sensitive information, don't rely on them as your only layer of protection.</p>
+    <p>Don't use haven toolbox for anything illegal. One heads-up: blur and pixelation can sometimes be reversed with the right tools. For extremely sensitive information, don't rely on them as your only layer of protection.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Changes to these terms</p>
-    <p>We may update these terms. Continuing to use loopback means you accept the current version.</p>
+    <p>We may update these terms. Continuing to use haven toolbox means you accept the current version.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Questions</p>
-    <p>Reach out at your-email-here@your-domain-here.com with anything you're unsure about.</p>
+    <p>Reach out at <span id="contactEmail"></span> with anything you're unsure about.</p>
   </section>
 </main>
 
@@ -52,8 +65,9 @@
 
 <script src="../shell.js"></script>
 <script>
-  Loopback.renderHeader(document.getElementById('shell-header'), { root: '../', tagline: 'Terms of use' });
-  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: '../' });
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../', tagline: 'Terms of use' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../' });
+  Haven.renderContactEmail(document.getElementById('contactEmail'));
 </script>
 
 </body>

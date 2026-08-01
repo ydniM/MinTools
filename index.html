@@ -3,11 +3,24 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>loopback: free online image tools, no uploads (redact, compress, crop & more)</title>
-<meta name="description" content="Free browser-based image tools: redact or blur photos, compress and convert images, crop/resize/rotate, adjust brightness and color, add watermarks, or merge photos into one. Nothing is ever uploaded to a server. Everything runs on your device.">
-<meta property="og:title" content="loopback: free online image tools, no uploads">
-<meta property="og:description" content="Redact, compress, convert, crop, adjust, watermark, or merge images for free, entirely in your browser. Nothing is ever uploaded to a server.">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/">
+<title>haven toolbox: free online image, audio & video tools, no uploads</title>
+<meta name="description" content="Free browser-based tools for images, audio, and video: redact, convert, trim, or watermark. Nothing is ever uploaded -- everything runs on your device.">
+<meta property="og:title" content="haven toolbox: free online image, audio & video tools, no uploads">
+<meta property="og:description" content="Edit images, audio, and video for free, entirely in your browser. Nothing is ever uploaded to a server.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+<link rel="icon" href="favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="preload" href="fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="shell.css">
 </head>
 <body>
@@ -16,14 +29,14 @@
 
 <main>
   <section class="hero">
-    <h1>Free image tools that never leave your browser.</h1>
-    <p>Every tool runs right in your browser. Nothing you drop in ever leaves your device. You can redact sensitive details, compress or convert files, crop, resize, or rotate, adjust brightness and color, stamp a watermark, or merge images into one. Pick a tool below and get started.</p>
+    <h1>Free image, audio, and video tools that never leave your browser.</h1>
+    <p>Every tool runs right in your browser, and nothing you drop in ever leaves your device. Edit images, trim or convert audio, and crop, adjust, or convert video, all for free. Pick a tool below and get started.</p>
   </section>
-  <nav class="nav-grid" id="tool-grid"></nav>
+  <div id="tool-grid"></div>
 
   <section class="about-section">
-    <p class="about-label">About loopback</p>
-    <p>loopback is a small toolbox of free, private image tools. You can blur or redact sensitive parts of a photo, shrink JPG, PNG, or WebP files, convert between formats, crop, resize, or rotate, adjust brightness, contrast, and saturation, stamp a watermark, or merge images into one, all without your photos ever leaving your device. You don't need to make an account, and there's no upload limit.</p>
+    <p class="about-label">About haven toolbox</p>
+    <p>haven toolbox is a small collection of free, private tools for images, audio, and video. You can blur or redact sensitive parts of a photo, shrink or convert image files, trim and merge audio clips, crop, adjust, or watermark a video, and more, all without your files ever leaving your device. You don't need to make an account, and there's no upload limit.</p>
   </section>
 </main>
 
@@ -33,27 +46,21 @@
 
 <script src="shell.js"></script>
 <script>
-  Loopback.renderHeader(document.getElementById('shell-header'), {
+  Haven.renderHeader(document.getElementById('shell-header'), {
     root: './',
     tagline: 'Local-only tools'
   });
-  Loopback.renderSiteFooter(document.getElementById('site-footer'), { root: './' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: './' });
 
-  const grid = document.getElementById('tool-grid');
-  grid.innerHTML = Loopback.TOOLS.map(t => `
-    <a class="nav-card tint-${t.tint}" href="${t.href}">
-      <h3>${t.name}</h3>
-      <p>${t.desc}</p>
-    </a>
-  `).join('');
+  Haven.renderToolSections(document.getElementById('tool-grid'), { root: './' });
 </script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  "name": "loopback",
-  "description": "Free browser-based image tools: redact photos, compress and convert images, crop/resize/rotate, adjust brightness/color, watermark, and merge. Nothing is ever uploaded.",
-  "url": "https://your-domain-here.com/"
+  "name": "haven toolbox",
+  "description": "Free browser-based tools for images, audio, and video: redact photos, trim audio, crop or convert video, and more. Nothing is ever uploaded.",
+  "url": "https://haven.ydnim.com/"
 }
 </script>
 

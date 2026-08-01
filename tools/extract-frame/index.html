@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/extract-frame">
+<title>extract a frame from video online free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to grab a still image from any point in a video. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="extract a frame from video online free, no upload | haven toolbox">
+<meta property="og:description" content="Grab a still image from a video for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/extract-frame/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  #sourceVideo{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #sourceVideo.active{display:block;}
+  #resultWrap{display:none;margin-top:16px;}
+  #resultWrap.active{display:block;}
+  #resultCanvas{max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Extract</h1>
+
+    <fieldset id="formatFieldset" disabled>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="png">PNG</button>
+        <button class="mode-btn" data-format="jpeg">JPG</button>
+      </div>
+      <div class="field" id="qualityField" style="margin-top:10px;display:none;">
+        <label>Quality <span id="qualityOut">90%</span></label>
+        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="90">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="captureBtn" disabled>Capture this frame</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <div id="resultWrap">
+      <p class="hint-text">Captured frame:</p>
+      <canvas id="resultCanvas"></canvas>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Video Extract grabs a still image from any point in a video, right in your browser. Scrub the video to the moment you want, capture it, and download the result as a PNG or JPG. Nothing ever leaves your device.</p>
+    <p>The captured frame comes out at the video's own native resolution, whatever that happens to be, since it's drawn straight from the decoded video frame with no scaling applied. Capturing is a separate step from downloading so you can grab a few different moments and compare them before committing to which one to save.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Should I choose PNG or JPG for the extracted frame?</summary>
+      <p>PNG is lossless, so it preserves the frame exactly with no compression artifacts, at a larger file size. JPG compresses the image down, which is smaller and fine for most everyday sharing, but discards some detail in the process. Pick PNG if you need an exact copy, JPG if file size matters more.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What resolution is the captured frame?</summary>
+      <p>The video's own native resolution -- the frame is drawn straight from the decoded video with no scaling applied, so it comes out exactly as sharp as the source video itself.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why do I have to click "Capture" before I can download?</summary>
+      <p>Capturing and downloading are separate steps so you can grab a few different moments from the video and compare them on screen before deciding which one to actually save.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What video formats does this accept?</summary>
+      <p>Any video format your browser can play natively -- MP4 and WebM work in every modern browser. If a file won't load, it's likely in a format or codec your specific browser doesn't support decoding.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'extract-frame' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'extract-frame' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox video extract",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to grab a still image from a video, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Should I choose PNG or JPG for the extracted frame?",
+      "acceptedAnswer": { "@type": "Answer", "text": "PNG is lossless, so it preserves the frame exactly with no compression artifacts, at a larger file size. JPG compresses the image down, which is smaller and fine for most everyday sharing, but discards some detail in the process. Pick PNG if you need an exact copy, JPG if file size matters more." }
+    },
+    {
+      "@type": "Question",
+      "name": "What resolution is the captured frame?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The video's own native resolution -- the frame is drawn straight from the decoded video with no scaling applied, so it comes out exactly as sharp as the source video itself." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why do I have to click \"Capture\" before I can download?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Capturing and downloading are separate steps so you can grab a few different moments from the video and compare them on screen before deciding which one to actually save." }
+    },
+    {
+      "@type": "Question",
+      "name": "What video formats does this accept?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Any video format your browser can play natively -- MP4 and WebM work in every modern browser. If a file won't load, it's likely in a format or codec your specific browser doesn't support decoding." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const resultWrap = document.getElementById('resultWrap');
+  const resultCanvas = document.getElementById('resultCanvas');
+  const rctx = resultCanvas.getContext('2d');
+
+  const formatFieldset = document.getElementById('formatFieldset');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const qualityField = document.getElementById('qualityField');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const captureBtn = document.getElementById('captureBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let format = 'png';
+  let hasVideo = false;
+  let hasCapture = false;
+  let originalName = 'video';
+  let videoUrl = null;
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      format = btn.dataset.format;
+      qualityField.style.display = format === 'jpeg' ? 'flex' : 'none';
+    });
+  });
+
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      dropzone.style.display = 'none';
+      sourceVideo.classList.add('active');
+      videoControls.classList.add('active');
+      formatFieldset.disabled = false;
+      captureBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      Haven.setLocalBytes(file.size);
+    };
+  }
+
+  captureBtn.addEventListener('click', () => {
+    if (!hasVideo) return;
+    resultCanvas.width = sourceVideo.videoWidth;
+    resultCanvas.height = sourceVideo.videoHeight;
+    rctx.drawImage(sourceVideo, 0, 0, resultCanvas.width, resultCanvas.height);
+    resultCanvas.setAttribute('aria-label', `Captured frame, ${resultCanvas.width} by ${resultCanvas.height} pixels`);
+    hasCapture = true;
+    resultWrap.classList.add('active');
+    downloadBtn.disabled = false;
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    hasCapture = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    resultWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    formatFieldset.disabled = true;
+    [captureBtn, chooseAnotherBtn, downloadBtn].forEach(el => el.disabled = true);
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!hasCapture) return;
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const quality = format === 'jpeg' ? parseInt(qualitySlider.value, 10) / 100 : undefined;
+    resultCanvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (frame).' + (format === 'jpeg' ? 'jpg' : 'png');
+      a.click();
+      URL.revokeObjectURL(url);
+    }, mime, quality);
+  });
+})();
+</script>
+
+</body>
+</html>

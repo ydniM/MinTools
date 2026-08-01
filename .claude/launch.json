@@ -4,8 +4,9 @@
     {
       "name": "static-server",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8723"],
-      "port": 8723
+      "runtimeArgs": ["-c", "import http.server, os; http.server.test(HandlerClass=http.server.SimpleHTTPRequestHandler, port=int(os.environ.get('PORT', 8723)))"],
+      "port": 8723,
+      "autoPort": true
     }
   ]
 }

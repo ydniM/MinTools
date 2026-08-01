@@ -16,6 +16,11 @@
 }
 
 :root{
+  /* No dark theme built -- this tells the browser not to guess, so native
+     form controls (select dropdowns, scrollbar on OSes where it draws one)
+     render with light-appropriate defaults instead of possibly clashing
+     dark ones under a dark OS/browser preference. */
+  color-scheme:light;
   --bg:#FBF8FF;
   /* Warm-to-cool gradient used on every "flat white" surface (panels,
      cards, buttons), each at its own opacity. */
@@ -78,7 +83,7 @@
   /* Shared shorthand recipes, so a value can't drift out of sync between call sites. */
   --border-default:2px solid var(--border-color);
   /* Shared column width so header/content/footer stay aligned. */
-  --content-width:1180px;
+  --content-width:1200px;
   /* One border-radius for the whole site. */
   --radius:5px;
   --transition-hover:transform .1s ease, box-shadow .1s ease;
@@ -158,6 +163,7 @@ a:focus-visible,
 .mode-btn:focus-visible,
 .field select:focus-visible,
 .field input[type=range]:focus-visible,
+.video-controls input[type=range]:focus-visible,
 .field input[type=number]:focus-visible,
 .field input[type=text]:focus-visible,
 .field input[type=color]:focus-visible,
@@ -166,6 +172,36 @@ a:focus-visible,
 input[type=checkbox]:focus-visible,
 .nav-card:focus-visible{
   outline:none;
+}
+
+/* Inserted by Haven.renderHeader as the page's first focusable element.
+   Off-screen until focused, so it's invisible to mouse users and doesn't
+   affect layout, but lets keyboard/screen-reader users jump straight to
+   <main> instead of tabbing through the header every page load. Animates
+   transform only, not top/left, per the site's own animation guidelines. */
+.skip-link{
+  position:fixed;
+  top:8px;
+  left:8px;
+  z-index:2000;
+  background:var(--accent);
+  color:#fff;
+  padding:10px 16px;
+  border-radius:var(--radius);
+  border:var(--border-default);
+  box-shadow:var(--shadow-pop);
+  font-family:var(--font-mono);
+  font-weight:600;
+  text-decoration:none;
+  transform:translateY(-80px);
+  transition:transform .15s ease;
+}
+.skip-link:focus{
+  transform:translateY(0);
+  outline:none;
+}
+@media (prefers-reduced-motion: reduce){
+  .skip-link{transition:none;}
 }
 
 header.shell-header{
@@ -200,27 +236,50 @@ header.shell-header::after{
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z' fill='white'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
   pointer-events:none;
 }
-/* baseline, not center -- keeps "loopback" and the tagline sitting on
+/* baseline, not center -- keeps "haven" and the tagline sitting on
    the same visual line despite their very different font sizes. */
 .wordmark{display:flex;align-items:baseline;gap:14px;}
 .wordmark a{color:inherit;}
 /* Beats the generic a:hover underline rule so the wordmark's own
    wavy-mask underline (below) doesn't get a second plain one stacked on it. */
 .wordmark a:hover, .wordmark a:focus-visible{text-decoration:none;}
-/* Underline is a mask, not text-decoration -- "loopback"'s two-color
-   text broke native wavy underlines (text-decoration-color isn't
-   inherited by descendants), so this paints one flat shape on the
-   link's own box instead, independent of the text/colors inside it. */
+/* Underline is a mask, not text-decoration -- native text-decoration can't
+   draw the wavy shape used site-wide (.footer-links a shares this same
+   mask recipe), so this paints one flat wavy shape on the link's own box
+   instead. Was also load-bearing for two-color text back when the
+   wordmark read "loopback" (text-decoration-color isn't inherited by
+   descendants) -- no longer strictly needed now that "haven" is a single
+   color, but kept for the wavy-shape reason alone. */
 .wordmark .site-name{
   font-family:var(--font-display);
   font-weight:600;
   font-size:1.25rem;
   line-height:var(--line-height);
-  color:var(--text-color);
-}
-.wordmark .site-name span{
   color:var(--accent);
   text-shadow:var(--text-shadow);
+}
+/* Terminal-prompt cursor -- a sharp on/off blink (step-end), not a smooth
+   fade, so it reads as a blinking text cursor rather than a pulsing dot
+   (see .readout .stat-sent::before for that other, deliberately different
+   pulse). */
+@keyframes terminal-blink{
+  0%, 49%{opacity:1;}
+  50%, 100%{opacity:0;}
+}
+/* Tightens the gap after the prompt chevron -- the glyph itself is a
+   hollow shape, not a solid letterform, so a literal monospace space
+   after it reads wider than the same space does between two letters.
+   Pulls the following text in without touching the actual space
+   character (which would either vanish it entirely or require a
+   non-breaking-space hack). */
+.wordmark .site-name-prompt{
+  margin-right:-5px;
+}
+.wordmark .site-name-cursor{
+  animation:terminal-blink 1s step-end infinite;
+}
+@media (prefers-reduced-motion: reduce){
+  .wordmark .site-name-cursor{animation:none;}
 }
 .wordmark .tagline{
   font-family:var(--font-mono);
@@ -249,6 +308,7 @@ header.shell-header::after{
   border-width:2px;
   border-style:solid;
   box-shadow:var(--shadow-pop-sm);
+  font-variant-numeric:tabular-nums;
 }
 .readout .stat-sent{color:var(--pink-text);font-weight:600;background:linear-gradient(135deg, rgba(255,180,230,0.4), rgba(255,140,215,0.4));border-color:var(--pink-vivid);}
 .readout .stat-sent::before{
@@ -297,6 +357,14 @@ main.tool-main .about-section{
 }
 @media (max-width:800px){
   main.tool-main{grid-template-columns:1fr;}
+  /* Stacked single-column, .toolbar (controls) would otherwise land above
+     .preview-area (the dropzone) just because it's first in the HTML --
+     fine side-by-side on desktop, but on mobile it buries the actual
+     "drop your image here" prompt below a wall of controls that are all
+     disabled until a file is loaded. order swaps the visual stack without
+     touching the DOM or desktop's grid-template-columns layout above. */
+  main.tool-main > .preview-area{order:-1;}
+  main.tool-main > .toolbar{order:0;}
   /* Stack wordmark and readout as full-width rows instead of sharing
      one -- prevents the tagline from being squeezed into a tall stack
      of short wrapped lines. */
@@ -315,12 +383,13 @@ main.tool-main .about-section{
 .tool-title{
   font-family:var(--font-display);
   font-weight:600;
-  font-size:var(--font-size-base);
+  font-size:1.25rem;
   line-height:var(--line-height);
   color:var(--accent);
   margin:0;
   text-align:center;
   text-shadow:var(--text-shadow);
+  text-wrap:balance;
 }
 
 .toolbar{
@@ -409,6 +478,18 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
    it never sets this class. Same active look as .mode-btn.active. */
 .position-grid .btn.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
 .position-grid .btn.active:hover, .position-grid .btn.active:focus-visible{border-color:var(--pink-vivid);}
+/* Shared by Image/Video Transform's Crop fieldset -- .ratio-row pairs a
+   ratio preset with its own portrait-orientation toggle button; .lock-row
+   is the Resize fieldset's lock-aspect-ratio checkbox row. Was duplicated
+   identically in both tools' local <style> blocks. */
+.lock-row{
+  display:flex;align-items:center;gap:6px;
+  font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);
+  margin-top:6px;
+}
+.ratio-row{display:flex;gap:8px;}
+.ratio-row .mode-btn{flex:1;}
+.ratio-row .orientation-btn{flex-shrink:0;width:36px;padding:0;display:flex;align-items:center;justify-content:center;}
 
 .field{display:flex;flex-direction:column;gap:6px;}
 .field label{
@@ -418,7 +499,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   display:flex;
   justify-content:space-between;
 }
-.field input[type=range]{
+.field input[type=range], .video-controls input[type=range]{
   -webkit-appearance:none;
   appearance:none;
   width:100%;
@@ -431,19 +512,19 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
    both rebuilt from scratch above) doesn't get any native disabled look for
    free, so without this a disabled slider looked identical to a working
    one. Same recipe as every other disabled field on the site. */
-.field input[type=range]:disabled{opacity:0.4;cursor:not-allowed;}
-.field input[type=range]::-webkit-slider-runnable-track{
+.field input[type=range]:disabled, .video-controls input[type=range]:disabled{opacity:0.4;cursor:not-allowed;}
+.field input[type=range]::-webkit-slider-runnable-track, .video-controls input[type=range]::-webkit-slider-runnable-track{
   height:2px;
   border-radius:999px;
   background:var(--border-color);
 }
-.field input[type=range]::-moz-range-track{
+.field input[type=range]::-moz-range-track, .video-controls input[type=range]::-moz-range-track{
   height:2px;
   border-radius:999px;
   background:var(--border-color);
 }
 /* Same two-state pink as the toolbar buttons: soft at rest, vivid on hover. */
-.field input[type=range]::-webkit-slider-thumb{
+.field input[type=range]::-webkit-slider-thumb, .video-controls input[type=range]::-webkit-slider-thumb{
   -webkit-appearance:none;
   appearance:none;
   width:16px;
@@ -454,7 +535,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   margin-top:-7px;
   cursor:pointer;
 }
-.field input[type=range]::-moz-range-thumb{
+.field input[type=range]::-moz-range-thumb, .video-controls input[type=range]::-moz-range-thumb{
   width:16px;
   height:16px;
   border-radius:var(--radius);
@@ -463,9 +544,13 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   cursor:pointer;
 }
 .field input[type=range]:hover:not(:disabled)::-webkit-slider-thumb,
-.field input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{border-color:var(--pink-vivid);}
+.field input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb,
+.video-controls input[type=range]:hover:not(:disabled)::-webkit-slider-thumb,
+.video-controls input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{border-color:var(--pink-vivid);}
 .field input[type=range]:hover:not(:disabled)::-moz-range-thumb,
-.field input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb{border-color:var(--pink-vivid);}
+.field input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb,
+.video-controls input[type=range]:hover:not(:disabled)::-moz-range-thumb,
+.video-controls input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb{border-color:var(--pink-vivid);}
 .field select{
   background:var(--panel-bg-solid);
   color:var(--text-color);
@@ -815,6 +900,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   display:flex;
   align-items:center;
   justify-content:space-between;
+  gap:8px;
   border:var(--border-default);
   border-radius:var(--radius);
   padding:8px 12px;
@@ -828,6 +914,114 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    image am I editing" choice, unlike Merge's file-row which has no concept
    of a currently-active item) -- same active look as .mode-btn.active. */
 .file-row.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
+
+/* The up/down/remove icon buttons in a .file-row (image/video/audio Merge) --
+   was duplicated identically across all three tools' local <style> blocks. */
+.thumb-btn{
+  width:22px;height:22px;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:rgba(255,255,255,0.5);
+  color:var(--text-color);
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;
+}
+.thumb-btn:not(:disabled):hover, .thumb-btn:not(:disabled):focus-visible{border-color:var(--pink-live-dim);color:var(--link-color);}
+.thumb-btn:focus-visible{outline:none;}
+.thumb-btn:disabled{opacity:0.3;cursor:not-allowed;}
+
+/* A .file-row's own preview image (image Merge's source thumbnail, video
+   Merge's grabbed frame). */
+.thumb{width:28px;height:28px;border-radius:var(--radius);object-fit:cover;flex-shrink:0;border:var(--border-default);}
+
+/* Custom playback bar shared by every video tool whose live preview has to
+   stay canvas-based (crop-drag, rotate/flip, watermark stamping all need
+   the exact pixels a real <video controls> element won't let scripts
+   redraw) -- a genuine native video player isn't achievable for those
+   without either breaking the interaction or risking the preview no longer
+   matching the exported file, so this is the one playback UI reused across
+   Video Adjust/Transform/Watermark instead of each tool's own bare
+   <input type=range> scrubber. */
+.video-controls{
+  display:none;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  margin-top:10px;
+  padding:8px 12px;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:var(--panel-bg-solid);
+}
+.video-controls.active{display:flex;}
+.video-controls .control-btn{
+  flex-shrink:0;
+  width:32px;height:32px;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:rgba(255,255,255,0.5);
+  color:var(--text-color);
+  cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  padding:0;
+  transition:var(--transition-hover);
+}
+.video-controls .control-btn:hover, .video-controls .control-btn:focus-visible{border-color:var(--accent);color:var(--link-color);}
+.video-controls .control-btn:focus-visible{outline:none;}
+.video-controls .video-time{font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;}
+/* flex-basis (not width) used here on purpose -- the shared
+   ".video-controls input[type=range]{width:100%}" rule above is
+   accidentally MORE specific than a plain ".video-controls .volume-slider"
+   class selector ([type=range] counts as a specificity point same as a
+   class, so it's 0,2,1 vs 0,2,0), so width:70px there would silently lose
+   the cascade and the slider would inherit 100% width. flex-basis sizes
+   the item directly and wins over width regardless of which one the
+   cascade picks. */
+.video-controls input[type=range]:not(.volume-slider){flex:1 1 0%;min-width:0;}
+.video-controls .volume-slider{flex:0 0 70px;}
+
+/* Hides the raw decode-only source video for tools whose live preview
+   draws through a canvas instead (Adjust/Transform/Watermark/Merge) --
+   was duplicated identically across each one's own local <style> block. */
+#sourceVideo{display:none;}
+/* The toggleable bordered preview box shown once a file loads -- shared
+   by every canvas-preview video tool, plus Merge's own <video> preview
+   (#previewVideo), which used the identical recipe a second time. */
+#previewCanvas, #previewVideo{
+  display:none;
+  max-width:100%;
+  border:var(--border-default);
+  border-radius:var(--radius);
+}
+#previewCanvas.active, #previewVideo.active{display:block;}
+/* Shared start/end or current/duration time display -- was duplicated
+   across Audio Edit, Video Trim, and Video GIF's own local <style>
+   blocks (Audio Edit's copy was missing tabular-nums, unlike the other
+   two -- fixed by consolidating on the more complete version). */
+.time-readout{
+  display:flex;
+  justify-content:space-between;
+  font-size:var(--font-size-small);
+  color:var(--text-color);
+  margin-top:8px;
+  font-variant-numeric:tabular-nums;
+}
+
+/* ---------- FAQ (native <details>/<summary>, no JS needed) ---------- */
+.faq-item{border-top:1px solid rgba(var(--border-color-rgb),0.25);padding:14px 0;}
+.faq-item:first-of-type{border-top:none;padding-top:0;}
+.faq-item summary{
+  cursor:pointer;list-style:none;
+  font-family:var(--font-mono);font-weight:600;
+  font-size:var(--font-size-base);color:var(--text-color);
+  display:flex;align-items:baseline;gap:10px;
+}
+.faq-item summary::-webkit-details-marker{display:none;}
+.faq-item summary::before{content:'+';color:var(--accent);font-weight:600;flex-shrink:0;}
+.faq-item[open] summary::before{content:'\2212';}
+.faq-item summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
+.faq-item p{margin:10px 0 0;font-size:var(--font-size-small);color:var(--text-color);}
 
 /* Tiled SVG wave divider -- border-style has no "wavy" option. Color is
    hardcoded to match --border-color, since custom properties can't be
@@ -913,6 +1107,17 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   text-decoration:none;
   text-shadow:var(--text-shadow);
 }
+/* Whichever footer link matches the current page (aria-current="page",
+   set in renderSiteFooter) gets the same treatment hover already uses,
+   permanently -- so it's clear which of the three you're already on. */
+.footer-links a[aria-current="page"]{
+  color:var(--accent);
+  text-shadow:var(--text-shadow);
+}
+.footer-links a[aria-current="page"]::after{
+  display:block;
+  background:var(--pink-vivid);
+}
 .copyright{
   font-family:var(--font-mono);
   font-size:var(--font-size-base);
@@ -931,9 +1136,19 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   margin:0 0 12px;
   text-align:center;
 }
+/* Homepage-only: groups the tool grid into Image/Audio/Video sections.
+   #tool-grid itself is a direct main child (gets the standard 28px rhythm
+   from main's own >*+* rule) -- this is just the gap BETWEEN category
+   sections stacked inside it, same 28px so a 2nd/3rd category reads as a
+   new section, not a cramped continuation of the first. */
+.tool-category + .tool-category{margin-top:28px;}
+/* 175px, not 200px -- at --content-width's 1200px, 200px only fit 5 per
+   row, pushing a 6th/7th card (the homepage's Transform card, or any tool
+   page's 6-card "other tools" row) onto its own row by itself. 175px is
+   the largest min-width that still fits 6 across at this container width. */
 .nav-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+  grid-template-columns:repeat(auto-fit,minmax(175px,1fr));
   gap:12px;
 }
 .nav-card{
@@ -1009,12 +1224,13 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 .hero h1{
   font-family:var(--font-display);
   font-weight:600;
-  font-size:1.125rem;
+  font-size:1.4rem;
   margin:0 auto 16px;
   max-width:900px;
   line-height:var(--line-height);
   color:var(--accent);
   text-shadow:var(--text-shadow);
+  text-wrap:balance;
 }
 .hero p{
   font-family:var(--font-body);

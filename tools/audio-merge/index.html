@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/audio-merge">
+<title>merge audio clips online free, no upload | haven toolbox</title>
+<meta name="description" content="Free online tool to combine multiple audio clips into one, in the order you choose. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="merge audio clips online free, no upload | haven toolbox">
+<meta property="og:description" content="Combine multiple audio clips into one, in order, for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/audio-merge/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png">
+<link rel="icon" href="../../favicon.ico">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css">
+<style>
+  /* Audio clips have no visual thumbnail -- a generic waveform glyph gives
+     each row the same "something to look at" affordance image/video Merge
+     get from a real thumbnail, without implying it's a per-clip preview. */
+  .clip-icon{width:28px;height:28px;border-radius:var(--radius);flex-shrink:0;border:var(--border-default);display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--panel-bg-solid);}
+  #previewAudio{display:none;}
+  /* Rows are clickable to preview -- same reasoning/pattern as Watermark's
+     own clickable file-row list. */
+  #fileList .file-row{cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Audio Merge</h1>
+
+    <div>
+      <h2>Clips <span id="clipCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add audio</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="wav">WAV</button>
+        <button class="mode-btn" data-format="mp3">MP3</button>
+      </div>
+      <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
+        <label>Quality</label>
+        <select id="bitrateSelect">
+          <option value="96">96 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Merge &amp; download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop audio files here, or press Enter to choose files">
+      <div class="drop-title">Drop your audio here</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <input type="file" id="fileInput" accept="audio/*" multiple>
+    </div>
+    <audio id="previewAudio"></audio>
+    <div class="video-controls" id="mediaControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="mediaTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <p class="hint-text" id="totalDuration" style="display:none;"></p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Audio Merge combines two or more audio clips into one, playing one after another in whatever order you set. Drag files in, reorder them with the up and down arrows, and download the combined result as WAV or MP3. Nothing ever leaves your device.</p>
+    <p>If your clips have different sample rates or channel counts (say, one mono recording and one stereo one), this tool renders the merged result at the highest sample rate and channel count among them, letting the browser's own audio engine handle any resampling automatically -- you don't need to match your clips up beforehand.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Can I merge clips that have different sample rates?</summary>
+      <p>Yes -- the merged result renders at the highest sample rate and channel count among your clips, and the browser's own audio engine automatically handles resampling any mismatched clips to fit. You don't need to convert them to match beforehand.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I change the order the clips play in?</summary>
+      <p>Yes -- use the up and down arrows next to each clip in the list to move it earlier or later. The clips merge in whatever order they're listed, top to bottom.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I listen to a clip before merging?</summary>
+      <p>Yes -- click any clip's row in the list to load it into the preview player below. This just previews the individual clip; the merged result itself is only available after you download it.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why is the download button disabled with only one clip loaded?</summary>
+      <p>Merging needs at least two clips to combine -- a single clip has nothing to merge with. Add a second clip and the download button enables automatically.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "haven toolbox audio merge",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to combine multiple audio clips into one, in order, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I merge clips that have different sample rates?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the merged result renders at the highest sample rate and channel count among your clips, and the browser's own audio engine automatically handles resampling any mismatched clips to fit. You don't need to convert them to match beforehand." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I change the order the clips play in?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- use the up and down arrows next to each clip in the list to move it earlier or later. The clips merge in whatever order they're listed, top to bottom." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I listen to a clip before merging?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- click any clip's row in the list to load it into the preview player below. This just previews the individual clip; the merged result itself is only available after you download it." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the download button disabled with only one clip loaded?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Merging needs at least two clips to combine -- a single clip has nothing to merge with. Add a second clip and the download button enables automatically." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/lame.min.js"></script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const previewAudio = document.getElementById('previewAudio');
+  const mediaControls = document.getElementById('mediaControls');
+  const totalDuration = document.getElementById('totalDuration');
+
+  const fileList = document.getElementById('fileList');
+  const clipCount = document.getElementById('clipCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const bitrateField = document.getElementById('bitrateField');
+  const bitrateSelect = document.getElementById('bitrateSelect');
+
+  let clips = []; // { id, name, size, url, buffer }
+  let downloaded = false;
+
+  // Warns before leaving the page with clips loaded (and reordered/added
+  // to, potentially) that haven't been merged & downloaded yet.
+  Haven.warnBeforeUnload(() => clips.length >= 2 && !downloaded);
+  let nextId = 1;
+  let audioCtx = null;
+  let format = 'wav'; // wav | mp3
+  let selectedId = null;
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      format = btn.dataset.format;
+      bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
+    });
+  });
+
+  // ---------- MP3 encoding ----------
+  // Same recipe as Audio Convert's encodeMp3 -- lamejs expects 16-bit PCM
+  // fed through in 1152-sample chunks (one MP3 frame's worth).
+  function floatTo16(data){
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++){
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeMp3(buffer, bitrate){
+    const channels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < left.length; i += blockSize){
+      const l = left.subarray(i, i + blockSize);
+      const r = right ? right.subarray(i, i + blockSize) : undefined;
+      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  // ---------- clip preview ----------
+  // Same empty-space problem image/video Merge had: the preview area used
+  // to show nothing at all once clips were added. wireVideoControls is
+  // built on the standard HTMLMediaElement API (play/pause/currentTime/
+  // duration/volume), which <audio> and <video> both implement identically,
+  // so the exact same shared control bar works here unchanged.
+  Haven.wireVideoControls(previewAudio, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('mediaTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  function selectClip(id){
+    const clip = clips.find(c => c.id === id);
+    if (!clip) return;
+    selectedId = id;
+    previewAudio.pause();
+    previewAudio.src = clip.url;
+    mediaControls.classList.add('active');
+    renderFileList();
+  }
+
+  function clearPreview(){
+    selectedId = null;
+    previewAudio.pause();
+    previewAudio.removeAttribute('src');
+    previewAudio.load();
+    mediaControls.classList.remove('active');
+  }
+
+  const formatTime = Haven.formatDuration;
+
+  function updateSummary(){
+    clipCount.textContent = '(' + clips.length + ')';
+    clearAllBtn.disabled = clips.length === 0;
+    // Merging needs 2+ clips -- a single clip has nothing to merge with.
+    downloadBtn.disabled = clips.length < 2 || clips.some(c => !c.buffer);
+    if (clips.length){
+      totalDuration.style.display = 'block';
+      const total = clips.reduce((s, c) => s + (c.buffer ? c.buffer.duration : 0), 0);
+      totalDuration.textContent = `Total length: ${formatTime(total)}`;
+    } else {
+      totalDuration.style.display = 'none';
+    }
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = clips.map((item, idx) => `
+      <li class="file-row${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M3 12h2l2-6 3 12 3-9 2 6h4"/></svg></span>
+          <span class="name">${item.name}</span>
+          <span class="hint-text">${item.buffer ? formatTime(item.buffer.duration) : 'loading…'}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${item.name} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${item.name} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </li>
+    `).join('');
+    updateSummary();
+  }
+
+  fileList.addEventListener('click', e => {
+    const btn = e.target.closest('.thumb-btn');
+    if (!btn){
+      const row = e.target.closest('.file-row');
+      if (row) selectClip(parseInt(row.dataset.id, 10));
+      return;
+    }
+    const id = parseInt(btn.dataset.id, 10);
+    const idx = clips.findIndex(c => c.id === id);
+    if (idx === -1) return;
+    if (btn.dataset.act === 'remove'){
+      URL.revokeObjectURL(clips[idx].url);
+      clips.splice(idx, 1);
+      if (id === selectedId){
+        if (clips.length) selectClip(clips[0].id);
+        else clearPreview();
+      }
+    } else if (btn.dataset.act === 'up' && idx > 0){
+      [clips[idx - 1], clips[idx]] = [clips[idx], clips[idx - 1]];
+    } else if (btn.dataset.act === 'down' && idx < clips.length - 1){
+      [clips[idx + 1], clips[idx]] = [clips[idx], clips[idx + 1]];
+    }
+    downloaded = false;
+    renderFileList();
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const files = Array.from(fileListArg).filter(f => f.type.startsWith('audio/'));
+    if (!files.length) return;
+    dropzone.style.display = 'none';
+    const ctx = ensureAudioCtx();
+    // Pre-allocate slots in drop order so async decode timing can't
+    // scramble it, same reasoning as image Merge. url is kept separately
+    // from the decoded buffer purely for playback preview -- decodeAudioData
+    // consumes the arrayBuffer but a plain object URL still plays fine in
+    // an <audio> element regardless.
+    const batch = files.map(file => ({ id: nextId++, name: file.name, size: file.size, url: URL.createObjectURL(file), buffer: null }));
+    clips.push(...batch);
+    downloaded = false;
+    if (selectedId === null) selectClip(batch[0].id);
+    renderFileList();
+    batch.forEach(item => {
+      files[batch.indexOf(item)].arrayBuffer()
+        .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
+        .then(buffer => { item.buffer = buffer; renderFileList(); })
+        .catch(err => { console.error(err); item.name += ' (failed to load)'; renderFileList(); });
+    });
+    Haven.setLocalBytes(clips.reduce((s, c) => s + c.size, 0));
+  }
+
+  clearAllBtn.addEventListener('click', () => {
+    if (!confirm(`Remove all ${clips.length} clip${clips.length === 1 ? '' : 's'} from this list?`)) return;
+    clips.forEach(c => URL.revokeObjectURL(c.url));
+    clips = [];
+    clearPreview();
+    renderFileList();
+    dropzone.style.display = 'flex';
+  });
+
+  // ---------- merge + export ----------
+  downloadBtn.addEventListener('click', async () => {
+    if (clips.length < 2 || clips.some(c => !c.buffer)) return;
+    downloadBtn.disabled = true;
+    try {
+      const numChannels = Math.max(...clips.map(c => c.buffer.numberOfChannels));
+      const sampleRate = Math.max(...clips.map(c => c.buffer.sampleRate));
+      const totalFrames = clips.reduce((s, c) => s + Math.ceil(c.buffer.duration * sampleRate), 0);
+      const offlineCtx = new OfflineAudioContext(numChannels, totalFrames, sampleRate);
+
+      let cursor = 0;
+      clips.forEach(c => {
+        const source = offlineCtx.createBufferSource();
+        source.buffer = c.buffer;
+        source.connect(offlineCtx.destination);
+        source.start(cursor);
+        cursor += c.buffer.duration;
+      });
+
+      const rendered = await offlineCtx.startRendering();
+      const blob = format === 'mp3' ? encodeMp3(rendered, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(rendered);
+      const ext = format === 'mp3' ? 'mp3' : 'wav';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'merged.' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      downloaded = true;
+    } finally {
+      downloadBtn.disabled = clips.length < 2;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
