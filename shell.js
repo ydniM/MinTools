@@ -602,6 +602,7 @@ window.Haven = (function () {
       <p class="copyright">&copy; ${year} haven toolbox</p>
       <div class="footer-links">
         ${link('about', 'About')}
+        ${link('updates', 'Updates')}
         ${link('privacy', 'Privacy')}
         ${link('terms', 'Terms')}
       </div>

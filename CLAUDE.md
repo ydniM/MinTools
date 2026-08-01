@@ -1625,6 +1625,20 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     internally within shell.js itself -- not literally dead, just not called directly from
     any page, which matches their documented intent), no stale comments referencing removed
     code, no broken markup/selectors from any prior pass.
+- **Added an Updates page** (`updates/index.html`) -- a fourth standing footer link alongside
+  About/Privacy/Terms (`Haven.renderSiteFooter` in shell.js, ordered About/Updates/Privacy/
+  Terms). Content is a hand-curated changelog, newest first, one `.about-section` per dated
+  entry (reusing the same panel styling as About's own sections rather than inventing new
+  CSS) -- real milestones only (new tools, renames, going live), not every commit or wording
+  tweak. Every date was pulled from real project history, not guessed: `git log` for the
+  initial 2026-07-17 launch and the 2026-07-22 image-tool addition (both their own commits),
+  and this project's own memory files for 2026-07-25 (audio/video tools) and 2026-07-29
+  ("haven toolbox" rename) -- both of which shipped and were documented mid-session but only
+  got committed later, in the single 2026-07-31 catch-up commit, so `git log` alone would have
+  dated them wrong. Deliberately doesn't mention the original "loopback" name the site
+  launched under (see the rename history above) -- that's internal history, not something a
+  visitor reading a changelog needs. `sitemap.xml` got a matching `/updates` entry at the
+  same 0.3 priority as the other three info pages.
 
 ## How this person likes to work
 
