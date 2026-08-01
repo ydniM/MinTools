@@ -980,6 +980,15 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    cascade picks. */
 .video-controls input[type=range]:not(.volume-slider){flex:1 1 0%;min-width:0;}
 .video-controls .volume-slider{flex:0 0 70px;}
+/* On a narrow phone, the two 32px buttons + time label + 70px volume
+   slider leave no room at all for the scrubber (it was measured
+   collapsing to 0px width, fully unusable, on a 375px viewport) --
+   hiding the volume slider frees enough space to keep it draggable.
+   Mute stays reachable via the mute button; phones already have a
+   hardware volume control. */
+@media (max-width:480px){
+  .video-controls .volume-slider{display:none;}
+}
 
 /* Hides the raw decode-only source video for tools whose live preview
    draws through a canvas instead (Adjust/Transform/Watermark/Merge) --
