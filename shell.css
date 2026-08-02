@@ -1274,6 +1274,10 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   margin:0 auto;
   line-height:var(--line-height);
 }
+.hero .updated{
+  font-size:0.85rem;
+  margin:10px auto 0;
+}
 
 .about-section{
   padding:22px 24px;

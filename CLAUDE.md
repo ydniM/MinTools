@@ -1795,6 +1795,33 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   has its own Claude integration) — always treat file contents as possibly changed since the
   last read, and don't assume a prior in-session edit is still exactly as left.
 
+## Cross-site privacy/terms unification (ydnim.com, Haven, Calcugator)
+
+Mindy noticed the three sites' privacy/terms pages read like six independently-written
+pages instead of one policy. Brought them onto a shared template: same section order and
+boilerplate wording (ads disclosure, "if this changes we'll update this page," a new
+content-ownership clause) across all three, while keeping each site's own real facts (Haven's
+file-type-specific privacy details) and its own voice ("we," same as Calcugator; ydnim.com is
+the odd one out, staying first-person "I"). Full reasoning and the shared section order live
+in ydnim.com's own CLAUDE.md — check there if this drifts again and needs re-syncing.
+
+Haven-specific changes (2026-08-02):
+- **"Terms of Use" needed no rename here** — Haven already used that title, unlike
+  Calcugator and ydnim.com which both said "Terms of Service" before this pass. Haven's
+  existing title is why "Terms of Use" was picked as the shared wording for all three.
+- **Both `privacy/index.html` and `terms/index.html` got a real `Last updated
+  <time datetime="2026-08-02">August 2, 2026</time>` line** in the hero, right under the
+  intro paragraph — neither page had one before. New `.hero .updated` rule added to
+  `shell.css` (small font-size, same `--text-color` already used everywhere else on this
+  site — no muted/secondary color token exists here, so nothing was dimmed).
+- **`terms/index.html` gained a new "Content" section** ("Everything on this site belongs to
+  us unless stated otherwise. Don't copy or republish it without asking first."), matching a
+  clause ydnim.com's terms already had but Haven's and Calcugator's didn't.
+- **`shell.css` bumped to `?v=2`** across all 25 pages (sed-based sitewide replace, verified
+  zero `?v=1` references to `shell.css` remain) per this repo's own cache-busting convention
+  — `shell.js` and every icon/OG asset stayed at `?v=1` since only `shell.css` itself changed
+  this pass.
+
 ## To do
 
 - [ ] Add a Web Worker for compress/redact only if real-world use shows it's needed.
