@@ -1639,6 +1639,33 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   launched under (see the rename history above) -- that's internal history, not something a
   visitor reading a changelog needs. `sitemap.xml` got a matching `/updates` entry at the
   same 0.3 priority as the other three info pages.
+- **A follow-up accessibility/responsiveness/SEO audit found and fixed one real bug**: on a
+  375px phone, `.video-controls`' scrubber (the seek bar every video tool and Audio Merge
+  share) collapsed to 0px width and became completely undraggable -- the two 32px buttons,
+  the time label, and the 70px volume slider left no room for it, confirmed by direct
+  measurement, not just code reading. Fixed with a `@media (max-width:480px)` rule that hides
+  the volume slider under that width (mute stays reachable via the mute button; phones have
+  hardware volume anyway), verified afterward to restore a real, nonzero scrubber width.
+  Also bumped `.thumb-btn` (Merge's reorder/remove icons) from 22px to 24px to clear WCAG
+  2.5.8's touch-target minimum, which the same audit flagged. A base font-size bump (+1px) was
+  tried and then reverted per direct request -- `--font-size-base`/`--font-size-small` are
+  back to their original 15px/14px, and `--line-height` went from 1.5 to 1.6 instead.
+  **Re-verified this didn't disturb the header's precisely-calibrated 28px wavy-edge gap**
+  (see Layout rhythm above): that gap is anchored to the header's own border-box bottom edge
+  via fixed px margin/padding values, not to the header's rendered height, so it's invariant
+  to line-height changes -- confirmed by direct measurement (38.44px on the homepage, 6.44px
+  on tool pages, both matching the original design values) rather than just trusting the
+  reasoning.
+- **A follow-up "run code cleanup" pass over the new Updates page and everything touched by
+  that audit found one more real bug**: `<code>/tools/image-adjust</code>` on the Updates page
+  rendered in the browser's generic monospace font, not the site's IBM Plex Mono -- confirmed
+  via computed style (`code` showed plain `"monospace"` while its parent `<p>` correctly
+  showed `"IBM Plex Mono", monospace`). Browsers default `<code>`/`<kbd>`/`<samp>`/`<pre>` to
+  their own generic monospace at the user-agent stylesheet level, which wins over an inherited
+  `font-family` since it targets the element directly. Fixed with a sitewide `code{font-family:
+  inherit;}` rule (this was the first `<code>` element used anywhere on the site) -- verified
+  the fix live. Also re-swept for dead CSS selectors (every class in shell.css still has at
+  least one real usage) and dead JS functions -- both clean, nothing new to remove.
 
 ## How this person likes to work
 

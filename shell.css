@@ -151,6 +151,10 @@ body{
 ::selection{background:var(--pink-soft);color:var(--pink-text);}
 ::-moz-selection{background:var(--pink-soft);color:var(--pink-text);}
 a{color:var(--link-color);text-decoration:none;}
+/* Browsers default <code> to their own generic monospace, not whatever
+   font-family the surrounding text inherited -- without this it renders
+   in a visibly different mono face than the rest of the page's Plex Mono. */
+code{font-family:inherit;}
 /* Form controls don't inherit text-transform by default, so without
    this they'd ignore the lowercase rule above. */
 button, select, input{text-transform:inherit;}
