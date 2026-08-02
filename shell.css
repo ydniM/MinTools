@@ -491,6 +491,10 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   display:flex;align-items:center;gap:6px;
   font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);
   margin-top:6px;
+  /* Text alone renders this row at 22px tall, under WCAG 2.5.8's 24px
+     touch-target minimum -- the checkbox's own real hit target is this
+     whole label (see the lock-row markup), not just the 16px box. */
+  min-height:24px;
 }
 .ratio-row{display:flex;gap:8px;}
 .ratio-row .mode-btn{flex:1;}
@@ -1083,6 +1087,16 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 .footer-links a, .wordmark a{
   position:relative;
 }
+/* Text alone renders these at 22px tall (14px font * 1.6 line-height),
+   under WCAG 2.5.8's 24px touch-target minimum -- padding grows the real
+   hit area, and the matching negative margin cancels the flow impact so
+   the footer row's own height/spacing doesn't change. bottom on the
+   underline pseudo below is adjusted by the same 2px so it still sits
+   right under the text instead of drifting down with the taller box. */
+.footer-links a{
+  padding:2px 0;
+  margin:-2px 0;
+}
 .footer-links a::before, .footer-links a::after,
 .wordmark a::before, .wordmark a::after{
   content:'';
@@ -1099,6 +1113,10 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
    the wavy shape. ::before is a second copy of the mask, colored
    --shadow-color and nudged 1px/1px behind ::after, the same
    hard-offset-shadow trick used everywhere else on the site. */
+/* Compensates for the 2px bottom padding added above -- without this the
+   underline would sit 2px lower than the text now that the link's own
+   padding-box bottom edge moved down. */
+.footer-links a::before, .footer-links a::after{bottom:-2px;}
 .footer-links a::after{background:var(--border-color);}
 .footer-links a::before,
 .wordmark a::before, .wordmark a::after{display:none;}

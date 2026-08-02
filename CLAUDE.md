@@ -1731,6 +1731,46 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     `desc` updated to "Brightness, contrast, saturation, and filters" (shown on the homepage
     grid, the "other tools" footer, and as each page's own header tagline) -- checked live that
     the longer text doesn't overflow the nav-card at any width.
+- **A full-coverage re-audit of responsiveness, applying a methodology fix from a Calcugator
+  (sibling site) session**: that session's own audit had claimed "no new gaps found" and been
+  wrong -- it sampled 3 "top of mind" pages and missed that guide pages (a template none of
+  the 3 samples used) overflowed at 375px. The fix: a responsiveness pass needs one page from
+  every distinct template/layout, not a handful of familiar pages, since a bug can hide
+  entirely in the one template that didn't get picked. Applied here as a full sweep across all
+  25 Haven pages (every tool, About/Privacy/Terms/Updates, all 3 error pages) at 375px, plus
+  loading real content into the templates whose bugs would only show up with data present
+  (Image Compress's result panel, Audio Edit's waveform, and the shared `.video-controls` bar
+  re-checked on Video Trim specifically, not just Video Merge where the original bug was
+  found) -- confirmed the earlier video-controls fix propagates correctly to every consumer,
+  not just the one it was fixed on. Also applied that session's second lesson -- tap-target
+  size found by direct measurement, not by trusting the CSS -- as a sitewide sweep of every
+  button/link/checkbox's real rendered box size, not just the one component (`.thumb-btn`)
+  already fixed in an earlier pass.
+  - **Two real, previously-uncaught WCAG 2.5.8 gaps found, both fixed**: the site-wide footer
+    links (`.footer-links a` -- About/Updates/Privacy/Terms, present on every single page)
+    measured 22px tall, and the crop/resize "Lock aspect ratio" `.lock-row` checkbox+label (on
+    both Image Transform and Video Transform) measured 22px tall too -- both are the exact
+    same root cause as Calcugator's own footer-link/breadcrumb finding: text sized purely by
+    `font-size * line-height` with no padding to clear the 24px minimum.
+  - **The footer-link fix needed more care than a flat padding bump**, since `.footer-links a`
+    already carries the site's wavy-underline mask pseudo-elements (`::before`/`::after`,
+    positioned `bottom:-4px` off the link's own padding-box edge -- shared with `.wordmark a`,
+    which was NOT touched). Added `padding:2px 0; margin:-2px 0` scoped to `.footer-links a`
+    only -- the negative margin cancels padding's contribution to the flex row's own height,
+    so the footer's visual rhythm doesn't shift, while the link's own hit-box genuinely grows.
+    Since the padding-box's bottom edge moved 2px further down, `.footer-links a::before,
+    .footer-links a::after` got a `bottom:-2px` override (later in the cascade, same
+    specificity as the shared rule, so source order decides) to keep the underline anchored
+    under the text instead of drifting down with the taller box. Verified live, not just by
+    the math: link height now 26px (was 22px), but `.footer-links`' own row height measured
+    unchanged at 22.39px before and after, confirming the negative margin genuinely absorbed
+    the layout impact rather than just looking right by coincidence.
+  - **`.lock-row` needed no such compensation** -- it has no pseudo-element position math to
+    preserve, so a plain `min-height:24px` was enough (verified: renders at exactly 24px now).
+  - Verified clean afterward: a full re-sweep of every page's small-target list is empty except
+    the 16px checkbox `<input>` itself, which is expected and correct -- its real WCAG target
+    is the whole `.lock-row` label wrapping it (confirmed via `closest('label')`), not the
+    checkbox glyph alone, matching how form checkbox+label pairs are conventionally exempted.
 
 ## How this person likes to work
 
