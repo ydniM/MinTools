@@ -75,12 +75,12 @@
   --font-mono:'IBM Plex Mono',monospace;
   --font-display:var(--font-mono);
   --font-body:var(--font-mono);
-  /* rem, not px, so this respects the browser/OS text-size setting.
-     16px/15px, bumped up 1px from the original 15px/14px. */
-  --font-size-base:1rem;
-  --font-size-small:0.9375rem;
-  /* One line-height used by every text element on the site. */
-  --line-height:1.5;
+  /* rem, not px, so this respects the browser/OS text-size setting. */
+  --font-size-base:0.9375rem;
+  --font-size-small:0.875rem;
+  /* One line-height used by every text element on the site. 1.6, up from
+     the original 1.5. */
+  --line-height:1.6;
   /* Shared shorthand recipes, so a value can't drift out of sync between call sites. */
   --border-default:2px solid var(--border-color);
   /* Shared column width so header/content/footer stay aligned. */
