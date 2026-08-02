@@ -53,3 +53,19 @@ RewriteRule ^(.*[^/])$ $1/index.html [L]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteCond %{REQUEST_URI} ^(.+)/$
 RewriteRule ^(.+)/$ /$1 [R=301,L]
+
+# HTML pages: cache for 60s instead of DreamHost's default 10 minutes, and
+# must-revalidate so a browser can't silently keep serving a stale copy
+# past that window if the server ever becomes unreachable. CSS/JS/fonts/
+# images are untouched by this -- those use versioned filenames that
+# cache safely and permanently regardless. Added after a mobile Chrome
+# session on ydnim.com kept showing days-old content across several
+# fresh reopens, well past what the old 10-minute window should have
+# allowed -- can't fully diagnose the exact cause remotely (mobile
+# data-saver proxies are one candidate), but this tightens what's
+# actually controllable from the server side, applied to all 3 sites.
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "max-age=60, must-revalidate"
+  </FilesMatch>
+</IfModule>
