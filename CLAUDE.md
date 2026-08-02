@@ -1405,6 +1405,19 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   same `python -m http.server` setup, suspect this caching behavior before suspecting the edit
   itself -- swap in a cache-busted `<link>`/`<script src>` (or just append `?v=` to the URL) to
   get a real read.
+- **`shell.css`, `shell.js`, and every icon/OG asset (`favicon.svg`, `favicon-32x32.png`,
+  `favicon-16x16.png`, `favicon.ico`, `apple-touch-icon.png`, `og-image.jpg`) now carry
+  `?v=1` on every reference, across all 25 pages.** None of these had any cache-busting
+  before this was added (2026-08-02) -- unlike ydnim.com, which already versioned its CSS/JS
+  the whole time. That gap meant an edit to `shell.css`/`shell.js` was invisible to a
+  returning visitor's browser for up to 30 days (DreamHost's default asset `Cache-Control`),
+  with no way to force a refresh short of the visitor clearing their browser cache entirely --
+  the likely explanation for a real report of a mobile Chrome session showing days-old
+  content across several fresh reopens. **Bump the `?v=` number on whichever specific file(s)
+  actually changed whenever editing any of these** (same convention ydnim.com already used
+  for its own CSS/JS) -- fonts are deliberately left unversioned, since this site already
+  gives fonts a new filename whenever the font itself changes, so they don't have this
+  staleness risk the same way.
 - **A second full web-design-guidelines audit (post-About-page) found one real, fixable gap**:
   all 6 video tools' `#exportStatus` text (goes "Preparing…" → "Rendering…" → "Done."/an error,
   during a real multi-second export) had no `aria-live`, so a screen reader user got zero
