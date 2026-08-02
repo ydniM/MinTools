@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FBF8FF">
 <link rel="canonical" href="https://haven.ydnim.com/tools/video-adjust">
 <title>adjust video brightness, contrast & saturation free, no upload | haven toolbox</title>
-<meta name="description" content="Free online tool to adjust a video's brightness, contrast, and saturation. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta name="description" content="Free online tool to adjust a video's brightness, contrast, and saturation, or apply a grayscale/sepia/invert filter. Runs entirely in your browser, no signup.">
 <meta property="og:title" content="adjust video brightness, contrast & saturation online free, no upload | haven toolbox">
-<meta property="og:description" content="Adjust a video's brightness, contrast, and saturation for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:description" content="Adjust a video's brightness, contrast, and saturation, or apply a filter, for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://haven.ydnim.com/tools/video-adjust/og-image.jpg?v=1">
 <meta property="og:image:width" content="1200">
@@ -45,6 +45,12 @@
         <label>Saturation <span id="saturationOut">0%</span></label>
         <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0">
       </div>
+      <div class="modes" id="filterModes" style="margin-top:10px;">
+        <button class="mode-btn active" data-filter="none">None</button>
+        <button class="mode-btn" data-filter="grayscale">Grayscale</button>
+        <button class="mode-btn" data-filter="sepia">Sepia</button>
+        <button class="mode-btn" data-filter="invert">Invert</button>
+      </div>
     </fieldset>
 
     <div class="actions">
@@ -74,8 +80,8 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Video Adjust changes a video's brightness, contrast, and saturation, right in your browser. Drag a slider to preview the change on the current frame, scrub through the clip to check other moments, and download the adjusted result when you're happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
-    <p>Each slider setting applies the same way to every frame of the video, not just whatever moment happens to be showing in the preview -- the preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting.</p>
+    <p>Video Adjust changes a video's brightness, contrast, and saturation, or applies a grayscale, sepia, or invert filter, right in your browser. Drag a slider or click a filter to preview the change on the current frame, scrub through the clip to check other moments, and download the result when you're happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
+    <p>Each slider setting and any selected filter apply the same way to every frame of the video, not just whatever moment happens to be showing in the preview -- the preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting. A filter and the sliders can be used together: pick Grayscale, Sepia, or Invert, then still fine-tune brightness, contrast, or saturation on top of it.</p>
   </section>
 
   <section class="about-section">
@@ -95,6 +101,10 @@
     <details class="faq-item">
       <summary>Does the adjusted video keep its original audio?</summary>
       <p>Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I use a filter and the sliders together?</summary>
+      <p>Yes -- select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset.</p>
     </details>
   </section>
 </main>
@@ -118,7 +128,7 @@
   "name": "haven toolbox video adjust",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to adjust a video's brightness, contrast, and saturation, entirely in the browser with no uploads.",
+  "description": "Free online tool to adjust a video's brightness, contrast, and saturation, or apply a grayscale, sepia, or invert filter, entirely in the browser with no uploads.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
@@ -146,6 +156,11 @@
       "@type": "Question",
       "name": "Does the adjusted video keep its original audio?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use a filter and the sliders together?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset." }
     }
   ]
 }
@@ -168,6 +183,7 @@
   const contrastOut = document.getElementById('contrastOut');
   const saturationSlider = document.getElementById('saturationSlider');
   const saturationOut = document.getElementById('saturationOut');
+  const filterModeBtns = [...document.querySelectorAll('#filterModes .mode-btn')];
   const resetBtn = document.getElementById('resetBtn');
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const exportBtn = document.getElementById('exportBtn');
@@ -177,11 +193,22 @@
   let videoUrl = null;
   let exporting = false;
 
+  // grayscale/sepia/invert stay selected until Reset or a new video loads
+  // (unlike Image Adjust's one-shot filters) -- this tool has no undo
+  // history, everything just describes the current live/exported state.
+  const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
+  let filterMode = 'none';
+
+  function setFilterMode(mode){
+    filterMode = mode;
+    filterModeBtns.forEach(b => b.classList.toggle('active', b.dataset.filter === mode));
+  }
+
   function currentFilter(){
     const b = 100 + parseInt(brightnessSlider.value, 10);
     const c = 100 + parseInt(contrastSlider.value, 10);
     const s = 100 + parseInt(saturationSlider.value, 10);
-    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)${CSS_FILTERS[filterMode]}`;
   }
 
   function renderPreview(){
@@ -207,6 +234,14 @@
 
   [brightnessSlider, contrastSlider, saturationSlider].forEach(s => {
     s.addEventListener('input', () => { updateSliderOutputs(); renderPreview(); });
+  });
+
+  filterModeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!hasVideo) return;
+      setFilterMode(btn.dataset.filter);
+      renderPreview();
+    });
   });
 
   // ---------- playback controls ----------
@@ -254,6 +289,7 @@
   resetBtn.addEventListener('click', () => {
     brightnessSlider.value = 0; contrastSlider.value = 0; saturationSlider.value = 0;
     updateSliderOutputs();
+    setFilterMode('none');
     renderPreview();
   });
 

@@ -49,7 +49,7 @@ window.Haven = (function () {
   // 6-color cycle by position within that category -- don't just append a
   // new entry with a guessed tint.
   const TOOLS = [
-    { id: 'image-adjust',    name: 'Image Adjust',    desc: 'Brightness, contrast, and saturation', href: 'tools/image-adjust', tint: 'pink', category: 'image' },
+    { id: 'image-adjust',    name: 'Image Adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust', tint: 'pink', category: 'image' },
     { id: 'image-compress',  name: 'Image Compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', tint: 'peach', category: 'image' },
     { id: 'image-convert',   name: 'Image Convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', tint: 'lemon', category: 'image' },
     { id: 'image-merge',     name: 'Image Merge',     desc: 'Combine images into one',              href: 'tools/image-merge', tint: 'mint', category: 'image' },
@@ -61,7 +61,7 @@ window.Haven = (function () {
     { id: 'audio-editor',  name: 'Audio Edit',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', tint: 'peach', category: 'audio' },
     { id: 'audio-merge',   name: 'Audio Merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', tint: 'lemon', category: 'audio' },
 
-    { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, and saturation', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
+    { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
     { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'peach', category: 'video' },
     { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'lemon', category: 'video' },
     { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'mint', category: 'video' },

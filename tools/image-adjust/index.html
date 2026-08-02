@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FBF8FF">
 <link rel="canonical" href="https://haven.ydnim.com/tools/image-adjust">
 <title>adjust image brightness, contrast & saturation free, no upload | haven toolbox</title>
-<meta name="description" content="Free online tool to adjust an image's brightness, contrast, and saturation. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta name="description" content="Free online tool to adjust an image's brightness, contrast, and saturation, or apply a grayscale/sepia/invert filter. Runs entirely in your browser, no signup.">
 <meta property="og:title" content="adjust image brightness, contrast & saturation online free, no upload | haven toolbox">
-<meta property="og:description" content="Adjust an image's brightness, contrast, and saturation for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:description" content="Adjust an image's brightness, contrast, and saturation, or apply a filter, for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://haven.ydnim.com/tools/image-adjust/og-image.jpg?v=1">
 <meta property="og:image:width" content="1200">
@@ -50,6 +50,16 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>Filters</legend>
+      <div class="modes" id="filterModes">
+        <button class="mode-btn active" data-filter="none" disabled>None</button>
+        <button class="mode-btn" data-filter="grayscale" disabled>Grayscale</button>
+        <button class="mode-btn" data-filter="sepia" disabled>Sepia</button>
+        <button class="mode-btn" data-filter="invert" disabled>Invert</button>
+      </div>
+    </fieldset>
+
     <div class="actions">
       <div class="history-row">
         <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
@@ -76,8 +86,8 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Adjust an image's brightness, contrast, and saturation right in your browser, for free. Drag a slider to preview the change live, and it applies as soon as you release it. Undo, redo, or reset the image at any point. Nothing ever leaves your device.</p>
-    <p>Each slider runs from -100 to +100, with 0 as the untouched original -- no separate "Apply" button, since releasing a slider (or pressing an arrow key while it's focused) commits that adjustment on its own. "Auto adjust" builds a brightness histogram from the image, clips the darkest and lightest outliers, and works out brightness/contrast values that stretch the image toward using more of its available tonal range -- the same basic idea behind an auto-levels feature in a full photo editor.</p>
+    <p>Adjust an image's brightness, contrast, and saturation right in your browser, for free, or apply a grayscale, sepia, or invert filter. Drag a slider to preview a change live, and it applies as soon as you release it; a filter applies the moment you click it. Undo, redo, or reset the image at any point. Nothing ever leaves your device.</p>
+    <p>Each slider runs from -100 to +100, with 0 as the untouched original -- no separate "Apply" button, since releasing a slider (or pressing an arrow key while it's focused) commits that adjustment on its own. Filters work the same way: clicking Grayscale, Sepia, or Invert commits immediately as its own step, and you can still layer brightness, contrast, or saturation changes on top afterward. "Auto adjust" builds a brightness histogram from the image, clips the darkest and lightest outliers, and works out brightness/contrast values that stretch the image toward using more of its available tonal range -- the same basic idea behind an auto-levels feature in a full photo editor.</p>
   </section>
 
   <section class="about-section">
@@ -97,6 +107,10 @@
     <details class="faq-item">
       <summary>Can I undo an adjustment after applying it?</summary>
       <p>Yes -- every committed slider change is its own undo-able step. Use the undo/redo buttons to move through your edit history, or reset the image entirely to start over from the original file.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I combine a filter with the brightness, contrast, or saturation sliders?</summary>
+      <p>Yes -- clicking Grayscale, Sepia, or Invert applies immediately as its own step, and any slider changes you make afterward layer on top of it. Each one is its own separate entry in your undo history.</p>
     </details>
   </section>
 </main>
@@ -120,7 +134,7 @@
   "name": "haven toolbox image adjust",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to adjust an image's brightness, contrast, and saturation, entirely in the browser with no uploads.",
+  "description": "Free online tool to adjust an image's brightness, contrast, and saturation, or apply a grayscale, sepia, or invert filter, entirely in the browser with no uploads.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
@@ -148,6 +162,11 @@
       "@type": "Question",
       "name": "Can I undo an adjustment after applying it?",
       "acceptedAnswer": { "@type": "Answer", "text": "Yes -- every committed slider change is its own undo-able step. Use the undo/redo buttons to move through your edit history, or reset the image entirely to start over from the original file." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I combine a filter with the brightness, contrast, or saturation sliders?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- clicking Grayscale, Sepia, or Invert applies immediately as its own step, and any slider changes you make afterward layer on top of it. Each one is its own separate entry in your undo history." }
     }
   ]
 }
@@ -174,6 +193,18 @@
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const downloadBtn = document.getElementById('downloadBtn');
   const autoAdjustBtn = document.getElementById('autoAdjustBtn');
+  const filterModeBtns = [...document.querySelectorAll('#filterModes .mode-btn')];
+
+  // grayscale/sepia/invert are one-shot toggles, not a continuous drag like
+  // the sliders -- CSS_FILTERS maps each to the ctx.filter function
+  // appended after brightness/contrast/saturate.
+  const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
+  let filterMode = 'none';
+
+  function setFilterMode(mode){
+    filterMode = mode;
+    filterModeBtns.forEach(b => b.classList.toggle('active', b.dataset.filter === mode));
+  }
 
   let hasImage = false;
   let originalName = 'image';
@@ -197,23 +228,25 @@
   // that didn't actually move any value (e.g. clicking a slider without
   // dragging it) doesn't push a redundant no-op history entry. Reset
   // alongside the sliders themselves -- both describe "neutral" together.
-  let lastCommitted = { brightness: 0, contrast: 0, saturation: 0 };
+  let lastCommitted = { brightness: 0, contrast: 0, saturation: 0, filter: 'none' };
 
   function resetSliders(){
     sliders.forEach(({ input, out }) => { input.value = 0; out.textContent = '0%'; });
-    lastCommitted = { brightness: 0, contrast: 0, saturation: 0 };
+    setFilterMode('none');
+    lastCommitted = { brightness: 0, contrast: 0, saturation: 0, filter: 'none' };
   }
 
   function currentValues(){
     return {
       brightness: parseInt(brightnessSlider.value, 10),
       contrast: parseInt(contrastSlider.value, 10),
-      saturation: parseInt(saturationSlider.value, 10)
+      saturation: parseInt(saturationSlider.value, 10),
+      filter: filterMode
     };
   }
 
   function valuesEqual(a, b){
-    return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation;
+    return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation && a.filter === b.filter;
   }
 
   const canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
@@ -246,7 +279,7 @@
   // ---------- live preview ----------
   function currentFilter(){
     const [b, c, s] = sliders.map(({ input }) => 100 + parseInt(input.value, 10));
-    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)${CSS_FILTERS[filterMode]}`;
   }
 
   function renderPreview(){
@@ -285,6 +318,21 @@
       renderPreview();
     });
     input.addEventListener('change', commitAdjustment);
+  });
+
+  // A filter has no drag phase like a slider, so a click both previews and
+  // commits it immediately. It stays selected afterward (same as the
+  // sliders staying at their own committed values) -- both are absolute
+  // state measured against the fixed sourceCanvas baseline, so leaving a
+  // filter "on" is what lets a later slider tweak combine with it rather
+  // than silently dropping it.
+  filterModeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!hasImage) return;
+      setFilterMode(btn.dataset.filter);
+      renderPreview();
+      commitAdjustment();
+    });
   });
 
   // ---------- auto adjust ----------
@@ -370,6 +418,7 @@
       autoAdjustBtn.disabled = false;
       syncActionButtons();
       sliders.forEach(({ input }) => input.disabled = false);
+      filterModeBtns.forEach(b => b.disabled = false);
       Haven.setLocalBytes(file.size);
       URL.revokeObjectURL(url);
     };
@@ -388,6 +437,7 @@
     dropzone.style.display = 'flex';
     [resetBtn, chooseAnotherBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
     sliders.forEach(({ input }) => input.disabled = true);
+    filterModeBtns.forEach(b => b.disabled = true);
     fileInput.value = '';
   });
 

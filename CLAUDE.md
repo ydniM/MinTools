@@ -655,8 +655,9 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   removal** was tried (ONNX Runtime Web + a segmentation model) and later pulled back out at
   the user's request — quality didn't meet the bar and the size/complexity tradeoff wasn't
   worth it for where the site's scope is right now; it may come back later with a different
-  approach. **Filters** (grayscale/sepia/invert) were discussed but not scheduled — may end up
-  as a fourth mode inside Adjust rather than its own tool, undecided.
+  approach. **Filters** (grayscale/sepia/invert) were discussed, left undecided for a while,
+  then resolved: shipped as a fourth mode inside both Image Adjust and Video Adjust rather than
+  a separate tool — see the dedicated bullet below for the implementation.
   **Audio and video tools have since shipped** (see the dedicated bullets below) — 3 audio
   tools and 7 video tools, organized into their own homepage sections via the `category` field
   documented above. `video convert` (arbitrary codec/format conversion, e.g. to MP4 from
@@ -1679,6 +1680,57 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   inherit;}` rule (this was the first `<code>` element used anywhere on the site) -- verified
   the fix live. Also re-swept for dead CSS selectors (every class in shell.css still has at
   least one real usage) and dead JS functions -- both clean, nothing new to remove.
+- **Filters (grayscale/sepia/invert) shipped as a fourth mode inside both Image Adjust and
+  Video Adjust**, resolving the long-undecided item above -- same "family of operation"
+  consolidation reasoning as Transform/Watermark, not a separate tool. Both use the same
+  `ctx.filter` mechanism the sliders already relied on, just appending `grayscale(1)`/
+  `sepia(1)`/`invert(1)` to the existing `brightness()/contrast()/saturate()` string, so no new
+  rendering approach was introduced.
+  - **The two tools' filter buttons behave differently on purpose, matching each tool's own
+    existing architecture, not a copy-paste of one into the other.** Image Adjust has real
+    undo/redo history (`Haven.createCanvasHistory`), so a filter click there both previews AND
+    commits immediately as its own discrete undo-able step -- clicking Grayscale then adjusting
+    a slider afterward creates two separate history entries, each independently undoable.
+    Video Adjust has no history at all (settings just describe the current live/exported
+    state, reset only by the Reset button or a new video loading), so its filter click just
+    sets state and re-renders -- no separate "commit" concept needed.
+  - **A real design assumption got corrected mid-implementation, caught by live testing rather
+    than just reading the code**: the first version's comment claimed a committed filter click
+    "resets back to None," modeled on a misremembered version of how the sliders behave. Direct
+    pixel-level testing (grayscale a synthetic red pixel, click, undo, redo, combine with a
+    slider) showed the filter button actually **stays active** after commit, and this turned
+    out to be correct, consistent behavior -- Image Adjust's sliders never reset to 0 after a
+    normal commit either (only `onRestore`, fired by undo/redo/reset-image/a new file loading,
+    resets everything to neutral). Both sliders and filter selection are absolute state
+    measured against the same fixed `sourceCanvas` baseline, which is exactly what lets a later
+    slider tweak combine with an already-committed filter instead of silently overwriting it.
+    Fixed the stale comment to describe the real behavior instead of chasing the code to match
+    a wrong assumption.
+  - **Verified live with real pixel checks, not just visual inspection**: a synthetic
+    canvas-drawn image (solid color quadrants) loaded via a real `DataTransfer`-backed file
+    input event for Image Adjust; a synthetic video recorded via `canvas.captureStream()` +
+    `MediaRecorder` for Video Adjust (this project's browser tooling can't screenshot in this
+    environment, so pixel sampling via `getImageData` stood in for visual confirmation
+    throughout). Confirmed per tool: Grayscale/Sepia/Invert each produce the expected pixel
+    transform, undo restores the untouched original, redo restores the filtered result, a
+    filter and a slider combine correctly in one rendered frame (grayscale + brightness stayed
+    gray but got lighter), and "Choose new image"/Reset both correctly clear the filter
+    selection back to "None." Also re-ran the FAQPage JSON-LD verification script from the
+    earlier FAQ-expansion pass on both files: visible summary/answer text still matches the
+    JSON-LD word-for-word, tag balance holds.
+  - **SEO updated across every surface that names the tool's capabilities**, not just the page
+    body: both tools' `<title>` was left alone on purpose (already 78 chars, and this project's
+    own earlier title-length audit specifically trimmed these same two pages down from 85 chars
+    -- adding "& filters" would have undone that). Meta description, `og:description`, and the
+    JSON-LD `WebApplication` description all got a filters mention instead (each landed at
+    158-159 chars, matching the ~155-160 ceiling used elsewhere on the site); a 5th FAQ entry
+    ("Can I combine a filter with the sliders?") was added to each page's visible FAQ and its
+    matching `FAQPage` JSON-LD (the earlier "exactly 4" convention was the count at the time
+    that pass shipped, not a permanent cap -- a genuinely new capability justifies a 5th).
+    `shell.js`'s `TOOLS` entries for `image-adjust`/`video-adjust` also had their nav-card
+    `desc` updated to "Brightness, contrast, saturation, and filters" (shown on the homepage
+    grid, the "other tools" footer, and as each page's own header tagline) -- checked live that
+    the longer text doesn't overflow the nav-card at any width.
 
 ## How this person likes to work
 
