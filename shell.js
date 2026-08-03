@@ -133,7 +133,7 @@ window.Haven = (function () {
     const label = tool ? `${tool.name}: ${tool.desc}` : tagline;
     el.innerHTML = `
       <div class="wordmark">
-        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> haven toolbox<span class="site-name-cursor">_</span></span></a>
+        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> Haven Toolbox<span class="site-name-cursor">_</span></span></a>
         <div class="tagline">${label}</div>
       </div>
       <div class="readout">
@@ -599,7 +599,7 @@ window.Haven = (function () {
     const link = (id, label) =>
       `<a href="${root}${id}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
     el.innerHTML = `
-      <p class="copyright">&copy; ${year} haven toolbox</p>
+      <p class="copyright">&copy; ${year} Haven Toolbox</p>
       <div class="footer-links">
         ${link('about', 'About')}
         ${link('updates', 'Updates')}
