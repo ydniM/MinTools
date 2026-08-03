@@ -96,15 +96,15 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Audio Edit trims a clip down, fades it in or out, and adjusts its volume, right in your browser. Drag the waveform's handles to set the start and end points, preview the result before committing to anything, and download it as a WAV file when you're happy with it. Nothing ever leaves your device.</p>
-    <p>"Auto normalize" is peak normalization: it finds the loudest single point in your selected range and scales the whole clip's volume so that peak sits just under full scale, without clipping. That's a different, simpler thing than the <a href="https://en.wikipedia.org/wiki/LUFS" target="_blank" rel="noopener">loudness (LUFS) normalization</a> used by streaming platforms, which targets average perceived loudness rather than a single peak -- but it's a quick way to bring a quiet recording up to a reasonable volume.</p>
+    <p>Audio Edit trims a clip down, fades it in or out, and adjusts its volume, right in your browser. Drag the waveform’s handles to set the start and end points, preview the result before committing to anything, and download it as a WAV file when you’re happy with it. Nothing ever leaves your device.</p>
+    <p>“Auto normalize” is peak normalization: it finds the loudest single point in your selected range and scales the whole clip’s volume so that peak sits just under full scale, without clipping. That’s a different, simpler thing than the <a href="https://en.wikipedia.org/wiki/LUFS" target="_blank" rel="noopener">loudness (LUFS) normalization</a> used by streaming platforms, which targets average perceived loudness rather than a single peak, but it’s a quick way to bring a quiet recording up to a reasonable volume.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
-      <summary>What does "Auto normalize" actually do?</summary>
-      <p>It finds the loudest point in your selected range and scales the clip's volume so that peak sits just under full scale, without clipping. This is peak normalization -- a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level.</p>
+      <summary>What does “Auto normalize” actually do?</summary>
+      <p>It finds the loudest point in your selected range and scales the clip’s volume so that peak sits just under full scale, without clipping. This is peak normalization, a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level.</p>
     </details>
     <details class="faq-item">
       <summary>Why does this only export as WAV?</summary>
@@ -112,11 +112,11 @@
     </details>
     <details class="faq-item">
       <summary>Can I hear my changes before downloading?</summary>
-      <p>Yes -- "Play preview" renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly.</p>
+      <p>Yes. “Play preview” renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly.</p>
     </details>
     <details class="faq-item">
       <summary>Do the fade in/out points apply to the whole file or just my trimmed selection?</summary>
-      <p>Just your trimmed selection. Fade in starts at your selection's start point, and fade out ends at your selection's end point, so the fades always apply to the clip you're actually keeping.</p>
+      <p>Just your trimmed selection. Fade in starts at your selection’s start point, and fade out ends at your selection’s end point, so the fades always apply to the clip you’re actually keeping.</p>
     </details>
   </section>
 </main>
@@ -151,8 +151,8 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "What does \"Auto normalize\" actually do?",
-      "acceptedAnswer": { "@type": "Answer", "text": "It finds the loudest point in your selected range and scales the clip's volume so that peak sits just under full scale, without clipping. This is peak normalization -- a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level." }
+      "name": "What does “Auto normalize” actually do?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It finds the loudest point in your selected range and scales the clip’s volume so that peak sits just under full scale, without clipping. This is peak normalization, a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level." }
     },
     {
       "@type": "Question",
@@ -162,12 +162,12 @@
     {
       "@type": "Question",
       "name": "Can I hear my changes before downloading?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- \"Play preview\" renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. “Play preview” renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly." }
     },
     {
       "@type": "Question",
       "name": "Do the fade in/out points apply to the whole file or just my trimmed selection?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Just your trimmed selection. Fade in starts at your selection's start point, and fade out ends at your selection's end point, so the fades always apply to the clip you're actually keeping." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Just your trimmed selection. Fade in starts at your selection’s start point, and fade out ends at your selection’s end point, so the fades always apply to the clip you’re actually keeping." }
     }
   ]
 }

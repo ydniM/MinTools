@@ -80,31 +80,31 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Video Adjust changes a video's brightness, contrast, and saturation, or applies a grayscale, sepia, or invert filter, right in your browser. Drag a slider or click a filter to preview the change on the current frame, scrub through the clip to check other moments, and download the result when you're happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
-    <p>Each slider setting and any selected filter apply the same way to every frame of the video, not just whatever moment happens to be showing in the preview -- the preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting. A filter and the sliders can be used together: pick Grayscale, Sepia, or Invert, then still fine-tune brightness, contrast, or saturation on top of it.</p>
+    <p>Video Adjust changes a video’s brightness, contrast, and saturation, or applies a grayscale, sepia, or invert filter, right in your browser. Drag a slider or click a filter to preview the change on the current frame, scrub through the clip to check other moments, and download the result when you’re happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
+    <p>Each slider setting and any selected filter apply the same way to every frame of the video, not just whatever moment happens to be showing in the preview. The preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting. A filter and the sliders can be used together: pick Grayscale, Sepia, or Invert, then still fine-tune brightness, contrast, or saturation on top of it.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
-      <summary>Does the adjustment apply to the whole video or just the frame I'm viewing?</summary>
-      <p>The whole video -- each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you're on.</p>
+      <summary>Does the adjustment apply to the whole video or just the frame I’m viewing?</summary>
+      <p>The whole video: each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you’re on.</p>
     </details>
     <details class="faq-item">
       <summary>Can I see the adjustment while the video is playing, not just paused?</summary>
-      <p>Yes -- the preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting.</p>
+      <p>Yes. The preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting.</p>
     </details>
     <details class="faq-item">
       <summary>Why does exporting take as long as the clip itself?</summary>
-      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
+      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
     </details>
     <details class="faq-item">
       <summary>Does the adjusted video keep its original audio?</summary>
-      <p>Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes.</p>
+      <p>Yes. The original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes.</p>
     </details>
     <details class="faq-item">
       <summary>Can I use a filter and the sliders together?</summary>
-      <p>Yes -- select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset.</p>
+      <p>Yes. Select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset.</p>
     </details>
   </section>
 </main>
@@ -128,7 +128,7 @@
   "name": "haven toolbox video adjust",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to adjust a video's brightness, contrast, and saturation, or apply a grayscale, sepia, or invert filter, entirely in the browser with no uploads.",
+  "description": "Free online tool to adjust a video’s brightness, contrast, and saturation, or apply a grayscale, sepia, or invert filter, entirely in the browser with no uploads.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
@@ -139,28 +139,28 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Does the adjustment apply to the whole video or just the frame I'm viewing?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The whole video -- each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you're on." }
+      "name": "Does the adjustment apply to the whole video or just the frame I’m viewing?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The whole video: each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you’re on." }
     },
     {
       "@type": "Question",
       "name": "Can I see the adjustment while the video is playing, not just paused?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting." }
     },
     {
       "@type": "Question",
       "name": "Why does exporting take as long as the clip itself?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
+      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
     },
     {
       "@type": "Question",
       "name": "Does the adjusted video keep its original audio?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes." }
     },
     {
       "@type": "Question",
       "name": "Can I use a filter and the sliders together?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset." }
     }
   ]
 }

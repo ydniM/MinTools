@@ -68,23 +68,23 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Shrink JPG, PNG, and WebP images right in your browser, for free. Your photo never touches a server, so there's no size limit and no wait.</p>
-    <p>JPEG and WebP shrink files by adjusting image quality directly. PNG works differently here: at 100% quality it stays fully lossless, but below that, the quality slider reduces how many distinct colors the image keeps -- the same color-quantization technique services like TinyPNG use -- which can shrink a PNG substantially with only a subtle loss of color detail.</p>
+    <p>Shrink JPG, PNG, and WebP images right in your browser, for free. Your photo never touches a server, so there’s no size limit and no wait.</p>
+    <p>JPEG and WebP shrink files by adjusting image quality directly. PNG works differently here: at 100% quality it stays fully lossless, but below that, the quality slider reduces how many distinct colors the image keeps, the same color-quantization technique services like TinyPNG use, which can shrink a PNG substantially with only a subtle loss of color detail.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
-      <summary>JPEG or WebP -- which should I choose?</summary>
-      <p>WebP usually produces a smaller file at the same visual quality, so it's the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP.</p>
+      <summary>JPEG or WebP: which should I choose?</summary>
+      <p>WebP usually produces a smaller file at the same visual quality, so it’s the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP.</p>
     </details>
     <details class="faq-item">
       <summary>Why does lowering PNG quality reduce the color count instead of just compressing harder?</summary>
-      <p>A standard PNG only supports full-color, lossless encoding -- there's no built-in "quality" knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding.</p>
+      <p>A standard PNG only supports full-color, lossless encoding, so there’s no built-in “quality” knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding.</p>
     </details>
     <details class="faq-item">
       <summary>Does compressing an image change its pixel dimensions?</summary>
-      <p>No -- this only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image's actual dimensions.</p>
+      <p>No. This only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image’s actual dimensions.</p>
     </details>
     <details class="faq-item">
       <summary>Does compressing the same image repeatedly keep shrinking it further?</summary>
@@ -123,18 +123,18 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "JPEG or WebP -- which should I choose?",
-      "acceptedAnswer": { "@type": "Answer", "text": "WebP usually produces a smaller file at the same visual quality, so it's the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP." }
+      "name": "JPEG or WebP: which should I choose?",
+      "acceptedAnswer": { "@type": "Answer", "text": "WebP usually produces a smaller file at the same visual quality, so it’s the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP." }
     },
     {
       "@type": "Question",
       "name": "Why does lowering PNG quality reduce the color count instead of just compressing harder?",
-      "acceptedAnswer": { "@type": "Answer", "text": "A standard PNG only supports full-color, lossless encoding -- there's no built-in \"quality\" knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding." }
+      "acceptedAnswer": { "@type": "Answer", "text": "A standard PNG only supports full-color, lossless encoding, so there’s no built-in “quality” knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding." }
     },
     {
       "@type": "Question",
       "name": "Does compressing an image change its pixel dimensions?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No -- this only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image's actual dimensions." }
+      "acceptedAnswer": { "@type": "Answer", "text": "No. This only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image’s actual dimensions." }
     },
     {
       "@type": "Question",

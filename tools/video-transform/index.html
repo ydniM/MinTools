@@ -172,26 +172,26 @@
   <section class="about-section">
     <p class="about-label">About this tool</p>
     <p>Video Transform crops, resizes, rotates, or flips a video, right in your browser. Drag out a crop area (freeform or a preset ratio), or use a quick position or exact pixel size instead, pick a rotation, flip horizontally or vertically, and resize to an exact width and height, all previewed on the current frame before you download. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
-    <p>Rotate, flip, and resize apply first, and crop applies last, on top of that already-transformed frame -- which is why the crop box you drag always lines up with what you see in the preview, rather than the video's original, pre-rotation orientation. Cropping only narrows the final exported canvas size; it never shrinks the live preview itself, so you can always see what's outside the crop while adjusting it. Resizing locks the aspect ratio by default, so typing a new width automatically works out the matching height -- uncheck that box if you specifically want to stretch or squash the video instead.</p>
+    <p>Rotate, flip, and resize apply first, and crop applies last, on top of that already-transformed frame, which is why the crop box you drag always lines up with what you see in the preview, rather than the video’s original, pre-rotation orientation. Cropping only narrows the final exported canvas size; it never shrinks the live preview itself, so you can always see what’s outside the crop while adjusting it. Resizing locks the aspect ratio by default, so typing a new width automatically works out the matching height. Uncheck that box if you specifically want to stretch or squash the video instead.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
       <summary>In what order do rotate, flip, resize, and crop get applied?</summary>
-      <p>Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That's why the crop box you drag always lines up with what's shown in the preview, rather than the video's original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against.</p>
+      <p>Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That’s why the crop box you drag always lines up with what’s shown in the preview, rather than the video’s original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against.</p>
     </details>
     <details class="faq-item">
-      <summary>Why doesn't cropping shrink the preview I'm looking at?</summary>
-      <p>Cropping only narrows the final exported video's canvas size -- the live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what's outside the crop and readjust it without losing sight of the rest of the frame.</p>
+      <summary>Why doesn’t cropping shrink the preview I’m looking at?</summary>
+      <p>Cropping only narrows the final exported video’s canvas size. The live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what’s outside the crop and readjust it without losing sight of the rest of the frame.</p>
     </details>
     <details class="faq-item">
       <summary>Does the transformed video keep its original audio?</summary>
-      <p>Yes -- the original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video.</p>
+      <p>Yes. The original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video.</p>
     </details>
     <details class="faq-item">
       <summary>Why does exporting take as long as the clip itself?</summary>
-      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
+      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
     </details>
   </section>
 </main>
@@ -227,22 +227,22 @@
     {
       "@type": "Question",
       "name": "In what order do rotate, flip, resize, and crop get applied?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That's why the crop box you drag always lines up with what's shown in the preview, rather than the video's original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That’s why the crop box you drag always lines up with what’s shown in the preview, rather than the video’s original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against." }
     },
     {
       "@type": "Question",
-      "name": "Why doesn't cropping shrink the preview I'm looking at?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Cropping only narrows the final exported video's canvas size -- the live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what's outside the crop and readjust it without losing sight of the rest of the frame." }
+      "name": "Why doesn’t cropping shrink the preview I’m looking at?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Cropping only narrows the final exported video’s canvas size. The live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what’s outside the crop and readjust it without losing sight of the rest of the frame." }
     },
     {
       "@type": "Question",
       "name": "Does the transformed video keep its original audio?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video." }
     },
     {
       "@type": "Question",
       "name": "Why does exporting take as long as the clip itself?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
+      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
     }
   ]
 }

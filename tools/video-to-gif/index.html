@@ -96,14 +96,14 @@
   <section class="about-section">
     <p class="about-label">About this tool</p>
     <p>Video GIF turns part of a video into an animated GIF, right in your browser. Mark a start and end point, choose a frame rate and size (smaller and slower keeps the file size down), and create the GIF. Nothing ever leaves your device.</p>
-    <p>The GIF format itself has no audio support at all -- not a limitation of this tool specifically, just a property of the format going back to <a href="https://en.wikipedia.org/wiki/GIF" target="_blank" rel="noopener">its original 1987 introduction by CompuServe</a> -- so any sound in your source video won't carry over. The clip defaults to a 5-second selection since GIFs grow in file size quickly with clip length; frame rate and the size slider are the two main levers for keeping that size manageable.</p>
+    <p>The GIF format itself has no audio support at all, not a limitation of this tool specifically, just a property of the format going back to <a href="https://en.wikipedia.org/wiki/GIF" target="_blank" rel="noopener">its original 1987 introduction by CompuServe</a>, so any sound in your source video won’t carry over. The clip defaults to a 5-second selection since GIFs grow in file size quickly with clip length; frame rate and the size slider are the two main levers for keeping that size manageable.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
-      <summary>Why doesn't my GIF have sound?</summary>
-      <p>The GIF format has no audio support at all -- this isn't a limitation of this tool, it's a property of the format itself. Any sound in your source video won't carry over to the animated GIF, no matter what settings you choose.</p>
+      <summary>Why doesn’t my GIF have sound?</summary>
+      <p>The GIF format has no audio support at all. This isn’t a limitation of this tool, it’s a property of the format itself. Any sound in your source video won’t carry over to the animated GIF, no matter what settings you choose.</p>
     </details>
     <details class="faq-item">
       <summary>What frame rate should I choose?</summary>
@@ -111,11 +111,11 @@
     </details>
     <details class="faq-item">
       <summary>Why does the clip default to just 5 seconds?</summary>
-      <p>GIF file sizes grow quickly with clip length, since every frame is stored as its own image rather than compressed the way video is. A short default keeps your first attempt from producing an unexpectedly huge file -- you can still extend the selection if you need a longer clip.</p>
+      <p>GIF file sizes grow quickly with clip length, since every frame is stored as its own image rather than compressed the way video is. A short default keeps your first attempt from producing an unexpectedly huge file, and you can still extend the selection if you need a longer clip.</p>
     </details>
     <details class="faq-item">
-      <summary>What does the "Size" slider actually change?</summary>
-      <p>It scales down the GIF's pixel dimensions (width and height), not just its visual quality. A smaller size produces a smaller file, since there are fewer total pixels to store across every frame.</p>
+      <summary>What does the “Size” slider actually change?</summary>
+      <p>It scales down the GIF’s pixel dimensions (width and height), not just its visual quality. A smaller size produces a smaller file, since there are fewer total pixels to store across every frame.</p>
     </details>
   </section>
 </main>
@@ -150,8 +150,8 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "Why doesn't my GIF have sound?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The GIF format has no audio support at all -- this isn't a limitation of this tool, it's a property of the format itself. Any sound in your source video won't carry over to the animated GIF, no matter what settings you choose." }
+      "name": "Why doesn’t my GIF have sound?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The GIF format has no audio support at all. This isn’t a limitation of this tool, it’s a property of the format itself. Any sound in your source video won’t carry over to the animated GIF, no matter what settings you choose." }
     },
     {
       "@type": "Question",
@@ -161,12 +161,12 @@
     {
       "@type": "Question",
       "name": "Why does the clip default to just 5 seconds?",
-      "acceptedAnswer": { "@type": "Answer", "text": "GIF file sizes grow quickly with clip length, since every frame is stored as its own image rather than compressed the way video is. A short default keeps your first attempt from producing an unexpectedly huge file -- you can still extend the selection if you need a longer clip." }
+      "acceptedAnswer": { "@type": "Answer", "text": "GIF file sizes grow quickly with clip length, since every frame is stored as its own image rather than compressed the way video is. A short default keeps your first attempt from producing an unexpectedly huge file, and you can still extend the selection if you need a longer clip." }
     },
     {
       "@type": "Question",
-      "name": "What does the \"Size\" slider actually change?",
-      "acceptedAnswer": { "@type": "Answer", "text": "It scales down the GIF's pixel dimensions (width and height), not just its visual quality. A smaller size produces a smaller file, since there are fewer total pixels to store across every frame." }
+      "name": "What does the “Size” slider actually change?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It scales down the GIF’s pixel dimensions (width and height), not just its visual quality. A smaller size produces a smaller file, since there are fewer total pixels to store across every frame." }
     }
   ]
 }

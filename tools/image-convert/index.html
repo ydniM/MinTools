@@ -65,27 +65,27 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Convert images between PNG, JPEG, and WebP right in your browser, for free. There's no upload and no server involved. Your file stays right where you left it.</p>
-    <p>JPEG has no concept of transparency at all -- there's no alpha channel in its specification, unlike PNG and WebP -- so converting a transparent image to JPEG fills the transparent areas with a solid color. WebP is unusual among the three in that it can go either way: like JPEG, it can compress lossy for a smaller file, but like PNG, it can also encode a fully lossless image.</p>
+    <p>Convert images between PNG, JPEG, and WebP right in your browser, for free. There’s no upload and no server involved. Your file stays right where you left it.</p>
+    <p>JPEG has no concept of transparency at all: there’s no alpha channel in its specification, unlike PNG and WebP, so converting a transparent image to JPEG fills the transparent areas with a solid color. WebP is unusual among the three in that it can go either way: like JPEG, it can compress lossy for a smaller file, but like PNG, it can also encode a fully lossless image.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
       <summary>Why does converting to JPEG remove transparency?</summary>
-      <p>The JPEG format has no alpha channel in its specification at all, unlike PNG and WebP. Converting a transparent image to JPEG has to put something in place of the transparent areas, since JPEG has no way to represent "no color" there.</p>
+      <p>The JPEG format has no alpha channel in its specification at all, unlike PNG and WebP. Converting a transparent image to JPEG has to put something in place of the transparent areas, since JPEG has no way to represent “no color” there.</p>
     </details>
     <details class="faq-item">
       <summary>Can WebP be both lossy and lossless?</summary>
-      <p>Yes -- WebP supports both modes, unlike JPEG (always lossy) and PNG (always lossless). That flexibility is part of why WebP files are often smaller than an equivalent JPEG or PNG at similar quality.</p>
+      <p>Yes. WebP supports both modes, unlike JPEG (always lossy) and PNG (always lossless). That flexibility is part of why WebP files are often smaller than an equivalent JPEG or PNG at similar quality.</p>
     </details>
     <details class="faq-item">
       <summary>Will converting to JPEG reduce image quality?</summary>
-      <p>Yes, since JPEG is always a lossy format -- some detail is discarded during encoding. Converting to WebP or keeping the original format avoids that loss if preserving exact quality matters more than file size.</p>
+      <p>Yes, since JPEG is always a lossy format: some detail is discarded during encoding. Converting to WebP or keeping the original format avoids that loss if preserving exact quality matters more than file size.</p>
     </details>
     <details class="faq-item">
       <summary>Does this resize the image?</summary>
-      <p>No -- the pixel dimensions stay exactly the same; only the file format changes. Use the transform tool if you need to change the actual width or height.</p>
+      <p>No. The pixel dimensions stay exactly the same; only the file format changes. Use the transform tool if you need to change the actual width or height.</p>
     </details>
   </section>
 </main>
@@ -121,22 +121,22 @@
     {
       "@type": "Question",
       "name": "Why does converting to JPEG remove transparency?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The JPEG format has no alpha channel in its specification at all, unlike PNG and WebP. Converting a transparent image to JPEG has to put something in place of the transparent areas, since JPEG has no way to represent \"no color\" there." }
+      "acceptedAnswer": { "@type": "Answer", "text": "The JPEG format has no alpha channel in its specification at all, unlike PNG and WebP. Converting a transparent image to JPEG has to put something in place of the transparent areas, since JPEG has no way to represent “no color” there." }
     },
     {
       "@type": "Question",
       "name": "Can WebP be both lossy and lossless?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- WebP supports both modes, unlike JPEG (always lossy) and PNG (always lossless). That flexibility is part of why WebP files are often smaller than an equivalent JPEG or PNG at similar quality." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. WebP supports both modes, unlike JPEG (always lossy) and PNG (always lossless). That flexibility is part of why WebP files are often smaller than an equivalent JPEG or PNG at similar quality." }
     },
     {
       "@type": "Question",
       "name": "Will converting to JPEG reduce image quality?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes, since JPEG is always a lossy format -- some detail is discarded during encoding. Converting to WebP or keeping the original format avoids that loss if preserving exact quality matters more than file size." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, since JPEG is always a lossy format: some detail is discarded during encoding. Converting to WebP or keeping the original format avoids that loss if preserving exact quality matters more than file size." }
     },
     {
       "@type": "Question",
       "name": "Does this resize the image?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No -- the pixel dimensions stay exactly the same; only the file format changes. Use the transform tool if you need to change the actual width or height." }
+      "acceptedAnswer": { "@type": "Answer", "text": "No. The pixel dimensions stay exactly the same; only the file format changes. Use the transform tool if you need to change the actual width or height." }
     }
   ]
 }

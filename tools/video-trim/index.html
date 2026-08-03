@@ -72,18 +72,18 @@
   <section class="about-section">
     <p class="about-label">About this tool</p>
     <p>Video Trim cuts a clip down to just the part you want to keep, right in your browser. Scrub to where you want it to start, mark it, then do the same for the end, and download the trimmed result. Since it re-renders the clip frame by frame, exporting takes about as long as the trimmed clip itself. Nothing ever leaves your device.</p>
-    <p>The original audio track passes straight through to the trimmed output untouched, alongside the re-rendered video. The output format is whichever your browser supports best -- some browsers (like Safari) can record directly to MP4, while others fall back to WebM -- so the exact file format can vary depending on which browser you're using.</p>
+    <p>The original audio track passes straight through to the trimmed output untouched, alongside the re-rendered video. The output format is whichever your browser supports best: some browsers, like Safari, can record directly to MP4, while others fall back to WebM, so the exact file format can vary depending on which browser you’re using.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
       <summary>Why does exporting take as long as the trimmed clip itself?</summary>
-      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so exporting a 2-minute clip takes about 2 minutes. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
+      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so exporting a 2-minute clip takes about 2 minutes. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
     </details>
     <details class="faq-item">
       <summary>Does the trimmed video keep its original audio?</summary>
-      <p>Yes -- the original audio track passes straight through to the trimmed output, alongside the re-rendered video, so you don't lose sound when you trim.</p>
+      <p>Yes. The original audio track passes straight through to the trimmed output, alongside the re-rendered video, so you don’t lose sound when you trim.</p>
     </details>
     <details class="faq-item">
       <summary>What file format will I get?</summary>
@@ -91,7 +91,7 @@
     </details>
     <details class="faq-item">
       <summary>Is there a minimum length for a trimmed clip?</summary>
-      <p>Practically, yes -- the start and end points need to be at least a fraction of a second apart, since a clip needs some actual duration to export. There's no meaningful maximum beyond your video's own original length.</p>
+      <p>Practically, yes. The start and end points need to be at least a fraction of a second apart, since a clip needs some actual duration to export. There’s no meaningful maximum beyond your video’s own original length.</p>
     </details>
   </section>
 </main>
@@ -127,12 +127,12 @@
     {
       "@type": "Question",
       "name": "Why does exporting take as long as the trimmed clip itself?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so exporting a 2-minute clip takes about 2 minutes. That's the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
+      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so exporting a 2-minute clip takes about 2 minutes. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
     },
     {
       "@type": "Question",
       "name": "Does the trimmed video keep its original audio?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes -- the original audio track passes straight through to the trimmed output, alongside the re-rendered video, so you don't lose sound when you trim." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The original audio track passes straight through to the trimmed output, alongside the re-rendered video, so you don’t lose sound when you trim." }
     },
     {
       "@type": "Question",
@@ -142,7 +142,7 @@
     {
       "@type": "Question",
       "name": "Is there a minimum length for a trimmed clip?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Practically, yes -- the start and end points need to be at least a fraction of a second apart, since a clip needs some actual duration to export. There's no meaningful maximum beyond your video's own original length." }
+      "acceptedAnswer": { "@type": "Answer", "text": "Practically, yes. The start and end points need to be at least a fraction of a second apart, since a clip needs some actual duration to export. There’s no meaningful maximum beyond your video’s own original length." }
     }
   ]
 }

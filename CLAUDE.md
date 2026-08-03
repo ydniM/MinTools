@@ -1771,6 +1771,32 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     the 16px checkbox `<input>` itself, which is expected and correct -- its real WCAG target
     is the whole `.lock-row` label wrapping it (confirmed via `closest('label')`), not the
     checkbox glyph alone, matching how form checkbox+label pairs are conventionally exempted.
+- **Prose audit (Vercel Writing Guidelines) found two sitewide style choices that conflict
+  with the fetched guideline, plus one real banned-word slip, fixed all three since asked to
+  "fix all"**: straight quotes/apostrophes everywhere (guideline wants curly), " -- " as the
+  dominant clause-joiner in every tool's about-section/FAQ copy (guideline bans dashes as
+  punctuation), and terms' meta description said "simple, short, and easy to understand"
+  (banned marketing words -- fixed to "written in plain language instead of legalese").
+  - **Dashes**: ~60 visible-prose instances (about-sections, FAQ, meta descriptions, one
+    exportStatus message) rewritten to periods/colons/commas/rephrasing, each judged per
+    sentence -- code comments deliberately left untouched (internal, not user-facing). ~29
+    of these were the mechanical "Yes -- X"/"No -- X" FAQ-answer-opener pattern, handled with
+    a scripted regex pass; the rest needed individual rewriting. Every rewrite was mirrored
+    into the matching FAQPage JSON-LD text so the word-for-word match this project already
+    verifies didn't break.
+  - **Curly quotes**: converted sitewide via a PowerShell script (this session's Python
+    install turned out broken mid-task -- switched tools rather than fight it) that only
+    smart-quotes text NODES, splitting on `<[^>]+>` first so nested tag markup (`<a href="...">`,
+    `<time datetime="...">`) is never touched -- an earlier draft of this script naively ran
+    quote-conversion across raw HTML including attribute delimiters, which would have broken
+    every link's `href`; caught and fixed before running it for real. JSON-LD text was
+    converted the same text-level way (not via parse/reserialize, to avoid reformatting the
+    file) and re-validated as parseable JSON afterward.
+  - **Verified, not assumed**: every JSON-LD block still parses as valid JSON post-conversion,
+    every FAQPage Q&A still matches its visible `<summary>`/`<p>` text word-for-word (script
+    re-run after the fact, zero mismatches across all 17 tool pages), tag balance holds
+    sitewide, and live-browser spot checks on the two pages with in-prose links (Audio Edit's
+    LUFS link, Video GIF's 1987-GIF link) confirmed both `href`s survived intact.
 
 ## How this person likes to work
 
