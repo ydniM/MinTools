@@ -465,14 +465,16 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
 - JSON-LD `WebApplication`/`WebSite` structured data on each page.
 - `robots.txt`, `sitemap.xml`, and the homepage's JSON-LD `url` field all point at the real
   live domain, `https://haven.ydnim.com/`.
-- **Every `<title>`, `<meta property="og:title">`, and JSON-LD `"name"` is all lowercase**
-  (`compress images online free (jpg, png, webp), no upload | haven toolbox`, `"name": "haven
-  toolbox image compress"`), matching the wordmark's own deliberately-lowercase styling. Confirmed with the
-  user that letter case has no effect on search ranking — this is a branding/voice choice, not
-  an SEO one. **Scope is deliberately narrow**: `<meta name="description">`, on-page `<h1>`s,
-  nav-card names, and all body copy stay in normal sentence/title case, since those are read
-  as prose, not browser-tab chrome — don't extend the lowercase treatment there without asking
-  first, it's a much bigger visual/brand call.
+- **The lowercase `<title>`/`og:title`/JSON-LD `"name"` convention was retired 2026-08-02**,
+  along with the lowercase wordmark in body prose (`haven toolbox` → `Haven Toolbox`,
+  27 instances) — Mindy: "i want to stop doing the stylistic lowercase... let's capitalize
+  everything." All 68 title/og/twitter/JSON-LD-name strings across 25 pages were converted
+  to standard title case (`Compress Images Online Free (JPG, PNG, WebP), No Upload | Haven
+  Toolbox`, `"name": "Haven Toolbox Image Compress"`), preserving acronyms/format names
+  (JPG, PNG, WebP, GIF, MP3, WAV) rather than naively title-casing them. `<meta
+  name="description">`, on-page `<h1>`s, and nav-card names were already normal case and
+  didn't need touching. If lowercase branding is ever wanted again, that's a fresh decision
+  to ask for, not something to reintroduce from memory of the old convention.
 - **Site copy avoids clipped, bullet-fragment phrasing** (e.g. "No accounts, no upload
   limits." or "images, free, right in your browser.") in favor of full sentences that address
   the reader directly ("You don't need to make an account, and there's no upload limit.") —

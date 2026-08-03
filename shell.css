@@ -141,9 +141,6 @@ body{
   /* Plex Mono's default line-height is cramped at this size without this. */
   line-height:var(--line-height);
   min-height:100vh;
-  /* Y2K lowercase look -- a display-only transform, so markup stays
-     properly capitalized. */
-  text-transform:lowercase;
 }
 /* Custom text-highlight, replacing the browser default. Reuses the
    pink-soft/pink-text pair from .mode-btn.active -- verified at
@@ -155,9 +152,6 @@ a{color:var(--link-color);text-decoration:none;}
    font-family the surrounding text inherited -- without this it renders
    in a visibly different mono face than the rest of the page's Plex Mono. */
 code{font-family:inherit;}
-/* Form controls don't inherit text-transform by default, so without
-   this they'd ignore the lowercase rule above. */
-button, select, input{text-transform:inherit;}
 a:hover, a:focus-visible{text-decoration:underline;}
 
 /* Every focusable element reuses its own :hover treatment for
@@ -627,14 +621,6 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
    field looked identical to an enabled one with nothing to signal why
    clicking/typing did nothing. */
 .field input[type=number]:disabled, .field input[type=text]:disabled{opacity:0.4;cursor:not-allowed;}
-/* The Y2K lowercase look (body, above) is display-only for the site's own
-   copy -- a typed value here is the user's actual creative content
-   (Watermark's text field), so it stays in whatever case they typed
-   instead of silently rendering different from what gets stamped onto
-   the image. The placeholder is still our own copy, so it keeps the
-   lowercase look (set below, after this reset). */
-.field input[type=text]{text-transform:none;}
-.field input[type=text]::placeholder{text-transform:lowercase;}
 /* Same purple as every border on the site, at full opacity -- not the
    browser's default plain grey placeholder text. --text-color at reduced
    opacity (the first thing tried here) read as too washed-out/light. */
@@ -915,10 +901,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   padding:8px 12px;
   font-size:var(--font-size-base);
 }
-/* text-transform:none for the same reason as the text input above -- an
-   actual uploaded file name, not our own copy, so it stays as the user's
-   real file name instead of looking silently altered. */
-.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;text-transform:none;}
+.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
 /* Only needed by Watermark's image list (each row is a selectable "which
    image am I editing" choice, unlike Merge's file-row which has no concept
    of a currently-active item) -- same active look as .mode-btn.active. */
