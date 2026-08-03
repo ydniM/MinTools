@@ -475,6 +475,12 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   name="description">`, on-page `<h1>`s, and nav-card names were already normal case and
   didn't need touching. If lowercase branding is ever wanted again, that's a fresh decision
   to ask for, not something to reintroduce from memory of the old convention.
+- **The header wordmark and footer copyright were missed by that first pass** — both live in
+  `shell.js` as string literals (`renderHeader`/`renderSiteFooter`), not static HTML, so the
+  HTML-only sweep above never touched them. Mindy caught it: "haven toolbox and calgugator
+  wordmarks are still uncapitalized." Fixed to `Haven Toolbox` in both spots. **Any future
+  text-casing pass on this site needs to check `shell.js` too, not just `*.html`** — the
+  wordmark, footer, and any other JS-rendered copy live there.
 - **Site copy avoids clipped, bullet-fragment phrasing** (e.g. "No accounts, no upload
   limits." or "images, free, right in your browser.") in favor of full sentences that address
   the reader directly ("You don't need to make an account, and there's no upload limit.") —
