@@ -1986,6 +1986,85 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     all pages that reference either their own or the shared root card) -- same cache-busting
     convention as the `shell.css`/`shell.js` version bumps, since the filenames stayed
     identical but every file's actual bytes changed.
+- **Four more tools shipped (2026-08-08)**: **Audio Speed** (speed change + reverse, folded into
+  one tool rather than two per the consolidation principle), **Document Watermark**, **Document
+  Compress**, **Image Metadata** (EXIF viewer/stripper). Spec'd out in conversation first
+  (scope, technical approach, and real risk per tool) before any code -- a fifth candidate,
+  Text-to-Speech, was dropped at that stage once the real blocker surfaced: `speechSynthesis`
+  has no standard way to route its output into a capturable `MediaStream`, so it can't produce
+  a downloadable file the way every other tool here does.
+  - **Audio Speed resamples directly (`AudioBufferSourceNode.playbackRate` in an
+    `OfflineAudioContext`), which changes pitch along with speed** -- unlike Video Speed, whose
+    audio track rides the browser's own pitch-preserving `<video>` playback for free. True
+    pitch-preserving time-stretch needs real DSP (phase vocoder/WSOLA), scoped out as a
+    possible future enhancement rather than attempted here. Follows Audio Edit's
+    `buildGraph(ctx)` pattern (one graph shape, live `AudioContext` for preview / offline for
+    export) so preview always matches the download. Reverse is a simple pre-reversed
+    `AudioBuffer` copy, cached until a new file loads. Verified live: 2x-speed export produced
+    exactly half the sample count with the correct forward ramp direction; reverse-export
+    samples came back exactly flipped (`first=29999,last=0` against the original's
+    `first=0,last=29999`); MP3 export succeeded too.
+  - **Document Watermark reuses Image Watermark's exact anchor/tiling math for its live
+    preview** (rendering page 1 via pdf.js, same `anchorBox`/`drawTiledStamp` canvas functions),
+    but needed a **parallel, independently-verified implementation for the actual PDF export**,
+    since pdf-lib draws in PDF point-space (origin bottom-left, Y increasing upward) rather
+    than canvas space (origin top-left, Y down) -- top/bottom anchoring is inverted between the
+    two. Tiling in PDF-space also works differently: pdf-lib rotates each `drawText`/`drawImage`
+    call around its own `x,y` point rather than a shared transformed origin the way
+    `ctx.rotate()` does, so `drawTiledPdf` rotates each tile's grid POSITION around the page
+    center by the angle, then draws each tile with that same rotation applied to itself --
+    mathematically equivalent to canvas's translate+rotate, just decomposed per-tile. Both
+    functions were unit-verified directly (not just exercised via the UI): `anchorPdf` against
+    all 9 anchors confirmed correct bottom-left-origin coordinates and bounds; `drawTiledPdf`
+    confirmed 221 tiles generated with center coverage and zero NaN for a sample angle/spacing.
+    Single PDF at a time (not Image Watermark's multi-file batch) -- matches Document Organize/
+    Convert's simpler one-shot model instead. Text uses a PDF standard font (Courier Bold) so
+    the output doesn't need to embed a separate font file just for a watermark.
+  - **Document Compress deliberately does NOT attempt in-place recompression** of a PDF's
+    existing embedded images (parsing and safely re-encoding XObject streams inside an
+    existing object graph is real PDF-processing-library territory, far past this site's
+    usual scope). Instead it flattens every page to a JPEG via pdf.js at a chosen scale, then
+    rebuilds a new PDF from those page-images via pdf-lib -- 100% reuse of Document Convert's
+    already-proven PDF→image and image→PDF code paths, just with a quality slider added. One
+    slider drives both the render scale (1x-2.5x) and the JPEG quality (35%-95%) rather than
+    exposing two separate knobs. **The real tradeoff is disclosed prominently, not buried**:
+    output text is no longer selectable/searchable, matching this project's standing "verify,
+    don't assume" attitude toward tradeoffs (same spirit as Video Subtitles' "not a real
+    subtitle file" disclosure). Verified live: a real 3-page synthetic PDF compressed
+    correctly (output page count matched, page dimensions preserved exactly), and the
+    "larger than original" fallback message was confirmed to fire correctly for that trivial
+    test case (expected, since a near-empty vector PDF is naturally smaller than any
+    rendered-image version of itself -- not a bug, just not a representative test file).
+  - **Image Metadata's hand-rolled EXIF parser needed a hand-rolled encoder to test against**,
+    same "build a round-trip harness" discipline as the PNG encoder. The first test run
+    surfaced two wrong values (`Camera model` decoded as a single garbage character; GPS
+    longitude came back positive instead of negated for West) -- both traced to the TEST
+    ENCODER, not the parser: TIFF/EXIF requires any value that fits in 4 bytes to be stored
+    INLINE in the directory entry itself, not as an offset pointer, and the first draft of the
+    test encoder wrote offset pointers for a 3-byte string and 2-byte GPS ref that should have
+    been inline. Fixing the encoder to be spec-compliant (not the parser) resolved both --
+    confirms the parser's inline-vs-offset branch (`size > 4 ? offset : eOff+8`) was correct
+    from the start, and this was a test-harness bug, not a shipped-code bug. Re-verified after
+    the fix: Make/Model/DateTimeOriginal all decoded exactly, and GPS came back as
+    `40.446111, -79.966667` (correctly negated for the ’W’ hemisphere ref). Separately verified
+    the true empty-metadata state (a real canvas-encoded JPEG with no EXIF at all) shows the
+    "no metadata" message rather than an empty table, and that "Download without metadata"
+    produces a real re-encoded JPEG. **Scoped to JPEG only** -- PNG/WebP metadata formats exist
+    but are rarely populated by consumer cameras/phones, so parsing them wasn't worth the
+    added complexity for this pass.
+  - **Both tint-cycle recomputes landed as expected, if larger than usual**: Document
+    Compress sorts first alphabetically among document tools, so its insertion shifted every
+    other document tool's tint (Convert/Merge/OCR/Organize/Watermark all moved one step in the
+    cycle); Image Metadata's insertion between Merge and Redact shifted Redact/Transform/
+    Watermark. Confirmed via the same fresh-`shell.js`-eval technique as before: all 29 tools,
+    correct category grouping, correct tint-per-tool.
+  - **All 30 `og-image.jpg` files were regenerated a second time** in the same pass, since 7 of
+    the pre-existing document/image cards had gone stale against these two tint reshuffles
+    (same reasoning as the first refresh: an already-shipped share card showing the wrong
+    color for its own tool is a real, visible defect, not a cosmetic nit worth leaving). Same
+    generation harness, same auto-save-to-file extraction technique. All 30 verified
+    structurally valid (`0xFFD8`/`0xFFD9`); two spot-checked visually via the Read tool
+    (Image Redact's new purple tint, Image Metadata's new card).
 
 ## How this person likes to work
 

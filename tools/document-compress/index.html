@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/document-compress">
+<title>Compress a PDF Online Free, No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online tool to shrink a PDF's file size. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Compress a PDF Online Free, No Upload | Haven Toolbox">
+<meta property="og:description" content="Shrink a PDF's file size for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/document-compress/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=5">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document Compress</h1>
+
+    <div class="field">
+      <p class="hint-text" id="fileSummary">No PDF loaded yet.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="chooseNewBtn" style="display:none;">Choose new PDF</button>
+    </div>
+
+    <fieldset id="qualityFieldset" disabled>
+      <legend>Quality</legend>
+      <div class="field">
+        <label>Quality <span id="qualityOut">60%</span></label>
+        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="60">
+      </div>
+      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file, but text and images both get rasterized in the process (see below).</p>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Compress &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF here, or press Enter to choose a file">
+      <div class="drop-title">Drop your PDF here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+    <div class="result-panel" id="resultPanel">
+      <div class="stat-row"><span>Pages</span><span class="stat-value" id="pageCountOut">—</span></div>
+      <div class="stat-row"><span>Original size</span><span class="stat-value" id="originalSizeOut">—</span></div>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Document Compress shrinks a PDF’s file size, right in your browser. It works by rendering every page to an image with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a>, re-encoding each one as a JPEG at your chosen quality, and rebuilding a new PDF from those images with <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>. Nothing ever leaves your device.</p>
+    <p><strong>This is a real tradeoff worth knowing about before you use it</strong>: because every page becomes a flat image, any text in the original PDF is no longer selectable, searchable, or copyable in the compressed output. For a PDF that’s already mostly scanned pages or photos, that’s not a meaningful loss, and the size reduction can be dramatic. For a PDF whose text you need to keep searchable, this isn’t the right tool.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Will the text in my PDF still be selectable afterward?</summary>
+      <p>No. Every page is flattened into a single JPEG image as part of compressing it, so any text becomes part of the picture, no longer selectable, searchable, or copyable. If you need to keep text searchable, this tool isn’t the right fit.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why does this rasterize pages instead of compressing the PDF directly?</summary>
+      <p>Recompressing the images already embedded inside a PDF’s internal structure, without touching anything else, needs much heavier PDF-processing tooling than a browser tool like this uses. Rendering each page to a fresh, re-encoded image is a simpler, more reliable way to guarantee a real size reduction, at the cost of text no longer being selectable.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What quality setting should I use?</summary>
+      <p>Higher quality keeps more visual detail but shrinks the file less. For a document that’s mostly text, even a fairly low setting usually still reads clearly, since text has high contrast to begin with. For photos or detailed scans, stay closer to the higher end to avoid visible blur or blocky artifacts.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I compress a password-protected PDF?</summary>
+      <p>Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then compress the unlocked file.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=7"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Document Compress",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to shrink a PDF's file size, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Will the text in my PDF still be selectable afterward?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Every page is flattened into a single JPEG image as part of compressing it, so any text becomes part of the picture, no longer selectable, searchable, or copyable. If you need to keep text searchable, this tool isn’t the right fit." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does this rasterize pages instead of compressing the PDF directly?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Recompressing the images already embedded inside a PDF’s internal structure, without touching anything else, needs much heavier PDF-processing tooling than a browser tool like this uses. Rendering each page to a fresh, re-encoded image is a simpler, more reliable way to guarantee a real size reduction, at the cost of text no longer being selectable." }
+    },
+    {
+      "@type": "Question",
+      "name": "What quality setting should I use?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Higher quality keeps more visual detail but shrinks the file less. For a document that’s mostly text, even a fairly low setting usually still reads clearly, since text has high contrast to begin with. For photos or detailed scans, stay closer to the higher end to avoid visible blur or blocky artifacts." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I compress a password-protected PDF?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then compress the unlocked file." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/pdf-lib.min.js"></script>
+<script src="/vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileSummary = document.getElementById('fileSummary');
+  const chooseNewBtn = document.getElementById('chooseNewBtn');
+  const resultPanel = document.getElementById('resultPanel');
+  const pageCountOut = document.getElementById('pageCountOut');
+  const originalSizeOut = document.getElementById('originalSizeOut');
+  const qualityFieldset = document.getElementById('qualityFieldset');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const exportStatus = document.getElementById('exportStatus');
+
+  let originalBytes = null;
+  let originalName = '';
+  let originalSize = 0;
+  let pdfDoc = null;
+  let pageCount = 0;
+
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  chooseNewBtn.addEventListener('click', () => fileInput.click());
+
+  async function loadFile(file){
+    if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    fileSummary.textContent = 'Reading ' + file.name + '…';
+    try {
+      const buf = await file.arrayBuffer();
+      originalBytes = new Uint8Array(buf);
+      originalName = file.name;
+      originalSize = file.size;
+      pdfDoc = await pdfjsLib.getDocument({ data: originalBytes.slice() }).promise;
+      pageCount = pdfDoc.numPages;
+
+      dropzone.style.display = 'none';
+      chooseNewBtn.style.display = 'inline-flex';
+      resultPanel.classList.add('active');
+      fileSummary.textContent = `${file.name} — ${pageCount} page${pageCount === 1 ? '' : 's'}`;
+      pageCountOut.textContent = pageCount;
+      originalSizeOut.textContent = Haven.formatBytes(originalSize);
+      qualityFieldset.disabled = false;
+      downloadBtn.disabled = false;
+      exportStatus.textContent = '';
+      Haven.setLocalBytes(file.size);
+    } catch (err) {
+      console.error(err);
+      fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+    }
+  }
+
+  // Quality (10-100%) maps to both the render scale (how many pixels per PDF
+  // point) and the JPEG encode quality -- one slider driving two knobs is a
+  // simpler control than exposing resolution and quality separately.
+  function qualityToParams(q){
+    const t = q / 100;
+    return { scale: 1 + t * 1.5, jpegQuality: 0.35 + t * 0.6 };
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    if (!originalBytes) return;
+    downloadBtn.disabled = true;
+    const { scale, jpegQuality } = qualityToParams(parseInt(qualitySlider.value, 10));
+
+    try {
+      const out = await PDFLib.PDFDocument.create();
+      for (let i = 1; i <= pageCount; i++){
+        exportStatus.textContent = `Compressing page ${i} of ${pageCount}…`;
+        const page = await pdfDoc.getPage(i);
+        const baseViewport = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        const jpegBytes = await new Promise(resolve => {
+          canvas.toBlob(blob => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(new Uint8Array(reader.result));
+            reader.readAsArrayBuffer(blob);
+          }, 'image/jpeg', jpegQuality);
+        });
+
+        const embedded = await out.embedJpg(jpegBytes);
+        const outPage = out.addPage([baseViewport.width, baseViewport.height]);
+        outPage.drawImage(embedded, { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height });
+      }
+
+      const outBytes = await out.save();
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = Haven.baseName(originalName) + ' (compressed).pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+
+      const pct = Math.round((1 - outBytes.length / originalSize) * 100);
+      exportStatus.textContent = outBytes.length < originalSize
+        ? `Done. ${Haven.formatBytes(outBytes.length)}, ${pct}% smaller than the original.`
+        : `Done. ${Haven.formatBytes(outBytes.length)}, larger than the original (this can happen with already-small or mostly-text PDFs at a high quality setting; try a lower quality).`;
+    } catch (err) {
+      console.error(err);
+      exportStatus.textContent = "Couldn't compress this PDF. Try again.";
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

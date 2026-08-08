@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/audio-speed">
+<title>Change Audio Speed Online Free, No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online tool to speed up, slow down, or reverse an audio clip. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Change Audio Speed Online Free, No Upload | Haven Toolbox">
+<meta property="og:description" content="Speed up, slow down, or reverse an audio clip for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/audio-speed/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=4">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Audio Speed</h1>
+
+    <fieldset id="speedFieldset" disabled>
+      <legend>Speed</legend>
+      <div class="modes" id="speedModes">
+        <button class="mode-btn" data-speed="0.25">0.25&times;</button>
+        <button class="mode-btn" data-speed="0.5">0.5&times;</button>
+        <button class="mode-btn" data-speed="0.75">0.75&times;</button>
+        <button class="mode-btn active" data-speed="1">1&times; (normal)</button>
+        <button class="mode-btn" data-speed="1.5">1.5&times;</button>
+        <button class="mode-btn" data-speed="2">2&times;</button>
+        <button class="mode-btn" data-speed="4">4&times;</button>
+      </div>
+      <label class="lock-row" style="margin-top:10px;">
+        <input type="checkbox" id="reverseCheckbox">
+        Play in reverse
+      </label>
+      <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
+    </fieldset>
+
+    <fieldset id="formatFieldset" disabled>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="wav">WAV</button>
+        <button class="mode-btn" data-format="mp3">MP3</button>
+      </div>
+      <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
+        <label>Quality</label>
+        <select id="bitrateSelect">
+          <option value="96">96 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="playBtn" disabled>Play preview</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new audio</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an audio file here, or press Enter to choose a file">
+      <div class="drop-title">Drop your audio here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Audio Speed speeds up, slows down, or reverses a clip, right in your browser. Pick a speed, optionally flip it backwards, and preview it before downloading, all rendered through the same audio graph so what you hear matches what you get. Nothing ever leaves your device.</p>
+    <p>Unlike Video Speed’s audio track, which rides the browser’s own pitch-preserving playback, this tool resamples the clip directly, the same way slowing down or speeding up a vinyl record changes its pitch along with its speed. That’s a simpler, more direct approach than true studio-style pitch-preserving time-stretching, which needs much heavier signal processing than a browser tool like this attempts.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Does the pitch change along with the speed?</summary>
+      <p>Yes. This tool resamples the clip directly, so a faster speed raises the pitch and a slower speed lowers it, the same way a record does when played at the wrong speed. It doesn’t use pitch-preserving time-stretching, which needs much heavier audio processing than a simple browser tool like this attempts.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I combine reverse with a speed change?</summary>
+      <p>Yes. Reverse and speed are independent settings, both applied to the same render, so you can slow a clip down and reverse it at the same time if you want.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I hear my changes before downloading?</summary>
+      <p>Yes. “Play preview” renders your speed and reverse settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Should I choose WAV or MP3?</summary>
+      <p>WAV is uncompressed and larger, with no quality loss. MP3 is much smaller and works everywhere, at a small, usually unnoticeable quality cost. For most uses, MP3 at 192 kbps or higher is a good balance.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=7"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Audio Speed",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to speed up, slow down, or reverse an audio clip, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does the pitch change along with the speed?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. This tool resamples the clip directly, so a faster speed raises the pitch and a slower speed lowers it, the same way a record does when played at the wrong speed. It doesn’t use pitch-preserving time-stretching, which needs much heavier audio processing than a simple browser tool like this attempts." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I combine reverse with a speed change?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Reverse and speed are independent settings, both applied to the same render, so you can slow a clip down and reverse it at the same time if you want." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I hear my changes before downloading?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. “Play preview” renders your speed and reverse settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly." }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I choose WAV or MP3?",
+      "acceptedAnswer": { "@type": "Answer", "text": "WAV is uncompressed and larger, with no quality loss. MP3 is much smaller and works everywhere, at a small, usually unnoticeable quality cost. For most uses, MP3 at 192 kbps or higher is a good balance." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/lame.min.js"></script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const durationOut = document.getElementById('durationOut');
+
+  const speedFieldset = document.getElementById('speedFieldset');
+  const speedButtons = document.querySelectorAll('#speedModes .mode-btn');
+  const reverseCheckbox = document.getElementById('reverseCheckbox');
+  const formatFieldset = document.getElementById('formatFieldset');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const bitrateField = document.getElementById('bitrateField');
+  const bitrateSelect = document.getElementById('bitrateSelect');
+  const playBtn = document.getElementById('playBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let hasAudio = false;
+  let originalName = 'audio';
+  let audioBuffer = null;    // decoded original -- never mutated
+  let reversedBuffer = null; // lazily-built reversed copy, cached until a new file loads
+  let audioCtx = null;
+  let speed = 1;
+
+  const formatTime = Haven.formatClipTime;
+
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  function getReversedBuffer(){
+    if (reversedBuffer) return reversedBuffer;
+    const ctx = ensureAudioCtx();
+    reversedBuffer = ctx.createBuffer(audioBuffer.numberOfChannels, audioBuffer.length, audioBuffer.sampleRate);
+    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++){
+      const src = audioBuffer.getChannelData(ch);
+      const dst = reversedBuffer.getChannelData(ch);
+      for (let i = 0; i < src.length; i++) dst[i] = src[src.length - 1 - i];
+    }
+    return reversedBuffer;
+  }
+
+  function updateDurationOut(){
+    if (!hasAudio) { durationOut.textContent = ''; return; }
+    durationOut.textContent = `Original: ${formatTime(audioBuffer.duration)} — at ${speed}×: ${formatTime(audioBuffer.duration / speed)}`;
+  }
+
+  speedButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      speedButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      speed = parseFloat(btn.dataset.speed);
+      updateDurationOut();
+    });
+  });
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      bitrateField.style.display = btn.dataset.format === 'mp3' ? 'flex' : 'none';
+    });
+  });
+
+  // ---------- render pipeline (shared by preview + export) ----------
+  // Same "one graph, two destinations" shape as Audio Edit's buildGraph --
+  // a live AudioContext plays it for preview, an OfflineAudioContext
+  // renders it to a real buffer for export, guaranteeing preview matches
+  // the download exactly.
+  function buildGraph(ctx){
+    const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = speed;
+    source.connect(ctx.destination);
+    const duration = buffer.duration / speed;
+    return { source, duration };
+  }
+
+  let previewSource = null;
+
+  function stopPreview(){
+    if (previewSource){
+      try { previewSource.stop(); } catch (e) {}
+      previewSource = null;
+    }
+    playBtn.textContent = 'Play preview';
+  }
+
+  playBtn.addEventListener('click', () => {
+    if (previewSource){ stopPreview(); return; }
+    const ctx = ensureAudioCtx();
+    const { source } = buildGraph(ctx);
+    source.start();
+    previewSource = source;
+    playBtn.textContent = 'Stop preview';
+    source.onended = () => { if (previewSource === source) stopPreview(); };
+  });
+
+  // ---------- MP3 encoding ----------
+  // Same recipe as Audio Convert/Merge/Video Strip's encodeMp3.
+  function floatTo16(data){
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++){
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeMp3(buffer, bitrate){
+    const channels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < left.length; i += blockSize){
+      const l = left.subarray(i, i + blockSize);
+      const r = right ? right.subarray(i, i + blockSize) : undefined;
+      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  // ---------- export ----------
+  downloadBtn.addEventListener('click', async () => {
+    if (!hasAudio) return;
+    stopPreview();
+    downloadBtn.disabled = true;
+    try {
+      const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
+      const length = Math.ceil(buffer.duration / speed * buffer.sampleRate);
+      const offlineCtx = new OfflineAudioContext(buffer.numberOfChannels, length, buffer.sampleRate);
+      const { source } = buildGraph(offlineCtx);
+      source.start();
+      const rendered = await offlineCtx.startRendering();
+
+      const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
+      const blob = format === 'mp3' ? encodeMp3(rendered, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(rendered);
+      const ext = format === 'mp3' ? 'mp3' : 'wav';
+      const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (' + (suffix || 'edited') + ').' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err){
+      console.error(err);
+      alert("Couldn't export that audio. Try a different file.");
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  async function loadFile(file){
+    if (!file || !file.type.startsWith('audio/')) return;
+    stopPreview();
+    originalName = Haven.baseName(file.name);
+    reversedBuffer = null;
+    const ctx = ensureAudioCtx();
+    const arrayBuf = await file.arrayBuffer();
+    try {
+      audioBuffer = await ctx.decodeAudioData(arrayBuf);
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't read that audio file. Try a different file or format.");
+      return;
+    }
+
+    hasAudio = true;
+    dropzone.style.display = 'none';
+    speedFieldset.disabled = false;
+    formatFieldset.disabled = false;
+    playBtn.disabled = false;
+    chooseAnotherBtn.disabled = false;
+    downloadBtn.disabled = false;
+    updateDurationOut();
+    Haven.setLocalBytes(file.size);
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    stopPreview();
+    hasAudio = false;
+    audioBuffer = null;
+    reversedBuffer = null;
+    dropzone.style.display = 'flex';
+    speedFieldset.disabled = true;
+    formatFieldset.disabled = true;
+    playBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    downloadBtn.disabled = true;
+    durationOut.textContent = '';
+    fileInput.value = '';
+  });
+})();
+</script>
+
+</body>
+</html>

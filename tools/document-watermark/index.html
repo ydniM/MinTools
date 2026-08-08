@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/document-watermark">
+<title>Add a Watermark to a PDF Online Free, No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online tool to stamp a text or image watermark onto every page of a PDF. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Add a Watermark to a PDF Online Free | Haven Toolbox">
+<meta property="og:description" content="Stamp a text or image watermark onto every page of a PDF for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/document-watermark/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=5">
+<style>
+  #previewCanvas{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #previewCanvas.active{display:block;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document Watermark</h1>
+
+    <div class="field">
+      <p class="hint-text" id="fileSummary">No PDF loaded yet.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" id="chooseNewBtn" style="display:none;">Choose new PDF</button>
+    </div>
+
+    <fieldset>
+      <legend>Watermark type</legend>
+      <div class="modes" id="wmModes">
+        <button class="mode-btn active" data-mode="text">Text</button>
+        <button class="mode-btn" data-mode="image">Image</button>
+      </div>
+
+      <div class="field" id="wmTextField" style="margin-top:10px;">
+        <label>Watermark text</label>
+        <input type="text" id="wmTextInput" placeholder="Your text" maxlength="60" disabled>
+      </div>
+      <div class="field" id="wmFontSizeField" style="margin-top:10px;">
+        <label>Font size <span id="wmFontSizeOut">48px</span></label>
+        <input type="range" id="wmFontSizeSlider" min="12" max="200" step="1" value="48" disabled>
+      </div>
+      <div class="field" id="wmColorField" style="margin-top:10px;">
+        <label>Text color</label>
+        <input type="color" id="wmColorInput" value="#ff38bf" disabled>
+      </div>
+
+      <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
+        <label>Watermark image</label>
+        <div class="actions" style="margin-top:6px;">
+          <button class="btn" id="chooseLogoBtn" disabled>Choose watermark image</button>
+        </div>
+        <input type="file" id="wmLogoInput" accept="image/*">
+        <p class="hint-text" id="wmLogoName" style="margin-top:8px;display:none;"></p>
+      </div>
+      <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
+        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <input type="range" id="wmScaleSlider" min="5" max="100" step="1" value="25" disabled>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Placement</legend>
+      <div class="modes" id="wmLayoutModes">
+        <button class="mode-btn active" data-layout="single" disabled>Single position</button>
+        <button class="mode-btn" data-layout="tiled" disabled>Repeating pattern</button>
+      </div>
+      <div class="field" id="wmOpacityField" style="margin-top:10px;">
+        <label>Opacity <span id="wmOpacityOut">50%</span></label>
+        <input type="range" id="wmOpacitySlider" min="5" max="100" step="1" value="50" disabled>
+      </div>
+
+      <p class="hint-text" id="wmPositionHint" style="margin-top:8px;">Choose where the watermark sits on each page.</p>
+      <div class="position-grid" id="wmPositionGrid">
+        <button class="btn active" data-anchor="top-left" disabled title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Place watermark at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Place watermark at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Place watermark at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Place watermark at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Place watermark at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Place watermark at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Place watermark at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Place watermark at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+      </div>
+
+      <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
+        <label>Angle <span id="wmAngleOut">-30°</span></label>
+        <input type="range" id="wmAngleSlider" min="-90" max="90" step="1" value="-30" disabled>
+      </div>
+      <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
+        <label>Spacing <span id="wmSpacingOut">60px</span></label>
+        <input type="range" id="wmSpacingSlider" min="0" max="400" step="5" value="60" disabled>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF here, or press Enter to choose a file">
+      <div class="drop-title">Drop your PDF here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+    <canvas id="previewCanvas" role="img" aria-label="Watermark preview of the first page"></canvas>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Document Watermark stamps a text or image watermark onto every page of a PDF, right in your browser. Place it in one corner, or repeat it in a diagonal pattern across each page. The preview shows the first page only; the same watermark is applied to every page when you download. Nothing ever leaves your device.</p>
+    <p>The preview is drawn on a canvas over a rendered image of page one (via <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a>), using the same position and tiling math the actual export uses. The export itself stamps the real PDF pages directly with <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>, using one of the PDF format’s built-in fonts for text so the file doesn’t need to embed a separate font just for a watermark.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Does the watermark apply to every page, or just the one I see in the preview?</summary>
+      <p>Every page. The preview only renders page one to keep things fast, but the watermark you configure is stamped onto every page of the PDF when you download.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What’s the difference between “single position” and “repeating pattern”?</summary>
+      <p>Single position places one watermark at a corner or edge you choose from the 9-point grid. Repeating pattern tiles the same text or logo diagonally across the entire page at an adjustable angle and spacing, harder to crop out than a single stamp in one corner.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I watermark a password-protected PDF?</summary>
+      <p>Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then watermark the unlocked file.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can someone remove this watermark afterward?</summary>
+      <p>A visible watermark like this is a deterrent, not an unbreakable seal. Someone with the right tools could potentially remove or crop around it, especially a small single-corner mark. A larger, repeating pattern across the whole page is significantly harder to remove cleanly.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=7"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-watermark' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-watermark' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Document Watermark",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to stamp a text or image watermark onto every page of a PDF, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does the watermark apply to every page, or just the one I see in the preview?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Every page. The preview only renders page one to keep things fast, but the watermark you configure is stamped onto every page of the PDF when you download." }
+    },
+    {
+      "@type": "Question",
+      "name": "What’s the difference between “single position” and “repeating pattern”?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Single position places one watermark at a corner or edge you choose from the 9-point grid. Repeating pattern tiles the same text or logo diagonally across the entire page at an adjustable angle and spacing, harder to crop out than a single stamp in one corner." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I watermark a password-protected PDF?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then watermark the unlocked file." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can someone remove this watermark afterward?",
+      "acceptedAnswer": { "@type": "Answer", "text": "A visible watermark like this is a deterrent, not an unbreakable seal. Someone with the right tools could potentially remove or crop around it, especially a small single-corner mark. A larger, repeating pattern across the whole page is significantly harder to remove cleanly." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/pdf-lib.min.js"></script>
+<script src="/vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const pctx = previewCanvas.getContext('2d');
+  const fileSummary = document.getElementById('fileSummary');
+  const chooseNewBtn = document.getElementById('chooseNewBtn');
+  const exportStatus = document.getElementById('exportStatus');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  const wmModeButtons = document.querySelectorAll('#wmModes .mode-btn');
+  const wmTextField = document.getElementById('wmTextField');
+  const wmTextInput = document.getElementById('wmTextInput');
+  const wmFontSizeField = document.getElementById('wmFontSizeField');
+  const wmFontSizeSlider = document.getElementById('wmFontSizeSlider');
+  const wmFontSizeOut = document.getElementById('wmFontSizeOut');
+  const wmColorField = document.getElementById('wmColorField');
+  const wmColorInput = document.getElementById('wmColorInput');
+
+  const wmLogoField = document.getElementById('wmLogoField');
+  const chooseLogoBtn = document.getElementById('chooseLogoBtn');
+  const wmLogoInput = document.getElementById('wmLogoInput');
+  const wmLogoName = document.getElementById('wmLogoName');
+  const wmScaleField = document.getElementById('wmScaleField');
+  const wmScaleSlider = document.getElementById('wmScaleSlider');
+  const wmScaleOut = document.getElementById('wmScaleOut');
+
+  const wmLayoutButtons = document.querySelectorAll('#wmLayoutModes .mode-btn');
+  const wmOpacitySlider = document.getElementById('wmOpacitySlider');
+  const wmOpacityOut = document.getElementById('wmOpacityOut');
+  const wmPositionHint = document.getElementById('wmPositionHint');
+  const wmPositionGrid = document.getElementById('wmPositionGrid');
+  const positionButtons = document.querySelectorAll('#wmPositionGrid .btn');
+  const wmAngleField = document.getElementById('wmAngleField');
+  const wmAngleSlider = document.getElementById('wmAngleSlider');
+  const wmAngleOut = document.getElementById('wmAngleOut');
+  const wmSpacingField = document.getElementById('wmSpacingField');
+  const wmSpacingSlider = document.getElementById('wmSpacingSlider');
+  const wmSpacingOut = document.getElementById('wmSpacingOut');
+
+  const placementControls = [
+    wmFontSizeSlider, wmColorInput, wmScaleSlider,
+    wmOpacitySlider, wmAngleSlider, wmSpacingSlider
+  ];
+
+  let originalBytes = null;
+  let originalName = '';
+  let pdfDoc = null;   // pdf.js doc, for the page-1 preview render
+  let pageCount = 0;
+  let mode = 'text';
+  let layout = 'single';
+  let currentAnchor = 'top-left';
+  let logoImg = null;
+  let logoPngBytes = null;
+
+  // ---------- mode / layout switching ----------
+  wmModeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      wmModeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      const isText = mode === 'text';
+      wmTextField.style.display = isText ? 'flex' : 'none';
+      wmFontSizeField.style.display = isText ? 'flex' : 'none';
+      wmColorField.style.display = isText ? 'flex' : 'none';
+      wmLogoField.style.display = isText ? 'none' : 'flex';
+      wmScaleField.style.display = isText ? 'none' : 'flex';
+      renderPreview();
+    });
+  });
+
+  wmLayoutButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      wmLayoutButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      layout = btn.dataset.layout;
+      const isSingle = layout === 'single';
+      wmPositionHint.style.display = isSingle ? 'block' : 'none';
+      wmPositionGrid.style.display = isSingle ? 'grid' : 'none';
+      wmAngleField.style.display = isSingle ? 'none' : 'flex';
+      wmSpacingField.style.display = isSingle ? 'none' : 'flex';
+      renderPreview();
+    });
+  });
+
+  positionButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      positionButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentAnchor = btn.dataset.anchor;
+      renderPreview();
+    });
+  });
+
+  // ---------- canvas-space placement math (drives the live preview) ----------
+  // Same anchor/tiling shape as Image Watermark's own helpers, generalized
+  // to whatever canvas is passed in (here, the page-1 preview render).
+  function anchorBox(canvas, anchor, boxW, boxH, pad){
+    const x = anchor.includes('left') ? pad
+      : anchor.includes('right') ? canvas.width - boxW - pad
+      : (canvas.width - boxW) / 2;
+    const y = anchor.includes('top') ? pad
+      : anchor.includes('bottom') ? canvas.height - boxH - pad
+      : (canvas.height - boxH) / 2;
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  function drawTiledStamp(ctx, canvas, drawFn, stampW, stampH){
+    const angle = parseInt(wmAngleSlider.value, 10) * Math.PI / 180;
+    const spacingPx = parseInt(wmSpacingSlider.value, 10);
+    const cellW = stampW + spacingPx;
+    const cellH = stampH * 1.6 + spacingPx;
+    const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
+    const cols = Math.ceil(diag / cellW) + 2;
+    const rows = Math.ceil(diag / cellH) + 2;
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(angle);
+    for (let row = -rows; row <= rows; row++){
+      for (let col = -cols; col <= cols; col++){
+        drawFn(col * cellW - stampW / 2, row * cellH - stampH / 2);
+      }
+    }
+    ctx.restore();
+  }
+
+  // ---------- logo file ----------
+  chooseLogoBtn.addEventListener('click', () => wmLogoInput.click());
+  wmLogoInput.addEventListener('change', () => {
+    const file = wmLogoInput.files && wmLogoInput.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      console.error(`Couldn't decode image: ${file.name}`);
+      URL.revokeObjectURL(url);
+      alert("Couldn't load that image. Try a different file or format.");
+    };
+    img.onload = () => {
+      logoImg = img;
+      // Re-encode through canvas to a plain PNG once, up front -- lets
+      // pdf-lib embed it with embedPng regardless of the original format,
+      // same "always re-encode as PNG" trick Document Convert uses.
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      c.getContext('2d').drawImage(img, 0, 0);
+      logoPngBytes = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
+      wmLogoName.textContent = file.name + ' selected';
+      wmLogoName.style.display = 'block';
+      URL.revokeObjectURL(url);
+      renderPreview();
+    };
+    img.src = url;
+  });
+
+  // ---------- live preview (page 1 only) ----------
+  function stampWatermarkOnCanvas(ctx, canvas){
+    const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
+    const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
+    let hasContent = false;
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+
+    if (mode === 'text'){
+      const text = wmTextInput.value.trim();
+      if (text){
+        const fontSize = parseInt(wmFontSizeSlider.value, 10);
+        ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
+        ctx.fillStyle = wmColorInput.value;
+        ctx.textBaseline = 'top';
+        const boxW = ctx.measureText(text).width;
+        if (layout === 'tiled'){
+          drawTiledStamp(ctx, canvas, (x, y) => ctx.fillText(text, x, y), boxW, fontSize);
+        } else {
+          const { x, y } = anchorBox(canvas, currentAnchor, boxW, fontSize, pad);
+          ctx.fillText(text, x, y);
+        }
+        hasContent = true;
+      }
+    } else if (logoImg){
+      const scale = parseInt(wmScaleSlider.value, 10) / 100;
+      const boxW = canvas.width * scale;
+      const boxH = boxW * (logoImg.naturalHeight / logoImg.naturalWidth);
+      if (layout === 'tiled'){
+        drawTiledStamp(ctx, canvas, (x, y) => ctx.drawImage(logoImg, x, y, boxW, boxH), boxW, boxH);
+      } else {
+        const { x, y } = anchorBox(canvas, currentAnchor, boxW, boxH, pad);
+        ctx.drawImage(logoImg, x, y, boxW, boxH);
+      }
+      hasContent = true;
+    }
+
+    ctx.restore();
+    return hasContent;
+  }
+
+  function updatePlacementControls(hasContent){
+    placementControls.forEach(el => el.disabled = !hasContent);
+    wmLayoutButtons.forEach(btn => btn.disabled = !hasContent);
+    positionButtons.forEach(btn => btn.disabled = !hasContent);
+  }
+
+  let basePageImageData = null; // page 1, rendered once per file load
+
+  async function renderBasePage(){
+    const page = await pdfDoc.getPage(1);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const scale = Math.min(900 / baseViewport.width, 1200 / baseViewport.height);
+    const viewport = page.getViewport({ scale });
+    previewCanvas.width = viewport.width;
+    previewCanvas.height = viewport.height;
+    await page.render({ canvasContext: pctx, viewport }).promise;
+    basePageImageData = pctx.getImageData(0, 0, previewCanvas.width, previewCanvas.height);
+  }
+
+  function renderPreview(){
+    if (!basePageImageData) return;
+    pctx.putImageData(basePageImageData, 0, 0);
+    const hasContent = stampWatermarkOnCanvas(pctx, previewCanvas);
+    updatePlacementControls(hasContent);
+    downloadBtn.disabled = !hasContent;
+  }
+
+  wmTextInput.addEventListener('input', renderPreview);
+  wmFontSizeSlider.addEventListener('input', () => { wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px'; renderPreview(); });
+  wmColorInput.addEventListener('input', renderPreview);
+  wmScaleSlider.addEventListener('input', () => { wmScaleOut.textContent = wmScaleSlider.value + '%'; renderPreview(); });
+  wmOpacitySlider.addEventListener('input', () => { wmOpacityOut.textContent = wmOpacitySlider.value + '%'; renderPreview(); });
+  wmAngleSlider.addEventListener('input', () => { wmAngleOut.textContent = wmAngleSlider.value + '°'; renderPreview(); });
+  wmSpacingSlider.addEventListener('input', () => { wmSpacingOut.textContent = wmSpacingSlider.value + 'px'; renderPreview(); });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  chooseNewBtn.addEventListener('click', () => fileInput.click());
+
+  async function loadFile(file){
+    if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    fileSummary.textContent = 'Reading ' + file.name + '…';
+    try {
+      const buf = await file.arrayBuffer();
+      originalBytes = new Uint8Array(buf);
+      originalName = file.name;
+      pdfDoc = await pdfjsLib.getDocument({ data: originalBytes.slice() }).promise;
+      pageCount = pdfDoc.numPages;
+
+      dropzone.style.display = 'none';
+      chooseNewBtn.style.display = 'inline-flex';
+      previewCanvas.classList.add('active');
+      fileSummary.textContent = `${file.name} — ${pageCount} page${pageCount === 1 ? '' : 's'}`;
+      Haven.setLocalBytes(file.size);
+
+      await renderBasePage();
+      renderPreview();
+    } catch (err) {
+      console.error(err);
+      fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+    }
+  }
+
+  // ---------- PDF-space placement math (drives the actual export) ----------
+  // Same anchor logic as the canvas version, but PDF points have their
+  // origin at the BOTTOM-left with Y increasing upward, the opposite of
+  // canvas's top-left/Y-down space -- top/bottom are swapped accordingly.
+  function anchorPdf(anchor, boxW, boxH, pageW, pageH, pad){
+    const x = anchor.includes('left') ? pad
+      : anchor.includes('right') ? pageW - boxW - pad
+      : (pageW - boxW) / 2;
+    const y = anchor.includes('top') ? pageH - boxH - pad
+      : anchor.includes('bottom') ? pad
+      : (pageH - boxH) / 2;
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  // Rotates each tile's grid position around the page center by `angle`,
+  // drawing every tile at that rotated position with the same rotation
+  // applied to the tile itself -- equivalent to canvas's translate+rotate
+  // approach, just decomposed since pdf-lib rotates around each draw call's
+  // own x,y point rather than a shared transformed origin.
+  function drawTiledPdf(drawFn, stampW, stampH, pageW, pageH){
+    const angleDeg = parseInt(wmAngleSlider.value, 10);
+    const angleRad = angleDeg * Math.PI / 180;
+    const spacingPx = parseInt(wmSpacingSlider.value, 10);
+    const cellW = stampW + spacingPx;
+    const cellH = stampH * 1.6 + spacingPx;
+    const diag = Math.sqrt(pageW * pageW + pageH * pageH);
+    const cols = Math.ceil(diag / cellW) + 2;
+    const rows = Math.ceil(diag / cellH) + 2;
+    const cx = pageW / 2, cy = pageH / 2;
+    const cos = Math.cos(angleRad), sin = Math.sin(angleRad);
+    for (let row = -rows; row <= rows; row++){
+      for (let col = -cols; col <= cols; col++){
+        const lx = col * cellW - stampW / 2;
+        const ly = row * cellH - stampH / 2;
+        const x = cx + (lx * cos - ly * sin);
+        const y = cy + (lx * sin + ly * cos);
+        drawFn(x, y, angleDeg);
+      }
+    }
+  }
+
+  function hexToRgb01(hex){
+    const n = parseInt(hex.slice(1), 16);
+    return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 };
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    if (!originalBytes) return;
+    downloadBtn.disabled = true;
+    exportStatus.textContent = 'Stamping every page…';
+    try {
+      const doc = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
+      const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
+      const text = wmTextInput.value.trim();
+
+      let font = null, rgbColor = null, embeddedLogo = null, logoRatio = 1;
+      if (mode === 'text' && text){
+        font = await doc.embedFont(PDFLib.StandardFonts.CourierBold);
+        rgbColor = hexToRgb01(wmColorInput.value);
+      } else if (mode === 'image' && logoPngBytes){
+        embeddedLogo = await doc.embedPng(logoPngBytes);
+        logoRatio = embeddedLogo.height / embeddedLogo.width;
+      } else {
+        exportStatus.textContent = 'Add watermark text or an image first.';
+        downloadBtn.disabled = false;
+        return;
+      }
+
+      doc.getPages().forEach(page => {
+        const { width: pageW, height: pageH } = page.getSize();
+        const pad = Math.round(Math.min(pageW, pageH) * 0.03);
+
+        if (font){
+          const fontSize = parseInt(wmFontSizeSlider.value, 10);
+          const boxW = font.widthOfTextAtSize(text, fontSize);
+          const drawAt = (x, y, rotateDeg) => page.drawText(text, {
+            x, y, size: fontSize, font,
+            color: PDFLib.rgb(rgbColor.r, rgbColor.g, rgbColor.b),
+            opacity, rotate: PDFLib.degrees(rotateDeg || 0)
+          });
+          if (layout === 'tiled') drawTiledPdf(drawAt, boxW, fontSize, pageW, pageH);
+          else { const { x, y } = anchorPdf(currentAnchor, boxW, fontSize, pageW, pageH, pad); drawAt(x, y, 0); }
+        } else if (embeddedLogo){
+          const scale = parseInt(wmScaleSlider.value, 10) / 100;
+          const boxW = pageW * scale;
+          const boxH = boxW * logoRatio;
+          const drawAt = (x, y, rotateDeg) => page.drawImage(embeddedLogo, {
+            x, y, width: boxW, height: boxH, opacity, rotate: PDFLib.degrees(rotateDeg || 0)
+          });
+          if (layout === 'tiled') drawTiledPdf(drawAt, boxW, boxH, pageW, pageH);
+          else { const { x, y } = anchorPdf(currentAnchor, boxW, boxH, pageW, pageH, pad); drawAt(x, y, 0); }
+        }
+      });
+
+      const outBytes = await doc.save();
+      const blob = new Blob([outBytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = Haven.baseName(originalName) + ' (watermarked).pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+    } catch (err) {
+      console.error(err);
+      exportStatus.textContent = "Couldn't watermark this PDF. Try again.";
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

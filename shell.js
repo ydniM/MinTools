@@ -53,13 +53,15 @@ window.Haven = (function () {
     { id: 'image-compress',  name: 'Image Compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', tint: 'peach', category: 'image' },
     { id: 'image-convert',   name: 'Image Convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', tint: 'lemon', category: 'image' },
     { id: 'image-merge',     name: 'Image Merge',     desc: 'Combine images into one',              href: 'tools/image-merge', tint: 'mint', category: 'image' },
-    { id: 'image-redact',    name: 'Image Redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', tint: 'sky', category: 'image' },
-    { id: 'image-transform', name: 'Image Transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', tint: 'purple', category: 'image' },
-    { id: 'image-watermark', name: 'Image Watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', tint: 'pink', category: 'image' },
+    { id: 'image-metadata',  name: 'Image Metadata',  desc: 'View and remove hidden EXIF data',      href: 'tools/image-metadata', tint: 'sky', category: 'image' },
+    { id: 'image-redact',    name: 'Image Redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', tint: 'purple', category: 'image' },
+    { id: 'image-transform', name: 'Image Transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', tint: 'pink', category: 'image' },
+    { id: 'image-watermark', name: 'Image Watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', tint: 'peach', category: 'image' },
 
     { id: 'audio-convert', name: 'Audio Convert', desc: 'Swap audio formats',          href: 'tools/audio-convert', tint: 'pink', category: 'audio' },
     { id: 'audio-editor',  name: 'Audio Edit',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', tint: 'peach', category: 'audio' },
     { id: 'audio-merge',   name: 'Audio Merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', tint: 'lemon', category: 'audio' },
+    { id: 'audio-speed',   name: 'Audio Speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed', tint: 'mint', category: 'audio' },
 
     { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
     { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'peach', category: 'video' },
@@ -73,10 +75,12 @@ window.Haven = (function () {
     { id: 'video-volume',  name: 'Video Volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', tint: 'mint', category: 'video' },
     { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'sky', category: 'video' },
 
-    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'pink', category: 'document' },
-    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'peach', category: 'document' },
-    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'lemon', category: 'document' },
-    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'mint', category: 'document' }
+    { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
+    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
+    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'lemon', category: 'document' },
+    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'mint', category: 'document' },
+    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'sky', category: 'document' },
+    { id: 'document-watermark', name: 'Document Watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', tint: 'purple', category: 'document' }
   ];
 
   // Homepage category order + the label each renders under -- audio/video
