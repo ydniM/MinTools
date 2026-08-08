@@ -2003,7 +2003,13 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     `AudioBuffer` copy, cached until a new file loads. Verified live: 2x-speed export produced
     exactly half the sample count with the correct forward ramp direction; reverse-export
     samples came back exactly flipped (`first=29999,last=0` against the original's
-    `first=0,last=29999`); MP3 export succeeded too.
+    `first=0,last=29999`); MP3 export succeeded too. **The 7-preset button group was replaced
+    with a continuous slider** (0.25×-4×, step 0.05) right after shipping, per direct feedback
+    that picking from presets was more friction than just dragging to a speed -- resets to
+    1.00× on "Choose new audio" the same way the old default-active button did. Re-verified
+    after the swap: a slider-set 2.5× export produced exactly 17,640 samples (1s at 44.1kHz
+    ÷ 2.5), matching the same "duration math checks out exactly" bar the button version was
+    held to.
   - **Document Watermark reuses Image Watermark's exact anchor/tiling math for its live
     preview** (rendering page 1 via pdf.js, same `anchorBox`/`drawTiledStamp` canvas functions),
     but needed a **parallel, independently-verified implementation for the actual PDF export**,

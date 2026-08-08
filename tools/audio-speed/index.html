@@ -33,14 +33,9 @@
 
     <fieldset id="speedFieldset" disabled>
       <legend>Speed</legend>
-      <div class="modes" id="speedModes">
-        <button class="mode-btn" data-speed="0.25">0.25&times;</button>
-        <button class="mode-btn" data-speed="0.5">0.5&times;</button>
-        <button class="mode-btn" data-speed="0.75">0.75&times;</button>
-        <button class="mode-btn active" data-speed="1">1&times; (normal)</button>
-        <button class="mode-btn" data-speed="1.5">1.5&times;</button>
-        <button class="mode-btn" data-speed="2">2&times;</button>
-        <button class="mode-btn" data-speed="4">4&times;</button>
+      <div class="field">
+        <label>Speed <span id="speedOut">1.00&times;</span></label>
+        <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1">
       </div>
       <label class="lock-row" style="margin-top:10px;">
         <input type="checkbox" id="reverseCheckbox">
@@ -168,7 +163,8 @@
   const durationOut = document.getElementById('durationOut');
 
   const speedFieldset = document.getElementById('speedFieldset');
-  const speedButtons = document.querySelectorAll('#speedModes .mode-btn');
+  const speedSlider = document.getElementById('speedSlider');
+  const speedOut = document.getElementById('speedOut');
   const reverseCheckbox = document.getElementById('reverseCheckbox');
   const formatFieldset = document.getElementById('formatFieldset');
   const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
@@ -209,13 +205,10 @@
     durationOut.textContent = `Original: ${formatTime(audioBuffer.duration)} — at ${speed}×: ${formatTime(audioBuffer.duration / speed)}`;
   }
 
-  speedButtons.forEach(btn => {
-    btn.addEventListener('click', () => {
-      speedButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      speed = parseFloat(btn.dataset.speed);
-      updateDurationOut();
-    });
+  speedSlider.addEventListener('input', () => {
+    speed = parseFloat(speedSlider.value);
+    speedOut.textContent = speed.toFixed(2) + '×';
+    updateDurationOut();
   });
 
   formatButtons.forEach(btn => {
@@ -364,6 +357,10 @@
     chooseAnotherBtn.disabled = true;
     downloadBtn.disabled = true;
     durationOut.textContent = '';
+    speed = 1;
+    speedSlider.value = 1;
+    speedOut.textContent = '1.00×';
+    reverseCheckbox.checked = false;
     fileInput.value = '';
   });
 })();
