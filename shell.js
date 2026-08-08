@@ -82,10 +82,10 @@ window.Haven = (function () {
   // Homepage category order + the label each renders under -- audio/video
   // sections just won't render at all until TOOLS has an entry for them.
   const CATEGORIES = [
-    { id: 'image', label: 'Image tools' },
-    { id: 'audio', label: 'Audio tools' },
-    { id: 'video', label: 'Video tools' },
-    { id: 'document', label: 'Document tools' }
+    { id: 'image', label: 'Image Tools' },
+    { id: 'audio', label: 'Audio Tools' },
+    { id: 'video', label: 'Video Tools' },
+    { id: 'document', label: 'Document Tools' }
   ];
 
   // Two time-format flavors, each duplicated identically across multiple
@@ -158,7 +158,7 @@ window.Haven = (function () {
   // above a `.nav-grid`. Used by BOTH the homepage (no `activeId` -- shows
   // every tool, plain "Image tools"/"Audio tools"/"Video tools" labels) and
   // every tool page's own footer (`activeId` given -- excludes that tool
-  // and labels its own category "Other image tools" etc., since that
+  // and labels its own category "Other Image Tools" etc., since that
   // section no longer holds the full set). Replaces what used to be two
   // near-identical category-grouping blocks (index.html's own inline
   // script, and this function's single flat "Other tools" list) once the
@@ -181,7 +181,7 @@ window.Haven = (function () {
     el.innerHTML = orderedCategories.map(cat => {
       const tools = TOOLS.filter(t => t.category === cat.id && t.id !== activeId);
       if (!tools.length) return '';
-      const label = cat.id === activeCategory ? `Other ${cat.label.toLowerCase()}` : cat.label;
+      const label = cat.id === activeCategory ? `Other ${cat.label}` : cat.label;
       return `
         <section class="tool-category">
           <h2 class="other-tools-label">${label}</h2>

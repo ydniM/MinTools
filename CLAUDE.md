@@ -1931,6 +1931,61 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     tool has its own; these 8 still fall back to nothing/a broken image reference). Flagged
     here rather than silently skipped -- follow the same programmatic-canvas process already
     used for the other 17 tools' cards, matching each new tool's own nav-card tint.
+- **Category section labels were stylistically lowercase ("Image tools", "Audio tools", etc.)
+  and Mindy caught it as a leftover the 2026-08-02 capitalization retirement missed** (same
+  class of gap as the wordmark/footer catch documented above) -- fixed to Title Case ("Image
+  Tools") in `Haven.CATEGORIES` (shell.js). The tool-page footer's "Other X tools" variant had
+  a second, independent bug on top of that: `renderToolSections` explicitly forced
+  `cat.label.toLowerCase()` for that variant, so simply capitalizing `CATEGORIES` alone
+  wouldn't have fixed it (`.toLowerCase()` would've silently re-lowered it right back).
+  Removed the forced lowercase entirely so it now reads "Other Video Tools" etc., matching the
+  homepage's own casing. Verified with the same fresh-`shell.js`-eval technique documented
+  above (this session's browser cache issue was still active), confirming both the homepage's
+  4 labels and a tool page's "Other Video Tools" variant render correctly capitalized.
+- **All 26 `og-image.jpg` files (17 pre-existing tools + the 4 new Documents tools + the 4 new
+  video tools + the one shared root/homepage card) were regenerated in one pass**, prompted by
+  noticing the existing cards still baked in the pre-2026-08-02 lowercase wordmark/copy into
+  their pixels (a static image, so the earlier find-replace passes could never have touched
+  it) -- and separately, 3 tools' cards (Transform/Trim/Watermark) had gone stale against this
+  session's own video-category tint reshuffle. Confirmed with Mindy before doing all 26 rather
+  than just the 8 new ones, given it meant replacing already-shipped, already-deployed assets.
+  Same programmatic-canvas approach as the original cards (see "Basic backlink/share prep"
+  above): one HTML harness drives `Haven.TOOLS`/`Haven.CATEGORIES` directly so every card's
+  text and tint colors are pulled from the live site data, not retyped by hand. The per-tool
+  layout (wordmark, eyebrow "[Category] Tool" label, big tool name, description, "Nothing you
+  use here ever leaves your browser" line, tinted rounded panel) and the root card's layout
+  (tagline + 4 category chips, now including Document) were both reverse-engineered by reading
+  the shipped JPEGs' actual pixel layout, then reproduced -- there was no surviving generation
+  script from the original session to reuse.
+  - **Extracting the generated images hit a real, non-obvious limitation of this session's
+    tooling, worth remembering for any future image-generation task here**: a `javascript_exec`
+    return value under a certain size threshold (~45-60KB of text, the exact boundary wasn't
+    pinned down) can come back silently short by a few hundred characters -- no error, no
+    truncation notice, just a base64 string that LOOKS complete (ends in a plausible `...=`
+    padding pattern) but decodes to a corrupt file. This cost real time misdiagnosing it as a
+    `base64 -d` / CRLF encoding bug before the actual cause was found: comparing two fetches of
+    the identical data URL byte-for-byte-length showed the "short" version was missing exactly
+    enough characters to break base64's required length-is-a-multiple-of-4 rule, while a
+    request big enough to trigger the tool's own "exceeds maximum ... output saved to
+    `<file>`" behavior returned the FULL, correct-length string every time. **The reliable
+    fix: deliberately request something guaranteed to exceed that save-to-file threshold**
+    (here, all 26 images' data URLs in one `JSON.stringify(...)` call at once) and read the
+    auto-saved file directly with PowerShell's `ConvertFrom-Json` -- never trust a large
+    inline return value that didn't trigger that save. The saved file itself needed **three**
+    nested `ConvertFrom-Json` passes to reach the real object (the harness's own
+    `[{type,text}]` wrapper, then the fact that a JS string return value is itself JSON-encoded
+    once more inside `.text`) -- each pass was verified by checking the resulting object's
+    `.GetType().Name` before assuming the next pass was needed, rather than guessing the
+    nesting depth.
+  - Every decoded file was verified structurally (`0xFFD8` JPEG start marker, `0xFFD9` end
+    marker) for all 26 before considering the batch done, not just spot-checked -- this is
+    what would have caught the truncation bug above immediately if it had still been present
+    at that point. Two cards were also visually confirmed via the Read tool afterward (Video
+    Trim, showing its new lemon tint correctly; Document OCR; the root card with all 4 chips).
+  - **`og-image.jpg` itself was bumped from `?v=1` to `?v=2` sitewide** (30 references across
+    all pages that reference either their own or the shared root card) -- same cache-busting
+    convention as the `shell.css`/`shell.js` version bumps, since the filenames stayed
+    identical but every file's actual bytes changed.
 
 ## How this person likes to work
 
