@@ -42,7 +42,7 @@ window.Haven = (function () {
   // pink one", transform is "the pink one" now, and next reshuffle it'll be
   // someone else) -- it's recomputed from scratch, in alphabetical order,
   // every time a tool is added *within its own category* (the cycle restarts
-  // at pink per category, it does not carry across image/audio/video).
+  // at pink per category, it does not carry across image/audio/video/document).
   // `category` drives both the homepage's grouped sections and this
   // per-category tint cycle -- when adding a tool, re-sort just that
   // category's entries alphabetically first, THEN reassign tint = the
@@ -65,9 +65,18 @@ window.Haven = (function () {
     { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'peach', category: 'video' },
     { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'lemon', category: 'video' },
     { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'mint', category: 'video' },
-    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'sky', category: 'video' },
-    { id: 'video-trim',    name: 'Video Trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', tint: 'purple', category: 'video' },
-    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'pink', category: 'video' }
+    { id: 'video-speed',   name: 'Video Speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', tint: 'sky', category: 'video' },
+    { id: 'video-strip',   name: 'Video Strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', tint: 'purple', category: 'video' },
+    { id: 'video-subtitles', name: 'Video Subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', tint: 'pink', category: 'video' },
+    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'peach', category: 'video' },
+    { id: 'video-trim',    name: 'Video Trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', tint: 'lemon', category: 'video' },
+    { id: 'video-volume',  name: 'Video Volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', tint: 'mint', category: 'video' },
+    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'sky', category: 'video' },
+
+    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'pink', category: 'document' },
+    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'peach', category: 'document' },
+    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'lemon', category: 'document' },
+    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'mint', category: 'document' }
   ];
 
   // Homepage category order + the label each renders under -- audio/video
@@ -75,7 +84,8 @@ window.Haven = (function () {
   const CATEGORIES = [
     { id: 'image', label: 'Image tools' },
     { id: 'audio', label: 'Audio tools' },
-    { id: 'video', label: 'Video tools' }
+    { id: 'video', label: 'Video tools' },
+    { id: 'document', label: 'Document tools' }
   ];
 
   // Two time-format flavors, each duplicated identically across multiple

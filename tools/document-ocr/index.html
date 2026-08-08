@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/document-ocr">
+<title>Extract Text from an Image or PDF (OCR), No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online OCR tool to pull text out of an image or scanned PDF. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Extract Text from an Image or PDF (OCR) | Haven Toolbox">
+<meta property="og:description" content="Pull text out of an image or scanned PDF for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/document-ocr/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=3">
+<style>
+  #ocrOutput{
+    width:100%;
+    min-height:240px;
+    resize:vertical;
+    font-family:var(--font-mono);
+    font-size:var(--font-size-small);
+    line-height:var(--line-height);
+    color:var(--text-color);
+    background:var(--panel-bg-solid);
+    border:var(--border-default);
+    border-radius:var(--radius);
+    padding:10px 12px;
+  }
+  .progress-track{width:100%;height:10px;border:var(--border-default);border-radius:var(--radius);background:var(--panel-bg-solid);overflow:hidden;margin-top:10px;display:none;}
+  .progress-track.active{display:block;}
+  .progress-fill{height:100%;width:0%;background:var(--gradient-rainbow);transition:width 0.2s ease;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document OCR</h1>
+
+    <p class="hint-text" id="fileSummary">No file loaded yet.</p>
+
+    <div class="actions">
+      <button class="btn" id="chooseNewBtn" style="display:none;">Choose new file</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="runBtn" disabled>Extract text</button>
+    </div>
+
+    <div class="progress-track" id="progressTrack" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+    <p class="hint-text" id="progressLabel" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image or PDF here, or press Enter to choose a file">
+      <div class="drop-title">Drop an image or PDF here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="image/*,application/pdf">
+    </div>
+    <div class="field" id="outputField" style="display:none;">
+      <label for="ocrOutput">Extracted text</label>
+      <textarea id="ocrOutput" readonly placeholder="Extracted text will appear here."></textarea>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="copyBtn" disabled>Copy to clipboard</button>
+        <button class="btn" id="downloadTxtBtn" disabled>Download .txt</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Document OCR reads the text inside an image or a scanned PDF and turns it into text you can copy, search, or edit. It runs on <a href="https://github.com/naptha/tesseract.js" target="_blank" rel="noopener">Tesseract.js</a>, a WebAssembly build of the open-source Tesseract OCR engine, entirely inside your browser -- your file and its contents never reach a server.</p>
+    <p>For a PDF, each page is rendered to an image with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a> first, then read one page at a time, with the results joined together in page order. The OCR engine itself (a few megabytes) downloads the first time you use this tool and is cached by your browser after that, so it only happens once.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>How accurate is the extracted text?</summary>
+      <p>It depends heavily on the source: clean, high-contrast, horizontally-aligned text (a screenshot, a scanned document) reads very accurately. Handwriting, low-resolution photos, skewed pages, or unusual fonts all reduce accuracy. Always proofread the result before relying on it.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this work on a photo of a page, not just a scan?</summary>
+      <p>Yes, though accuracy drops compared to a flat scan. Good lighting, a straight-on angle, and a sharp focus all help. A blurry or heavily angled photo may extract poorly or miss words entirely.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Why does the first run take longer than the second?</summary>
+      <p>The OCR engine and its language data (a few megabytes) download the first time you use this tool. Your browser caches them after that, so every run after the first starts almost immediately, even on a different file.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I extract text from a password-protected PDF?</summary>
+      <p>Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then run OCR on the unlocked file.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=3"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Document OCR",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online OCR tool to extract text from an image or scanned PDF, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How accurate is the extracted text?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It depends heavily on the source: clean, high-contrast, horizontally-aligned text (a screenshot, a scanned document) reads very accurately. Handwriting, low-resolution photos, skewed pages, or unusual fonts all reduce accuracy. Always proofread the result before relying on it." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this work on a photo of a page, not just a scan?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes, though accuracy drops compared to a flat scan. Good lighting, a straight-on angle, and a sharp focus all help. A blurry or heavily angled photo may extract poorly or miss words entirely." }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the first run take longer than the second?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The OCR engine and its language data (a few megabytes) download the first time you use this tool. Your browser caches them after that, so every run after the first starts almost immediately, even on a different file." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I extract text from a password-protected PDF?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then run OCR on the unlocked file." }
+    }
+  ]
+}
+</script>
+<script src="/tools/document-ocr/vendor/tesseract.min.js"></script>
+<script src="/vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileSummary = document.getElementById('fileSummary');
+  const chooseNewBtn = document.getElementById('chooseNewBtn');
+  const runBtn = document.getElementById('runBtn');
+  const outputField = document.getElementById('outputField');
+  const ocrOutput = document.getElementById('ocrOutput');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadTxtBtn = document.getElementById('downloadTxtBtn');
+  const progressTrack = document.getElementById('progressTrack');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+
+  let currentFile = null;
+  let kind = null; // 'image' | 'pdf'
+
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  chooseNewBtn.addEventListener('click', () => fileInput.click());
+
+  function loadFile(file){
+    if (!file) return;
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const isImage = file.type.startsWith('image/');
+    if (!isPdf && !isImage) return;
+    currentFile = file;
+    kind = isPdf ? 'pdf' : 'image';
+    dropzone.style.display = 'none';
+    chooseNewBtn.style.display = 'inline-flex';
+    fileSummary.textContent = file.name + ' — ' + Haven.formatBytes(file.size);
+    runBtn.disabled = false;
+    outputField.style.display = 'none';
+    ocrOutput.value = '';
+    Haven.setLocalBytes(file.size);
+  }
+
+  function setProgress(fraction, label){
+    progressTrack.classList.add('active');
+    progressLabel.style.display = 'block';
+    progressFill.style.width = Math.round(fraction * 100) + '%';
+    progressLabel.textContent = label;
+  }
+
+  async function imageToCanvasList(file){
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    return [canvas];
+  }
+
+  async function pdfToCanvasList(file){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const canvases = [];
+    for (let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      canvases.push(canvas);
+    }
+    return canvases;
+  }
+
+  runBtn.addEventListener('click', async () => {
+    if (!currentFile) return;
+    runBtn.disabled = true;
+    outputField.style.display = 'block';
+    ocrOutput.value = '';
+    copyBtn.disabled = true;
+    downloadTxtBtn.disabled = true;
+    setProgress(0, 'Preparing…');
+
+    let worker = null;
+    try {
+      const canvases = kind === 'pdf' ? await pdfToCanvasList(currentFile) : await imageToCanvasList(currentFile);
+
+      worker = await Tesseract.createWorker('eng', 1, {
+        workerPath: new URL('vendor/tesseract-worker.min.js', location.href).href,
+        corePath: new URL('vendor/tesseract-core.wasm.js', location.href).href,
+        langPath: new URL('vendor/', location.href).href,
+        gzip: true,
+        logger: m => {
+          if (m.status === 'recognizing text' && typeof m.progress === 'number'){
+            setProgress(m.progress, 'Reading text… ' + Math.round(m.progress * 100) + '%');
+          } else if (m.status){
+            setProgress(0.05, m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…');
+          }
+        }
+      });
+
+      const pageTexts = [];
+      for (let i = 0; i < canvases.length; i++){
+        if (canvases.length > 1) setProgress(i / canvases.length, `Reading page ${i + 1} of ${canvases.length}…`);
+        const { data } = await worker.recognize(canvases[i]);
+        pageTexts.push(data.text.trim());
+      }
+
+      ocrOutput.value = canvases.length > 1
+        ? pageTexts.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n\n')
+        : pageTexts[0];
+      copyBtn.disabled = !ocrOutput.value;
+      downloadTxtBtn.disabled = !ocrOutput.value;
+      setProgress(1, 'Done.');
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't extract text from this file. It may be corrupted, password-protected, or in an unsupported format.");
+      progressLabel.textContent = 'Failed.';
+    } finally {
+      if (worker) await worker.terminate();
+      runBtn.disabled = false;
+    }
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(ocrOutput.value);
+      const original = copyBtn.textContent;
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = original; }, 1500);
+    } catch (err) {
+      console.error(err);
+      ocrOutput.select();
+    }
+  });
+
+  downloadTxtBtn.addEventListener('click', () => {
+    const blob = new Blob([ocrOutput.value], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Haven.baseName(currentFile.name) + ' (extracted text).txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+
+</body>
+</html>

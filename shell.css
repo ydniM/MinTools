@@ -928,6 +928,35 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    Merge's grabbed frame). */
 .thumb{width:28px;height:28px;border-radius:var(--radius);object-fit:cover;flex-shrink:0;border:var(--border-default);}
 
+/* Stand-in for .thumb when a file-row's item has no real visual frame to
+   show (Audio Merge's clips, Document Merge's PDFs) -- a generic glyph
+   icon instead of a thumbnail. */
+.clip-icon{width:28px;height:28px;border-radius:var(--radius);flex-shrink:0;border:var(--border-default);display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--panel-bg-solid);}
+
+/* Grid of PDF page thumbnails -- shared by Document Organize and Document
+   Convert, both of which render one card per page. Organize-only bits
+   (.removed/.selected state, the multi-button action row) stay in that
+   tool's own local <style>. */
+#pageGrid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));
+  gap:12px;
+  width:100%;
+}
+.page-card{
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:var(--panel-bg-solid);
+  padding:8px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+}
+.page-thumb-wrap{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--panel-bg-solid);border-radius:var(--radius);}
+.page-thumb-wrap canvas{max-width:100%;max-height:100%;box-shadow:var(--shadow-pop-sm);}
+.page-num{font-family:var(--font-mono);font-size:var(--font-size-small);}
+
 /* Custom playback bar shared by every video tool whose live preview has to
    stay canvas-based (crop-drag, rotate/flip, watermark stamping all need
    the exact pixels a real <video controls> element won't let scripts

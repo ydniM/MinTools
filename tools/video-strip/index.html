@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/video-strip">
+<title>Extract Audio from a Video Online Free, No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online tool to pull the audio track out of a video as WAV or MP3. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Extract Audio from a Video Online Free | Haven Toolbox">
+<meta property="og:description" content="Pull the audio track out of a video for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/video-strip/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=3">
+<style>
+  #sourceVideo{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #sourceVideo.active{display:block;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Strip</h1>
+
+    <fieldset id="formatFieldset" disabled>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="wav">WAV</button>
+        <button class="mode-btn" data-format="mp3">MP3</button>
+      </div>
+      <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
+        <label>Quality</label>
+        <select id="bitrateSelect">
+          <option value="96">96 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="exportBtn" disabled>Extract &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Video Strip pulls just the audio track out of a video file, right in your browser, so you’re left with a plain WAV or MP3 instead of the full video. It decodes the video’s audio track directly with the Web Audio API rather than re-rendering the video itself, so extraction is fast regardless of how long the clip is. Nothing ever leaves your device.</p>
+    <p>WAV export uses this site’s own hand-rolled 16-bit PCM encoder (the same one Audio Edit and Audio Convert use); MP3 export uses <a href="https://github.com/zhuker/lamejs" target="_blank" rel="noopener">lamejs</a>, a JavaScript port of the LAME encoder. If a video has no audio track at all, extraction will fail since there’s nothing to pull out.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Why is extraction so much faster than the other video tools?</summary>
+      <p>The other video tools re-render video frame by frame, which takes about as long as the clip itself. This tool only needs the audio track, so it decodes that directly with the Web Audio API instead of touching the video at all, finishing in a few seconds regardless of the clip’s length.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What if my video has no audio track?</summary>
+      <p>Extraction will fail with an error, since there’s no audio to pull out. Check that the original video actually has sound before trying again.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Should I choose WAV or MP3?</summary>
+      <p>WAV is uncompressed and larger, with no quality loss. MP3 is much smaller and works everywhere, at a small, usually unnoticeable quality cost. For most uses, MP3 at 192 kbps or higher is a good balance.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this change the original video file?</summary>
+      <p>No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all -- it just produces a new, separate audio file.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=3"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-strip' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-strip' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Video Strip",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to extract the audio track from a video as WAV or MP3, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why is extraction so much faster than the other video tools?",
+      "acceptedAnswer": { "@type": "Answer", "text": "The other video tools re-render video frame by frame, which takes about as long as the clip itself. This tool only needs the audio track, so it decodes that directly with the Web Audio API instead of touching the video at all, finishing in a few seconds regardless of the clip’s length." }
+    },
+    {
+      "@type": "Question",
+      "name": "What if my video has no audio track?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Extraction will fail with an error, since there’s no audio to pull out. Check that the original video actually has sound before trying again." }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I choose WAV or MP3?",
+      "acceptedAnswer": { "@type": "Answer", "text": "WAV is uncompressed and larger, with no quality loss. MP3 is much smaller and works everywhere, at a small, usually unnoticeable quality cost. For most uses, MP3 at 192 kbps or higher is a good balance." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this change the original video file?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all -- it just produces a new, separate audio file." }
+    }
+  ]
+}
+</script>
+<script src="/vendor/lame.min.js"></script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const formatFieldset = document.getElementById('formatFieldset');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const bitrateField = document.getElementById('bitrateField');
+  const bitrateSelect = document.getElementById('bitrateSelect');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let currentFile = null;
+  let format = 'wav';
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      format = btn.dataset.format;
+      bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
+    });
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    currentFile = file;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      dropzone.style.display = 'none';
+      sourceVideo.classList.add('active');
+      videoControls.classList.add('active');
+      formatFieldset.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = '';
+      Haven.setLocalBytes(file.size);
+    };
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    currentFile = null;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    dropzone.style.display = 'flex';
+    formatFieldset.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportBtn.disabled = true;
+    exportStatus.textContent = '';
+    fileInput.value = '';
+  });
+
+  // ---------- MP3 encoding ----------
+  // Same recipe as Audio Convert/Merge's encodeMp3 -- lamejs expects 16-bit
+  // PCM fed through in 1152-sample chunks (one MP3 frame's worth).
+  function floatTo16(data){
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++){
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeMp3(buffer, bitrate){
+    const channels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < left.length; i += blockSize){
+      const l = left.subarray(i, i + blockSize);
+      const r = right ? right.subarray(i, i + blockSize) : undefined;
+      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  // ---------- export ----------
+  // Decodes the video file's audio track directly via decodeAudioData
+  // rather than re-rendering the video through canvas/MediaRecorder --
+  // extraction only needs the audio, so it skips the video pipeline
+  // entirely and finishes in seconds regardless of clip length.
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo || !currentFile) return;
+    exportBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportStatus.textContent = 'Extracting…';
+
+    try {
+      const arrayBuf = await currentFile.arrayBuffer();
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const buffer = await audioCtx.decodeAudioData(arrayBuf);
+      await audioCtx.close();
+
+      const blob = format === 'mp3' ? encodeMp3(buffer, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(buffer);
+      const ext = format === 'mp3' ? 'mp3' : 'wav';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (audio).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't extract audio from this video. It may have no audio track, or be in an unsupported format.";
+    } finally {
+      exportBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

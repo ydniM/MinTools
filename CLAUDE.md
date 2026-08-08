@@ -1805,6 +1805,132 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     re-run after the fact, zero mismatches across all 17 tool pages), tag balance holds
     sitewide, and live-browser spot checks on the two pages with in-prose links (Audio Edit's
     LUFS link, Video GIF's 1987-GIF link) confirmed both `href`s survived intact.
+- **A new "Documents" category shipped (2026-08-07), plus 4 more video tools** — prompted by
+  Mindy pointing at two competitor sites (toolsbox.lovable.app, freetoolbox.site) whose
+  "Documents"/"Text & OCR" categories were closer to what she'd originally meant by the
+  earlier "text tools" idea (see the `project_loopback_name_conflict`-adjacent PDF-editor
+  conversation from the same session — that idea was explicitly spun off as a SEPARATE app in
+  a different chat; this Documents category is deliberately just simple one-shot PDF/OCR
+  utilities in Haven itself, not a competing full editor). Scoped down through explicit
+  back-and-forth to: skip document-conversion-to-Word/Excel/PPT (still too heavy, matches the
+  original scoped-out call), skip PDF Compress for this round (real compression means
+  re-encoding embedded images, comparable effort to the hand-rolled PNG encoder), and land on
+  4 tools: **Document Merge** (combine PDFs), **Document Organize** (reorder/rotate/delete/
+  extract pages), **Document Convert** (PDF↔JPG/PNG), **Document OCR** (extract text from an
+  image or scanned PDF). Video got 4 more: **Video Speed**, **Video Volume**, **Video
+  Subtitles** (burn in plain-text captions, evenly spaced across the clip -- no .srt/.vtt
+  parsing), **Video Strip** (pull just the audio track out).
+  - **Three new vendored libraries**, researched and size/license-checked before adopting
+    (same discipline as the UPNG.js lesson): **pdf-lib** (MIT, ~525KB) for creating/merging/
+    rotating/embedding into PDFs, **pdf.js** (Apache 2.0, ~320KB + a ~1.1MB worker) for
+    rendering PDF pages to canvas, both promoted straight to the root `vendor/` folder since
+    3+ document tools need them from the start. **tesseract.js** (Apache 2.0) is Document
+    OCR's alone so far (single consumer), vendored at `tools/document-ocr/vendor/`: the JS
+    wrapper (~67KB), its worker (~124KB), the core WASM build (~3.9MB, wasm binary inlined as
+    base64 -- confirmed via grep that the file is genuinely self-contained, no separate
+    `.wasm` fetch needed), and the English language data (`eng.traineddata.gz`, the "fast"
+    variant at ~2MB rather than the ~12.8MB "best" variant -- a real accuracy/size tradeoff,
+    fine for the kind of clean screenshots/scans this tool mostly sees). None of these load on
+    every page -- each is scoped to just the tool(s) that need it, same reuse-threshold
+    principle as lamejs/gif.js.
+  - **Tesseract's worker hit the exact root-absolute-path lesson this file already documents
+    for gif.js's worker, but worse**: a plain root-relative path (`/tools/document-ocr/vendor/
+    tesseract-worker.min.js`) still failed with `Failed to execute 'importScripts' ... URL is
+    invalid`, because tesseract.js's worker is spun up from a `blob:` URL wrapper, and
+    `importScripts` inside that blob context can't resolve a root-relative path against any
+    sensible base. The fix that actually worked: build a fully-qualified absolute URL with
+    `new URL('vendor/tesseract-worker.min.js', location.href).href` (same for `corePath`/
+    `langPath`) before passing it to `Tesseract.createWorker()`. Verified live end-to-end
+    after the fix: a synthetic canvas-drawn "HELLO WORLD" image OCR'd back to the exact string
+    `HELLO WORLD`, and a synthetic PDF page OCR'd back to `PDF PAGE TEXT`.
+  - **pdf.js's `page.render()` could not be pixel-verified live in this session** -- this
+    testing environment's Browser pane reports `document.hidden === true` (confirmed
+    directly), and `page.render()` never resolved even after several seconds, the same class
+    of background-tab rAF-throttling artifact already documented above for MediaRecorder-
+    driven video export. Worked around for testing purposes by monkey-patching the
+    `PDFPageProxy` prototype's `render()` method to paint a flat color synchronously instead,
+    which let every SURROUNDING piece of logic (page counting, thumbnail grid wiring,
+    export-button click handling, the resulting PDF/image byte output) get verified for real.
+    Trusted pdf.js's own `render()` correctness on reputation (it's Mozilla's own PDF-viewer
+    rendering code) rather than as something proven in this specific session -- flag this
+    explicitly if a real visitor ever reports a blank thumbnail or blank exported page image.
+  - **Document Organize's page grid and Document Convert's page grid share one `#pageGrid`/
+    `.page-card`/`.page-thumb-wrap`/`.page-num` recipe in shell.css** -- both tools render one
+    card per PDF page, so this was promoted immediately (2nd consumer) rather than starting
+    local, same pattern as `.clip-icon` (Audio Merge → also Document Merge, promoted the same
+    way once it had a second consumer). Organize's own extras (`.removed`/`.selected` state,
+    the multi-button action row) stay in its own local `<style>` block.
+  - **Document Organize's "Download PDF" vs. "Extract selected pages" split was a deliberate
+    design choice**, not just two buttons for the sake of it: Download exports the WHOLE
+    working document (current order, rotations applied, removed pages excluded), while Extract
+    builds an entirely separate new file from just the checked pages -- covers the "split a
+    PDF" use case (pull a few pages out without disturbing the rest) without needing a second,
+    more complex UI mode. Verified live: a synthetic 4-page PDF, after one page rotated 90°,
+    one page removed, and a reorder, produced a correct 3-page Download (`rotations=0,90,0`)
+    and a correct 2-page Extract matching exactly the two checked pages.
+  - **Video Volume could NOT reuse `Haven.recordCanvasFromVideo` as-is**, since that helper
+    passes the source video's audio track straight through with no gain step. A real bug was
+    caught and fixed BEFORE shipping, not after: the first draft routed audio through
+    `audioCtx.createMediaElementSource(video)`, which permanently claims an
+    `HTMLMediaElement`'s own audio output the first time it's called -- meaning the live
+    preview player would go silently mute forever after the very first export, since there's
+    no way to release that claim short of replacing the whole `<video>` element. Fixed by
+    tapping a COPY of the audio via `video.captureStream().getAudioTracks()` fed into
+    `audioCtx.createMediaStreamSource()` instead (the same "copy, don't claim" principle
+    `recordCanvasFromVideo` already uses for its own passthrough elsewhere) -- this keeps the
+    element's native audio routing untouched. This custom recording function stays local to
+    Video Volume's own script rather than folded into the shared helper, since it's the only
+    tool that needs a gain step in the export chain right now.
+  - **Video Strip deliberately skips the canvas/MediaRecorder pipeline entirely** -- since it
+    only needs the audio, it reads the uploaded file directly with
+    `audioCtx.decodeAudioData()` (the same technique Audio Edit/Convert already use for pure
+    audio files, which also works on a video container's audio track), then reuses
+    `Haven.encodeWav`/the same lamejs MP3 recipe as Audio Convert/Merge. This sidesteps the
+    real-time-only constraint every OTHER video tool has (export takes as long as the clip) --
+    confirmed live with a synthetic video (an oscillator tone combined with a canvas video
+    track via MediaRecorder): a 1.3-second synthetic clip extracted to both a 229KB WAV and a
+    21KB MP3 in well under a second, correct on the first try since `decodeAudioData` doesn't
+    depend on the same rAF/hidden-tab-throttled paint pipeline as canvas-based export.
+  - **Video Speed sets `sourceVideo.playbackRate` only right before calling the existing
+    shared `recordCanvasFromVideo` helper**, then resets it to 1 afterward -- no changes
+    needed to the shared helper itself, since `captureStream()`'s audio track already reflects
+    whatever the element is actually outputting (post-rate-adjustment, pitch-preserved by the
+    browser's own `preservesPitch` default), and the loop's `video.currentTime >= end` exit
+    condition works the same regardless of how fast wall-clock time is passing relative to
+    content time.
+  - **Video Subtitles' font-size scaling had a bug caught before shipping**: an early draft
+    tried to compensate the canvas-pixel font size by the ratio of the canvas's native width to
+    its CSS-scaled display width, reasoning backwards -- since `previewCanvas` and
+    `renderCanvas` are both already sized to the video's NATIVE resolution (not its shrunk
+    on-screen CSS size), the slider's value works correctly as a plain canvas-pixel font size
+    with no scaling needed at all; the "fix" would have made captions balloon disproportionately
+    large specifically on smaller on-screen displays. Removed before it ever ran against a real
+    video. Verified the actual text-drawing logic (`lineForTime`/`drawSubtitleFrame`) with a
+    direct pixel-count check on the preview canvas after loading a synthetic clip and typing
+    3 caption lines -- 472 genuinely white-filled pixels appeared, confirming `fillText`/
+    `strokeText` painted real glyph pixels, not just that the function ran without throwing.
+  - **Tint cycle recomputed for both the new `document` category (restarts at pink, same as
+    every category) and the whole `video` category** (Speed/Strip/Subtitles/Volume inserted
+    alphabetically shifted Transform/Trim/Watermark's own tints -- expected, not a bug, same
+    as every prior tool-insertion reshuffle documented above).
+  - **A session-local browser-caching trap, worse than the one already documented for
+    `shell.css`**: bumping `shell.js`'s and `shell.css`'s own `?v=` query strings (from `v=2`
+    to `v=3`, sitewide, since both files' actual CONTENT changed -- new TOOLS entries, new
+    shared CSS) is what the site's own convention already calls for, but even after that, this
+    session's preview server kept serving a stale cached copy of the bare `/` URL itself (which
+    has no version query of its own) across a full server restart AND a brand-new browser tab
+    -- worse than the previously-documented `shell.css` staleness, which at least resolved with
+    a cache-busted fetch. Worked around, for verification purposes only, by fetching the live
+    `shell.js` with `{cache:'no-store'}` and `new Function()`-evaluating it directly against the
+    existing `#tool-grid` element rather than trusting a fresh navigation -- confirmed all 4
+    categories and all 25 tool cards (17 original + 8 new) render with the correct names and
+    order this way. **Re-verify on the real DreamHost deploy** rather than trusting this
+    session's local preview once it's live, same caveat as every `.htaccess`-adjacent finding
+    in this file.
+  - **Not yet done**: per-tool `og-image.jpg` share cards for all 8 new tools (every existing
+    tool has its own; these 8 still fall back to nothing/a broken image reference). Flagged
+    here rather than silently skipped -- follow the same programmatic-canvas process already
+    used for the other 17 tools' cards, matching each new tool's own nav-card tint.
 
 ## How this person likes to work
 

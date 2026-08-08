@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<link rel="canonical" href="https://haven.ydnim.com/tools/video-volume">
+<title>Adjust Video Volume Online Free, No Upload | Haven Toolbox</title>
+<meta name="description" content="Free online tool to turn a video's volume up or down. Runs entirely in your browser: nothing is ever uploaded, no signup.">
+<meta property="og:title" content="Adjust Video Volume Online Free, No Upload | Haven Toolbox">
+<meta property="og:description" content="Turn a video's volume up or down for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://haven.ydnim.com/tools/video-volume/og-image.jpg?v=1">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=3">
+<style>
+  #sourceVideo{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #sourceVideo.active{display:block;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Volume</h1>
+
+    <fieldset id="volumeFieldset" disabled>
+      <legend>Volume</legend>
+      <div class="field">
+        <label>Level <span id="gainOut">100%</span></label>
+        <input type="range" id="gainSlider" min="0" max="300" step="5" value="100">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="exportBtn" disabled>Apply &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <canvas id="renderCanvas" style="display:none;"></canvas>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">About this tool</p>
+    <p>Video Volume turns a clip’s audio up or down and re-renders the whole video with the new level baked in, right in your browser. Drag the slider above 100% to boost quiet audio, or below 100% to turn it down, then export. Nothing ever leaves your device.</p>
+    <p>The level is applied through a real gain node in the browser’s Web Audio API, the same mechanism Audio Edit uses for its own volume control, not just a metadata flag, so the change survives being played anywhere afterward. Pushing the level well above 100% can introduce clipping (a harsh, distorted sound) if the original audio was already close to its loudest point -- if that happens, try a smaller boost.</p>
+  </section>
+
+  <section class="about-section">
+    <p class="about-label">Frequently asked questions</p>
+    <details class="faq-item" open>
+      <summary>Why does boosting the volume a lot sound distorted?</summary>
+      <p>That’s clipping: if the original audio is already close to its loudest possible point, boosting it further pushes the waveform past what can be represented cleanly, producing a harsh, crackling sound. If you hear this, try a smaller boost, or use a limiter or normalization tool first.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Does this change the video quality?</summary>
+      <p>No. Only the audio is affected. The video re-renders frame by frame at its original resolution with no change to the picture itself; only the audio level going through it changes.</p>
+    </details>
+    <details class="faq-item">
+      <summary>Can I mute the video entirely?</summary>
+      <p>Yes. Drag the level slider all the way to 0%, then export. The video will keep an audio track, just silent.</p>
+    </details>
+    <details class="faq-item">
+      <summary>What file format will I get?</summary>
+      <p>Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used.</p>
+    </details>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<div class="wavy-rule" aria-hidden="true"></div>
+
+<footer class="site-footer" id="site-footer"></footer>
+
+<script src="../../shell.js?v=3"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-volume' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-volume' });
+  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Haven Toolbox Video Volume",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Any (runs in browser)",
+  "description": "Free online tool to turn a video's volume up or down, entirely in the browser with no uploads.",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does boosting the volume a lot sound distorted?",
+      "acceptedAnswer": { "@type": "Answer", "text": "That’s clipping: if the original audio is already close to its loudest possible point, boosting it further pushes the waveform past what can be represented cleanly, producing a harsh, crackling sound. If you hear this, try a smaller boost, or use a limiter or normalization tool first." }
+    },
+    {
+      "@type": "Question",
+      "name": "Does this change the video quality?",
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Only the audio is affected. The video re-renders frame by frame at its original resolution with no change to the picture itself; only the audio level going through it changes." }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I mute the video entirely?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Drag the level slider all the way to 0%, then export. The video will keep an audio track, just silent." }
+    },
+    {
+      "@type": "Question",
+      "name": "What file format will I get?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used." }
+    }
+  ]
+}
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const renderCanvas = document.getElementById('renderCanvas');
+  const rctx = renderCanvas.getContext('2d');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const volumeFieldset = document.getElementById('volumeFieldset');
+  const gainSlider = document.getElementById('gainSlider');
+  const gainOut = document.getElementById('gainOut');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+
+  gainSlider.addEventListener('input', () => { gainOut.textContent = gainSlider.value + '%'; });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      dropzone.style.display = 'none';
+      sourceVideo.classList.add('active');
+      videoControls.classList.add('active');
+      volumeFieldset.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = '';
+      Haven.setLocalBytes(file.size);
+    };
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    dropzone.style.display = 'flex';
+    volumeFieldset.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportBtn.disabled = true;
+    exportStatus.textContent = '';
+    fileInput.value = '';
+  });
+
+  // ---------- export ----------
+  // Can't reuse Haven.recordCanvasFromVideo as-is -- it passes the source
+  // video's own audio track straight through with no gain step. Volume
+  // needs a real Web Audio gain node in the path.
+  //
+  // Deliberately taps the audio via video.captureStream() -> createMediaStreamSource
+  // rather than createMediaElementSource(video) -- the latter permanently
+  // reroutes the ELEMENT's own audio output into the Web Audio graph the
+  // first time it's called, which would silently leave the live preview
+  // player mute for the rest of the page's life after the first export (a
+  // real bug caught before shipping, not just a style preference). Tapping
+  // a captured copy of the stream instead leaves the element's own audio
+  // routing untouched, the same "copy, don't claim" approach
+  // recordCanvasFromVideo already uses for plain passthrough elsewhere.
+  async function recordWithGain(video, canvas, ctx, gainValue){
+    const mimeType = Haven.pickVideoMimeType();
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const dest = audioCtx.createMediaStreamDestination();
+    const audioTracks = video.captureStream ? video.captureStream().getAudioTracks() : [];
+    if (audioTracks.length){
+      const tapStream = new MediaStream(audioTracks);
+      const source = audioCtx.createMediaStreamSource(tapStream);
+      const gainNode = audioCtx.createGain();
+      gainNode.gain.value = gainValue;
+      source.connect(gainNode).connect(dest);
+    }
+
+    const outStream = new MediaStream();
+    canvas.captureStream(30).getVideoTracks().forEach(t => outStream.addTrack(t));
+    dest.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
+
+    const recorder = new MediaRecorder(outStream, { mimeType });
+    const chunks = [];
+    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    const stopped = new Promise(res => { recorder.onstop = res; });
+
+    const wasMuted = video.muted;
+    video.muted = true;
+    video.currentTime = 0;
+    await new Promise(res => { video.onseeked = res; });
+
+    recorder.start();
+    await video.play();
+
+    await new Promise(resolveDraw => {
+      function tick(){
+        if (video.paused || video.ended){
+          video.pause();
+          resolveDraw();
+          return;
+        }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+    });
+
+    recorder.stop();
+    await stopped;
+    video.muted = wasMuted;
+    await audioCtx.close();
+
+    const blob = new Blob(chunks, { type: mimeType });
+    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+    return { blob, ext };
+  }
+
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportStatus.textContent = 'Rendering… this takes about as long as the clip.';
+
+    try {
+      renderCanvas.width = sourceVideo.videoWidth;
+      renderCanvas.height = sourceVideo.videoHeight;
+      const gainValue = parseInt(gainSlider.value, 10) / 100;
+
+      const { blob, ext } = await recordWithGain(sourceVideo, renderCanvas, rctx, gainValue);
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (volume ' + gainSlider.value + '%).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't export that video. Try a different file.";
+    } finally {
+      exportBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
