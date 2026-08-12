@@ -70,7 +70,7 @@
   <section class="about-section">
     <p class="about-label">About this tool</p>
     <p>Video Volume turns a clip’s audio up or down and re-renders the whole video with the new level baked in, right in your browser. Drag the slider above 100% to boost quiet audio, or below 100% to turn it down, then export. Nothing ever leaves your device.</p>
-    <p>The level is applied through a real gain node in the browser’s Web Audio API, the same mechanism Audio Edit uses for its own volume control, not just a metadata flag, so the change survives being played anywhere afterward. Pushing the level well above 100% can introduce clipping (a harsh, distorted sound) if the original audio was already close to its loudest point -- if that happens, try a smaller boost.</p>
+    <p>The level is applied through a real gain node in the browser’s Web Audio API, the same mechanism Audio Edit uses for its own volume control, not just a metadata flag, so the change survives being played anywhere afterward. Pushing the level well above 100% can introduce clipping (a harsh, distorted sound) if the original audio was already close to its loudest point. If that happens, try a smaller boost.</p>
   </section>
 
   <section class="about-section">
@@ -216,12 +216,12 @@
   });
 
   // ---------- export ----------
-  // Can't reuse Haven.recordCanvasFromVideo as-is -- it passes the source
+  // Can't reuse Haven.recordCanvasFromVideo as-is: it passes the source
   // video's own audio track straight through with no gain step. Volume
   // needs a real Web Audio gain node in the path.
   //
   // Deliberately taps the audio via video.captureStream() -> createMediaStreamSource
-  // rather than createMediaElementSource(video) -- the latter permanently
+  // rather than createMediaElementSource(video): the latter permanently
   // reroutes the ELEMENT's own audio output into the Web Audio graph the
   // first time it's called, which would silently leave the live preview
   // player mute for the rest of the page's life after the first export (a

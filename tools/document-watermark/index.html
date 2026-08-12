@@ -348,7 +348,7 @@
     };
     img.onload = () => {
       logoImg = img;
-      // Re-encode through canvas to a plain PNG once, up front -- lets
+      // Re-encode through canvas to a plain PNG once, up front: lets
       // pdf-lib embed it with embedPng regardless of the original format,
       // same "always re-encode as PNG" trick Document Convert uses.
       const c = document.createElement('canvas');
@@ -471,7 +471,7 @@
   // ---------- PDF-space placement math (drives the actual export) ----------
   // Same anchor logic as the canvas version, but PDF points have their
   // origin at the BOTTOM-left with Y increasing upward, the opposite of
-  // canvas's top-left/Y-down space -- top/bottom are swapped accordingly.
+  // canvas's top-left/Y-down space: top/bottom are swapped accordingly.
   function anchorPdf(anchor, boxW, boxH, pageW, pageH, pad){
     const x = anchor.includes('left') ? pad
       : anchor.includes('right') ? pageW - boxW - pad
@@ -484,7 +484,7 @@
 
   // Rotates each tile's grid position around the page center by `angle`,
   // drawing every tile at that rotated position with the same rotation
-  // applied to the tile itself -- equivalent to canvas's translate+rotate
+  // applied to the tile itself: equivalent to canvas's translate+rotate
   // approach, just decomposed since pdf-lib rotates around each draw call's
   // own x,y point rather than a shared transformed origin.
   function drawTiledPdf(drawFn, stampW, stampH, pageW, pageH){

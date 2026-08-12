@@ -162,7 +162,7 @@
   function updateSummary(){
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    // Merging needs 2+ files -- a single file has nothing to merge with.
+    // Merging needs 2+ files: a single file has nothing to merge with.
     downloadBtn.disabled = files.length < 2 || files.some(f => f.pageCount == null);
     resultPanel.classList.toggle('active', files.length > 0);
     if (files.length){

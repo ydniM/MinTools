@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../shell.css?v=3">
 <style>
   #previewAudio{display:none;}
-  /* Rows are clickable to preview -- same reasoning/pattern as Watermark's
+  /* Rows are clickable to preview: same reasoning/pattern as Watermark's
      own clickable file-row list. */
   #fileList .file-row{cursor:pointer;}
 </style>
@@ -203,7 +203,7 @@
   });
 
   // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert's encodeMp3 -- lamejs expects 16-bit PCM
+  // Same recipe as Audio Convert's encodeMp3: lamejs expects 16-bit PCM
   // fed through in 1152-sample chunks (one MP3 frame's worth).
   function floatTo16(data){
     const out = new Int16Array(data.length);
@@ -276,7 +276,7 @@
   function updateSummary(){
     clipCount.textContent = '(' + clips.length + ')';
     clearAllBtn.disabled = clips.length === 0;
-    // Merging needs 2+ clips -- a single clip has nothing to merge with.
+    // Merging needs 2+ clips: a single clip has nothing to merge with.
     downloadBtn.disabled = clips.length < 2 || clips.some(c => !c.buffer);
     if (clips.length){
       totalDuration.style.display = 'block';
@@ -342,7 +342,7 @@
     const ctx = ensureAudioCtx();
     // Pre-allocate slots in drop order so async decode timing can't
     // scramble it, same reasoning as image Merge. url is kept separately
-    // from the decoded buffer purely for playback preview -- decodeAudioData
+    // from the decoded buffer purely for playback preview: decodeAudioData
     // consumes the arrayBuffer but a plain object URL still plays fine in
     // an <audio> element regardless.
     const batch = files.map(file => ({ id: nextId++, name: file.name, size: file.size, url: URL.createObjectURL(file), buffer: null }));

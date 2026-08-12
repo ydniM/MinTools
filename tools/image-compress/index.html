@@ -149,7 +149,7 @@
 // Dependency-free indexed-PNG encoder (median-cut quantization +
 // hand-rolled PNG chunk assembly + native CompressionStream for
 // zlib-format deflate). This is what makes real PNG size reduction
-// possible client-side -- the browser's own canvas.toBlob('image/png')
+// possible client-side: the browser's own canvas.toBlob('image/png')
 // only ever writes full 32-bit truecolor PNGs with no palette mode.
 // ---------------------------------------------------------------
 const PngEncoder = (function(){
@@ -222,7 +222,7 @@ const PngEncoder = (function(){
       const cnt = box.colorList.length;
       return [Math.round(rSum/cnt), Math.round(gSum/cnt), Math.round(bSum/cnt), Math.round(aSum/cnt)];
     });
-    // Memoized nearest-palette lookup -- large photos have huge numbers of
+    // Memoized nearest-palette lookup: large photos have huge numbers of
     // near-duplicate colors, so caching on a coarsely-rounded key avoids
     // repeating the search millions of times.
     const cache = new Map();
@@ -384,7 +384,7 @@ const PngEncoder = (function(){
   formatSelect.addEventListener('change', reencode);
   qualitySlider.addEventListener('input', () => {
     qualityOut.textContent = qualitySlider.value + '%';
-    // Debounced -- PNG re-quantization is real work, no need to run it on
+    // Debounced: PNG re-quantization is real work, no need to run it on
     // every intermediate value while the slider is being dragged.
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(reencode, 200);

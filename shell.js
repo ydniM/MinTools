@@ -31,8 +31,8 @@ window.Haven = (function () {
   })();
 
   // Ordered alphabetically by name WITHIN each category, with a 6-color
-  // rainbow tint cycling from pink -- pink(319 deg) > peach(33) > lemon(48)
-  // > mint(155) > sky(200) > purple(285) -- CYCLING back to pink for the
+  // rainbow tint cycling from pink: pink(319 deg) > peach(33) > lemon(48)
+  // > mint(155) > sky(200) > purple(285): CYCLING back to pink for the
   // 7th tool in that category onward, rather than inventing a 7th/8th/etc.
   // tint. Pink leads the cycle (a deliberate choice, not hue-order default)
   // because it was judged to look best as the first color tools reach; the
@@ -40,13 +40,13 @@ window.Haven = (function () {
   // before, just starting from a different point around the wheel.
   // Tool-tint pairing was never meant to be permanent (redact isn't "the
   // pink one", transform is "the pink one" now, and next reshuffle it'll be
-  // someone else) -- it's recomputed from scratch, in alphabetical order,
+  // someone else): it's recomputed from scratch, in alphabetical order,
   // every time a tool is added *within its own category* (the cycle restarts
   // at pink per category, it does not carry across image/audio/video/document).
   // `category` drives both the homepage's grouped sections and this
-  // per-category tint cycle -- when adding a tool, re-sort just that
+  // per-category tint cycle: when adding a tool, re-sort just that
   // category's entries alphabetically first, THEN reassign tint = the
-  // 6-color cycle by position within that category -- don't just append a
+  // 6-color cycle by position within that category: don't just append a
   // new entry with a guessed tint.
   const TOOLS = [
     { id: 'image-adjust',    name: 'Image Adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust', tint: 'pink', category: 'image' },
@@ -83,7 +83,7 @@ window.Haven = (function () {
     { id: 'document-watermark', name: 'Document Watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', tint: 'purple', category: 'document' }
   ];
 
-  // Homepage category order + the label each renders under -- audio/video
+  // Homepage category order + the label each renders under: audio/video
   // sections just won't render at all until TOOLS has an entry for them.
   const CATEGORIES = [
     { id: 'image', label: 'Image Tools' },
@@ -124,12 +124,12 @@ window.Haven = (function () {
   }
 
   // root = './' on index.html, '../' (or deeper) on other pages. The
-  // wordmark is intentionally not an <h1> -- each page has exactly one
+  // wordmark is intentionally not an <h1>: each page has exactly one
   // real <h1>, its own title. Pass either `tagline` (a literal string) or
   // `activeId` (looked up in TOOLS) so the tagline can't drift out of
   // sync with the matching nav card.
   function renderHeader(el, { root, tagline, activeId }) {
-    // Skip link -- first focusable element on the page, so keyboard/
+    // Skip link: first focusable element on the page, so keyboard/
     // screen-reader users can jump straight past the header (wordmark +
     // stat readouts) to <main> instead of tabbing through it every load.
     // Hidden off-screen until focused (see .skip-link in shell.css).
@@ -159,9 +159,9 @@ window.Haven = (function () {
 
   // Renders TOOLS grouped into their category sections (Image/Audio/Video),
   // each its own `.tool-category` with an `.other-tools-label`-styled `<h2>`
-  // above a `.nav-grid`. Used by BOTH the homepage (no `activeId` -- shows
+  // above a `.nav-grid`. Used by BOTH the homepage (no `activeId`: shows
   // every tool, plain "Image tools"/"Audio tools"/"Video tools" labels) and
-  // every tool page's own footer (`activeId` given -- excludes that tool
+  // every tool page's own footer (`activeId` given: excludes that tool
   // and labels its own category "Other Image Tools" etc., since that
   // section no longer holds the full set). Replaces what used to be two
   // near-identical category-grouping blocks (index.html's own inline
@@ -173,8 +173,8 @@ window.Haven = (function () {
     const activeTool = activeId ? TOOLS.find(t => t.id === activeId) : null;
     const activeCategory = activeTool ? activeTool.category : null;
 
-    // On a tool page, its own category leads (as "Other X tools") --
-    // the most relevant tools should be the first thing below the fold,
+    // On a tool page, its own category leads (as "Other X tools").
+    // The most relevant tools should be the first thing below the fold,
     // not buried after every other category. The homepage (no activeId)
     // keeps the plain Image/Audio/Video order since nothing there is
     // "more relevant" than anything else.
@@ -202,7 +202,7 @@ window.Haven = (function () {
     }).join('');
   }
 
-  // Hand-rolled 16-bit PCM WAV encoder for a decoded AudioBuffer -- shared
+  // Hand-rolled 16-bit PCM WAV encoder for a decoded AudioBuffer: shared
   // by Audio Editor and Audio Convert (identical logic, was duplicated
   // before this). No library needed: WAV's format is simple enough to
   // write directly, same reasoning as compress's own hand-rolled PNG
@@ -248,7 +248,7 @@ window.Haven = (function () {
   }
 
   // Picks the best video MIME type this browser's MediaRecorder actually
-  // supports -- tries MP4 first (some browsers, e.g. Safari, can record it
+  // supports: tries MP4 first (some browsers, e.g. Safari, can record it
   // directly), falls back to WebM (Chrome/Firefox). Shared by every
   // canvas-re-render video tool (Trim/Transform/Adjust/Watermark) so they
   // all get whichever format is actually best for the visitor's browser,
@@ -265,7 +265,7 @@ window.Haven = (function () {
   }
 
   // Shared "re-render a video frame-by-frame through a canvas, record the
-  // result" pipeline -- was identical logic in Video Trim before this,
+  // result" pipeline: was identical logic in Video Trim before this,
   // Transform/Adjust/Watermark all need the exact same thing with only
   // their own per-frame drawing differing. No ffmpeg.wasm-scale dependency
   // needed for straight re-encodes like this: canvas.captureStream() +
@@ -275,7 +275,7 @@ window.Haven = (function () {
   //
   // Preserves the source video's own audio track untouched by combining
   // canvas.captureStream()'s video track with video.captureStream()'s
-  // audio track into one output stream -- confirmed with a real audio
+  // audio track into one output stream: confirmed with a real audio
   // track end-to-end (decoded byte count > 0 in the exported file) during
   // Video Trim's own testing, not assumed to work.
   //
@@ -335,7 +335,7 @@ window.Haven = (function () {
 
   // Shared playback bar for tools whose live preview must stay canvas-based
   // (crop-drag, rotate/flip, watermark stamping all need the actual pixels
-  // a scriptable <video> can be redrawn from -- a real <video controls>
+  // a scriptable <video> can be redrawn from: a real <video controls>
   // element can't have its frames intercepted and re-drawn with an
   // overlay/transform without either losing the interaction or risking the
   // live preview no longer matching what gets exported). Reused across
@@ -424,7 +424,7 @@ window.Haven = (function () {
     if (el) el.textContent = formatBytes(n);
   }
 
-  // Shared dropzone wiring (click/keyboard/drag/drop) -- was duplicated
+  // Shared dropzone wiring (click/keyboard/drag/drop): was duplicated
   // boilerplate in every tool page before this. onFiles always receives
   // the raw FileList; single-file tools just read files[0]. Resets
   // fileInput after every change so re-picking the same file still fires
@@ -447,16 +447,16 @@ window.Haven = (function () {
     });
   }
 
-  // Shared undo/redo history for a tool's main canvas -- was duplicated
+  // Shared undo/redo history for a tool's main canvas: was duplicated
   // near-identically across redact, transform, adjust, and watermark (each
   // with its own history array, historyIndex, MAX_HISTORY, commit/restore,
   // and backBtn/forwardBtn wiring) before this. Snapshots are always
   // {width, height, data}, even for tools whose canvas never actually
-  // resizes (redact/adjust/watermark) -- harmless there, and required for
+  // resizes (redact/adjust/watermark): harmless there, and required for
   // transform (crop/resize/rotate all change canvas dimensions).
   //
   // onRestore(entry) covers whatever a specific tool needs to re-sync after
-  // an undo/redo/reset lands a snapshot back onto the canvas -- transform's
+  // an undo/redo/reset lands a snapshot back onto the canvas: transform's
   // pendingCrop/overlay-size/dims-readout, adjust's sourceCanvas/sliders,
   // watermark's sourceCanvas. That's the part that was never actually
   // identical between tools, so it stays outside this helper as a callback
@@ -485,7 +485,7 @@ window.Haven = (function () {
       if (onRestore) onRestore(entry);
     }
 
-    // Call once an image is loaded -- seeds history with the starting state.
+    // Call once an image is loaded: seeds history with the starting state.
     function init() {
       history = [snapshot()];
       historyIndex = 0;
@@ -515,7 +515,7 @@ window.Haven = (function () {
       updateButtons();
     }
 
-    // Collapses back to just the first entry and restores it -- what
+    // Collapses back to just the first entry and restores it: what
     // Transform/Adjust/Watermark's "Reset image" button does. Redact's own
     // Reset works differently (repaints the original, then commits a fresh
     // entry on top of the existing chain instead of discarding it) and
@@ -544,7 +544,7 @@ window.Haven = (function () {
       return historyIndex < history.length - 1;
     }
 
-    // Call from "Choose new image" -- only touches the history array/button
+    // Call from "Choose new image": only touches the history array/button
     // state, not any tool-specific state (pendingCrop, sourceCanvas, slider
     // values, etc.), which each tool page still resets itself.
     function clear() {
@@ -559,8 +559,8 @@ window.Haven = (function () {
     return { commit, init, back, forward, resetToFirst, first, current, canUndo, canRedo, clear, updateButtons };
   }
 
-  // Warns before leaving the page if isDirty() is true at that moment --
-  // isDirty is checked live on every unload attempt, not just wired once,
+  // Warns before leaving the page if isDirty() is true at that moment.
+  // IsDirty is checked live on every unload attempt, not just wired once,
   // so a tool can flip from dirty to clean (e.g. right after a download)
   // without needing to re-register anything.
   function warnBeforeUnload(isDirty) {
@@ -605,7 +605,7 @@ window.Haven = (function () {
   // Footer link row (about/privacy/terms), shared so the links can't
   // drift between pages. Marks whichever link matches the current page
   // with aria-current="page" (and its own visual treatment in shell.css)
-  // so it's clear at a glance -- and to a screen reader -- which of the
+  // so it's clear at a glance, and to a screen reader, which of the
   // three you're already on.
   function renderSiteFooter(el, { root }) {
     const year = new Date().getFullYear();
@@ -624,7 +624,7 @@ window.Haven = (function () {
   }
 
   // Builds the contact mailto link at runtime instead of printing a plain
-  // "user@domain" in the page's own HTML source -- defeats the simple
+  // "user@domain" in the page's own HTML source: defeats the simple
   // regex/text scrapers most spam bots use, without needing any real
   // server-side masking. The address is stored reversed so it doesn't
   // appear verbatim in this file either.

@@ -176,7 +176,7 @@
 
   let hasAudio = false;
   let originalName = 'audio';
-  let audioBuffer = null;    // decoded original -- never mutated
+  let audioBuffer = null;    // decoded original: never mutated
   let reversedBuffer = null; // lazily-built reversed copy, cached until a new file loads
   let audioCtx = null;
   let speed = 1;
@@ -220,8 +220,8 @@
   });
 
   // ---------- render pipeline (shared by preview + export) ----------
-  // Same "one graph, two destinations" shape as Audio Edit's buildGraph --
-  // a live AudioContext plays it for preview, an OfflineAudioContext
+  // Same "one graph, two destinations" shape as Audio Edit's buildGraph.
+  // A live AudioContext plays it for preview, an OfflineAudioContext
   // renders it to a real buffer for export, guaranteeing preview matches
   // the download exactly.
   function buildGraph(ctx){

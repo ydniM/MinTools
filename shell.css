@@ -1,5 +1,5 @@
 /* Self-hosted so no font request ever leaves the browser. Only 400 and
-   600 exist -- the only weights used anywhere on the site. */
+   600 exist: the only weights used anywhere on the site. */
 @font-face{
   font-family:'IBM Plex Mono';
   font-style:normal;
@@ -16,7 +16,7 @@
 }
 
 :root{
-  /* No dark theme built -- this tells the browser not to guess, so native
+  /* No dark theme built: this tells the browser not to guess, so native
      form controls (select dropdowns, scrollbar on OSes where it draws one)
      render with light-appropriate defaults instead of possibly clashing
      dark ones under a dark OS/browser preference. */
@@ -60,8 +60,8 @@
   /* RGB of --pink-text, for the dropzone's transparent drag-over wash. */
   --pink-text-rgb:126,27,94;
   --gradient-rainbow:linear-gradient(120deg,var(--pink-soft) 0%,var(--border-color) 30%,var(--sky-soft) 65%,#6BEFC2 100%);
-  /* Colors buttons, cards, sliders, selects, and dropzones on hover --
-     not just headings, despite the name. Tuned for 4.62:1 contrast
+  /* Colors buttons, cards, sliders, selects, and dropzones on hover.
+     Not just headings, despite the name. Tuned for 4.62:1 contrast
      against the page background. */
   --accent:#7D55E7;
   /* Matches --pink-soft, so every hard-offset text-shadow on the site
@@ -69,7 +69,7 @@
   --shadow-color:var(--pink-soft);
   /* The one hard-offset text-shadow recipe shared by every heading-style element. */
   --text-shadow:1px 1px 0 var(--shadow-color);
-  /* --font-display and --font-body both alias --font-mono -- kept as
+  /* --font-display and --font-body both alias --font-mono: kept as
      separate names since call sites read as "heading" vs "body copy"
      even though the value is the same. */
   --font-mono:'IBM Plex Mono',monospace;
@@ -143,13 +143,13 @@ body{
   min-height:100vh;
 }
 /* Custom text-highlight, replacing the browser default. Reuses the
-   pink-soft/pink-text pair from .mode-btn.active -- verified at
+   pink-soft/pink-text pair from .mode-btn.active: verified at
    5.1:1 contrast. */
 ::selection{background:var(--pink-soft);color:var(--pink-text);}
 ::-moz-selection{background:var(--pink-soft);color:var(--pink-text);}
 a{color:var(--link-color);text-decoration:none;}
 /* Browsers default <code> to their own generic monospace, not whatever
-   font-family the surrounding text inherited -- without this it renders
+   font-family the surrounding text inherited: without this it renders
    in a visibly different mono face than the rest of the page's Plex Mono. */
 code{font-family:inherit;}
 a:hover, a:focus-visible{text-decoration:underline;}
@@ -205,7 +205,7 @@ input[type=checkbox]:focus-visible,
 
 header.shell-header{
   border-bottom:none;
-  /* No backdrop-filter (blurs text on HiDPI) -- opacity alone gives the
+  /* No backdrop-filter (blurs text on HiDPI): opacity alone gives the
      frosted-glass look. */
   background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.88), rgba(var(--surface-cool-rgb),0.88));
   position:sticky;
@@ -235,19 +235,19 @@ header.shell-header::after{
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z' fill='white'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
   pointer-events:none;
 }
-/* baseline, not center -- keeps "haven" and the tagline sitting on
+/* baseline, not center: keeps "haven" and the tagline sitting on
    the same visual line despite their very different font sizes. */
 .wordmark{display:flex;align-items:baseline;gap:14px;}
 .wordmark a{color:inherit;}
 /* Beats the generic a:hover underline rule so the wordmark's own
    wavy-mask underline (below) doesn't get a second plain one stacked on it. */
 .wordmark a:hover, .wordmark a:focus-visible{text-decoration:none;}
-/* Underline is a mask, not text-decoration -- native text-decoration can't
+/* Underline is a mask, not text-decoration: native text-decoration can't
    draw the wavy shape used site-wide (.footer-links a shares this same
    mask recipe), so this paints one flat wavy shape on the link's own box
    instead. Was also load-bearing for two-color text back when the
    wordmark read "loopback" (text-decoration-color isn't inherited by
-   descendants) -- no longer strictly needed now that "haven" is a single
+   descendants): no longer strictly needed now that "haven" is a single
    color, but kept for the wavy-shape reason alone. */
 .wordmark .site-name{
   font-family:var(--font-display);
@@ -257,7 +257,7 @@ header.shell-header::after{
   color:var(--accent);
   text-shadow:var(--text-shadow);
 }
-/* Terminal-prompt cursor -- a sharp on/off blink (step-end), not a smooth
+/* Terminal-prompt cursor: a sharp on/off blink (step-end), not a smooth
    fade, so it reads as a blinking text cursor rather than a pulsing dot
    (see .readout .stat-sent::before for that other, deliberately different
    pulse). */
@@ -265,7 +265,7 @@ header.shell-header::after{
   0%, 49%{opacity:1;}
   50%, 100%{opacity:0;}
 }
-/* Tightens the gap after the prompt chevron -- the glyph itself is a
+/* Tightens the gap after the prompt chevron: the glyph itself is a
    hollow shape, not a solid letterform, so a literal monospace space
    after it reads wider than the same space does between two letters.
    Pulls the following text in without touching the actual space
@@ -329,7 +329,7 @@ header.shell-header::after{
 main{
   max-width:var(--content-width);
   margin:0 auto;
-  /* padding-bottom:0 -- whatever follows </main> supplies its own top
+  /* padding-bottom:0: whatever follows </main> supplies its own top
      spacing (.wavy-rule or section.other-tools); a bottom padding here
      would double up with it. */
   padding:32px 32px 0;
@@ -341,7 +341,7 @@ main.tool-main{
   display:grid;
   grid-template-columns:240px 1fr;
   gap:28px;
-  /* Same corrected value as .hero, and for the same reason -- see .hero's
+  /* Same corrected value as .hero, and for the same reason. See .hero's
      own comment below for how the true 28px gap was measured. */
   margin-top:6.45px;
 }
@@ -357,15 +357,15 @@ main.tool-main .about-section{
 @media (max-width:800px){
   main.tool-main{grid-template-columns:1fr;}
   /* Stacked single-column, .toolbar (controls) would otherwise land above
-     .preview-area (the dropzone) just because it's first in the HTML --
-     fine side-by-side on desktop, but on mobile it buries the actual
+     .preview-area (the dropzone) just because it's first in the HTML.
+     Fine side-by-side on desktop, but on mobile it buries the actual
      "drop your image here" prompt below a wall of controls that are all
      disabled until a file is loaded. order swaps the visual stack without
      touching the DOM or desktop's grid-template-columns layout above. */
   main.tool-main > .preview-area{order:-1;}
   main.tool-main > .toolbar{order:0;}
   /* Stack wordmark and readout as full-width rows instead of sharing
-     one -- prevents the tagline from being squeezed into a tall stack
+     one: prevents the tagline from being squeezed into a tall stack
      of short wrapped lines. */
   header.shell-header{
     flex-direction:column;
@@ -402,7 +402,7 @@ main.tool-main .about-section{
   gap:20px;
 }
 /* fieldset/legend for choice-button groups (Effect/Shape in redact,
-   Direction/Border in merge) -- the correct pairing for a labeled
+   Direction/Border in merge): the correct pairing for a labeled
    group of mutually-exclusive controls. min-width:0 works around
    fieldset's default min-width:min-content in flex/grid layouts
    (unlike a plain div, whose default is 0). */
@@ -437,7 +437,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   transform:var(--hover-lift);
   box-shadow:var(--shadow-pop);
 }
-/* Same muted look as every other disabled control -- was missing here since
+/* Same muted look as every other disabled control: was missing here since
    no mode-btn group had ever actually been disabled before Watermark's
    Placement fieldset (mode selection elsewhere, like redact's Effect/Shape
    or Watermark's own Text/Image, stays choosable pre-content). */
@@ -449,22 +449,22 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 /* Shared small icon for mode-btn rows (shape/direction pickers). */
 .shape-icon{width:14px;height:14px;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
 .shape-icon svg{width:100%;height:100%;}
-/* Shared row of icon-only buttons for undo/redo -- was duplicated
+/* Shared row of icon-only buttons for undo/redo: was duplicated
    identically in redact's and transform's local <style> blocks. */
 .history-row{display:flex;gap:8px;}
 .history-row .btn{flex:1;}
 .history-row .shape-icon{width:18px;height:18px;margin:0 auto;}
-/* Shared choice-button list (Effect/Shape/Direction/Border/Crop-ratio) --
-   was an identical inline style repeated on 5 separate elements across 3
+/* Shared choice-button list (Effect/Shape/Direction/Border/Crop-ratio).
+   Was an identical inline style repeated on 5 separate elements across 3
    tool pages, at gap:6px, while .actions/.history-row (the same kind of
-   button stack, conceptually) used gap:8px -- same pattern, inconsistent
+   button stack, conceptually) used gap:8px: same pattern, inconsistent
    size. Unified to 8px here instead of guessing which value to keep. */
 .modes{margin-top:10px;display:flex;flex-direction:column;gap:8px;}
-/* Shared 3x3 quick-position grid -- was transform-local (`.crop-position-grid`)
+/* Shared 3x3 quick-position grid: was transform-local (`.crop-position-grid`)
    until Watermark needed an identical 9-anchor placement picker. 1fr columns
    stretch full-width like every other button group on the page; content-based
    padding (not aspect-ratio/a fixed size) keeps the height modest while the
-   width still stretches to fill -- see CLAUDE.md for why the two aren't both
+   width still stretches to fill. See CLAUDE.md for why the two aren't both
    achievable at once here. */
 .position-grid{
   display:grid;grid-template-columns:repeat(3,1fr);gap:8px;
@@ -472,12 +472,12 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 }
 .position-grid .btn{padding:8px;display:flex;align-items:center;justify-content:center;}
 /* Only needed by Watermark (position is a persisted choice that stays
-   selected and drives the live preview) -- Transform's own position-grid
+   selected and drives the live preview): Transform's own position-grid
    use is a one-shot placement action with nothing to keep "selected", so
    it never sets this class. Same active look as .mode-btn.active. */
 .position-grid .btn.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
 .position-grid .btn.active:hover, .position-grid .btn.active:focus-visible{border-color:var(--pink-vivid);}
-/* Shared by Image/Video Transform's Crop fieldset -- .ratio-row pairs a
+/* Shared by Image/Video Transform's Crop fieldset: .ratio-row pairs a
    ratio preset with its own portrait-orientation toggle button; .lock-row
    is the Resize fieldset's lock-aspect-ratio checkbox row. Was duplicated
    identically in both tools' local <style> blocks. */
@@ -486,7 +486,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);
   margin-top:6px;
   /* Text alone renders this row at 22px tall, under WCAG 2.5.8's 24px
-     touch-target minimum -- the checkbox's own real hit target is this
+     touch-target minimum: the checkbox's own real hit target is this
      whole label (see the lock-row markup), not just the 16px box. */
   min-height:24px;
 }
@@ -511,7 +511,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   background:var(--border-color);
   cursor:pointer;
 }
-/* Was missing entirely -- a fully custom-styled range input (track/thumb
+/* Was missing entirely: a fully custom-styled range input (track/thumb
    both rebuilt from scratch above) doesn't get any native disabled look for
    free, so without this a disabled slider looked identical to a working
    one. Same recipe as every other disabled field on the site. */
@@ -572,21 +572,21 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   transform:var(--hover-lift);
   box-shadow:var(--shadow-pop);
 }
-/* Same muted look as a disabled button -- was missing, so a disabled
+/* Same muted look as a disabled button: was missing, so a disabled
    field looked identical to an enabled one with nothing to signal why
    clicking/typing did nothing. */
 .field select:disabled{opacity:0.4;cursor:not-allowed;}
-/* Best-effort only -- the open <select> popup's highlight color is
+/* Best-effort only: the open <select> popup's highlight color is
    OS-drawn chrome that CSS can't fully override. */
 .field select option{
   background:var(--panel-bg-solid);
   color:var(--text-color);
 }
-/* Same recipe as .field select -- was missing entirely, so number inputs
+/* Same recipe as .field select: was missing entirely, so number inputs
    fell back to the browser's raw default border/focus ring (a jarring
    orange outline next to this site's purple palette). Shared with
    type=text (Watermark's text field) since both are plain boxed text
-   entry -- only the number-specific bits (spin buttons, textfield
+   entry: only the number-specific bits (spin buttons, textfield
    appearance) stay scoped to type=number alone, below. */
 .field input[type=number], .field input[type=text]{
   background:var(--panel-bg-solid);
@@ -601,7 +601,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   /* Was implicitly full-width before via .field's own flex-stretch (the
      input used to be .field's direct child). Now that .stepper-input
      (a plain, non-flex div) sits in between, the input reverts to its own
-     intrinsic default width unless told otherwise -- which overflowed
+     intrinsic default width unless told otherwise, which overflowed
      past the narrow 240px toolbar column on desktop once flanked by two
      36px stepper buttons. */
   width:100%;
@@ -617,17 +617,17 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   transform:var(--hover-lift);
   box-shadow:var(--shadow-pop);
 }
-/* Same muted look as a disabled button -- was missing, so a disabled
+/* Same muted look as a disabled button: was missing, so a disabled
    field looked identical to an enabled one with nothing to signal why
    clicking/typing did nothing. */
 .field input[type=number]:disabled, .field input[type=text]:disabled{opacity:0.4;cursor:not-allowed;}
-/* Same purple as every border on the site, at full opacity -- not the
+/* Same purple as every border on the site, at full opacity, not the
    browser's default plain grey placeholder text. --text-color at reduced
    opacity (the first thing tried here) read as too washed-out/light. */
 .field input[type=number]::placeholder, .field input[type=text]::placeholder{
   color:var(--border-color);
 }
-/* Hides the native up/down spin buttons -- their arrow glyph is
+/* Hides the native up/down spin buttons: their arrow glyph is
    OS-drawn chrome that CSS can't recolor to match the site palette (only
    .field select's own OS-drawn dropdown highlight has this same limit).
    Typing a value directly, or the keyboard's own up/down arrow keys,
@@ -639,7 +639,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   margin:0;
 }
 /* Native color swatch, just given the same border/radius/hover treatment
-   as every other field -- unlike the checkbox/spin-button/select-popup
+   as every other field: unlike the checkbox/spin-button/select-popup
    cases above, the swatch square itself doesn't need to be hidden and
    rebuilt, since its only "OS chrome" is the color it displays, which is
    already whatever the user picked. */
@@ -663,7 +663,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 .field input[type=color]::-webkit-color-swatch{border:none;border-radius:calc(var(--radius) - 2px);}
 .field input[type=color]::-moz-color-swatch{border:none;border-radius:calc(var(--radius) - 2px);}
 /* "px" (or any unit) painted on top of a number input, not typed into its
-   value -- type=number can't hold non-numeric characters, so this is the
+   value: type=number can't hold non-numeric characters, so this is the
    only way to show a unit without switching to a plain text input and
    losing numeric validation/keyboard behavior. Extra padding-right on the
    input leaves room so the suffix never overlaps a typed number. */
@@ -680,11 +680,11 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   pointer-events:none;
 }
 /* The suffix is a sibling, not part of the input itself, so :disabled's
-   opacity on the input doesn't reach it automatically -- needs its own
+   opacity on the input doesn't reach it automatically: needs its own
    rule to grey out at the same time. */
 .field-unit input[type=number]:disabled + .unit-suffix{opacity:0.4;}
-/* Custom +/- buttons standing in for the native spin arrows hidden above --
-   same "OS-drawn chrome can't be recolored, so hide it and rebuild it
+/* Custom +/- buttons standing in for the native spin arrows hidden above.
+   Same "OS-drawn chrome can't be recolored, so hide it and rebuild it
    ourselves" move already used for the checkbox. Bigger and easier to hit
    than the native spinner's tiny arrows, especially with a finger on
    mobile. .stepper-input takes over .field-unit's role (relative
@@ -746,7 +746,7 @@ input[type=checkbox]:checked::after{
    to system ones, which would otherwise make checked and unchecked read as
    the same box (the pink background/border difference above disappears).
    This doesn't opt out of forced-colors (that's the actual accessibility
-   anti-pattern, via forced-color-adjust:none) -- it adapts to it, using the
+   anti-pattern, via forced-color-adjust:none): it adapts to it, using the
    same Highlight/HighlightText system-color keywords native checkboxes
    themselves use to mark a selected state under this mode. */
 @media (forced-colors: active){
@@ -793,7 +793,7 @@ input[type=checkbox]:checked::after{
   box-shadow:var(--shadow-panel);
   padding:20px;
   display:flex;
-  /* center, not flex-start -- this is a grid item that often has extra
+  /* center, not flex-start: this is a grid item that often has extra
      vertical space next to a small image; this uses it instead of
      leaving it all below a top-pinned image. */
   align-items:center;
@@ -842,27 +842,27 @@ input[type=checkbox]:checked::after{
 input[type=file]{display:none;}
 
 #canvasWrap{display:none;max-width:100%;line-height:0;}
-/* text-align:center -- canvasStack is inline-block, so a wide
+/* text-align:center: canvasStack is inline-block, so a wide
    canvasWrap would otherwise leave a small canvas left-aligned inside it. */
 #canvasWrap.active{display:block;flex:1 1 420px;min-width:0;max-width:600px;margin:0 auto;text-align:center;}
 /* Opt-in override for tools with no side result/stats panel next to the
-   canvas (redact, adjust, watermark) -- without a panel competing for
+   canvas (redact, adjust, watermark): without a panel competing for
    space, the 600px cap above just left a large, pointless gap around a
    large source image. Tools that DO have a side panel (compress, convert,
    transform) keep the cap so the panel has room. */
 #canvasWrap.active.wide{max-width:100%;flex:1 1 auto;}
-/* margin:auto, not text-align -- canvas is a block-level replaced
+/* margin:auto, not text-align: canvas is a block-level replaced
    element, so text-align on an ancestor has no effect on it. */
 canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(--radius);}
 /* Shared by every tool with an interactive canvas overlay (redact's brush
-   preview, transform's crop selection) -- was duplicated identically in
+   preview, transform's crop selection): was duplicated identically in
    both pages' local <style> blocks before this. */
 #canvasStack{position:relative;display:inline-block;line-height:0;}
 #overlay{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;border-radius:var(--radius);}
 .hint-text{font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);margin:0;}
 
 .result-panel{width:100%;display:none;flex-direction:column;gap:16px;}
-/* flex-shrink:1 + max-width, not a fixed width -- lets this shrink on
+/* flex-shrink:1 + max-width, not a fixed width: lets this shrink on
    narrow phones instead of overflowing .preview-area's padding. */
 .result-panel.active{display:flex;flex:1 1 240px;max-width:240px;}
 .stat-row{
@@ -876,7 +876,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 }
 .stat-row .stat-value{color:#361B7E;background:linear-gradient(135deg, rgba(200,180,255,0.3), rgba(165,140,255,0.3));border-color:var(--accent);}
 .stat-row .stat-value.good{color:var(--mint-text);background:linear-gradient(135deg, rgba(140,230,190,0.4), rgba(90,215,160,0.4));border-color:var(--mint-vivid);}
-/* ul/li, not div -- a genuine reorderable list. Margin is reset on all
+/* ul/li, not div: a genuine reorderable list. Margin is reset on all
    sides (not just top) since <ul>'s UA default margin:1em 0 showed as
    a gap under "Images (0)" once the list was empty. */
 .file-list{
@@ -904,12 +904,12 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 .file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
 /* Only needed by Watermark's image list (each row is a selectable "which
    image am I editing" choice, unlike Merge's file-row which has no concept
-   of a currently-active item) -- same active look as .mode-btn.active. */
+   of a currently-active item): same active look as .mode-btn.active. */
 .file-row.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
 
-/* The up/down/remove icon buttons in a .file-row (image/video/audio Merge) --
-   was duplicated identically across all three tools' local <style> blocks.
-   24px, not the original 22px -- WCAG 2.5.8's touch-target minimum. */
+/* The up/down/remove icon buttons in a .file-row (image/video/audio Merge).
+   Was duplicated identically across all three tools' local <style> blocks.
+   24px, not the original 22px: WCAG 2.5.8's touch-target minimum. */
 .thumb-btn{
   width:24px;height:24px;
   border:var(--border-default);
@@ -929,11 +929,11 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 .thumb{width:28px;height:28px;border-radius:var(--radius);object-fit:cover;flex-shrink:0;border:var(--border-default);}
 
 /* Stand-in for .thumb when a file-row's item has no real visual frame to
-   show (Audio Merge's clips, Document Merge's PDFs) -- a generic glyph
+   show (Audio Merge's clips, Document Merge's PDFs): a generic glyph
    icon instead of a thumbnail. */
 .clip-icon{width:28px;height:28px;border-radius:var(--radius);flex-shrink:0;border:var(--border-default);display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--panel-bg-solid);}
 
-/* Grid of PDF page thumbnails -- shared by Document Organize and Document
+/* Grid of PDF page thumbnails: shared by Document Organize and Document
    Convert, both of which render one card per page. Organize-only bits
    (.removed/.selected state, the multi-button action row) stay in that
    tool's own local <style>. */
@@ -960,7 +960,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 /* Custom playback bar shared by every video tool whose live preview has to
    stay canvas-based (crop-drag, rotate/flip, watermark stamping all need
    the exact pixels a real <video controls> element won't let scripts
-   redraw) -- a genuine native video player isn't achievable for those
+   redraw): a genuine native video player isn't achievable for those
    without either breaking the interaction or risking the preview no longer
    matching the exported file, so this is the one playback UI reused across
    Video Adjust/Transform/Watermark instead of each tool's own bare
@@ -992,7 +992,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 .video-controls .control-btn:hover, .video-controls .control-btn:focus-visible{border-color:var(--accent);color:var(--link-color);}
 .video-controls .control-btn:focus-visible{outline:none;}
 .video-controls .video-time{font-family:var(--font-mono);font-size:var(--font-size-small);color:var(--text-color);white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums;}
-/* flex-basis (not width) used here on purpose -- the shared
+/* flex-basis (not width) used here on purpose: the shared
    ".video-controls input[type=range]{width:100%}" rule above is
    accidentally MORE specific than a plain ".video-controls .volume-slider"
    class selector ([type=range] counts as a specificity point same as a
@@ -1004,8 +1004,8 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 .video-controls .volume-slider{flex:0 0 70px;}
 /* On a narrow phone, the two 32px buttons + time label + 70px volume
    slider leave no room at all for the scrubber (it was measured
-   collapsing to 0px width, fully unusable, on a 375px viewport) --
-   hiding the volume slider frees enough space to keep it draggable.
+   collapsing to 0px width, fully unusable, on a 375px viewport).
+   Hiding the volume slider frees enough space to keep it draggable.
    Mute stays reachable via the mute button; phones already have a
    hardware volume control. */
 @media (max-width:480px){
@@ -1013,10 +1013,10 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 }
 
 /* Hides the raw decode-only source video for tools whose live preview
-   draws through a canvas instead (Adjust/Transform/Watermark/Merge) --
-   was duplicated identically across each one's own local <style> block. */
+   draws through a canvas instead (Adjust/Transform/Watermark/Merge).
+   Was duplicated identically across each one's own local <style> block. */
 #sourceVideo{display:none;}
-/* The toggleable bordered preview box shown once a file loads -- shared
+/* The toggleable bordered preview box shown once a file loads: shared
    by every canvas-preview video tool, plus Merge's own <video> preview
    (#previewVideo), which used the identical recipe a second time. */
 #previewCanvas, #previewVideo{
@@ -1026,10 +1026,10 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   border-radius:var(--radius);
 }
 #previewCanvas.active, #previewVideo.active{display:block;}
-/* Shared start/end or current/duration time display -- was duplicated
+/* Shared start/end or current/duration time display: was duplicated
    across Audio Edit, Video Trim, and Video GIF's own local <style>
    blocks (Audio Edit's copy was missing tabular-nums, unlike the other
-   two -- fixed by consolidating on the more complete version). */
+   two: fixed by consolidating on the more complete version). */
 .time-readout{
   display:flex;
   justify-content:space-between;
@@ -1054,20 +1054,20 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
 .faq-item summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px;}
 .faq-item p{margin:10px 0 0;font-size:var(--font-size-small);color:var(--text-color);}
 
-/* Tiled SVG wave divider -- border-style has no "wavy" option. Color is
+/* Tiled SVG wave divider: border-style has no "wavy" option. Color is
    hardcoded to match --border-color, since custom properties can't be
    read inside a data-URI SVG. */
 .wavy-rule{
   height:12px;
   width:240px;
-  /* 26px, not 28px -- the visible stroke sits ~2px inset from the tile
+  /* 26px, not 28px: the visible stroke sits ~2px inset from the tile
      edge, so this nets out to the same true 28px gap used everywhere else. */
   margin:26px auto;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='12' viewBox='0 0 28 12'%3E%3Cpath d='M0 6 Q7 0 14 6 T28 6' stroke='%23B79CFF' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
   background-repeat:repeat-x;
 }
 /* Zeroed out since .other-tools already carries its own bottom
-   padding -- avoids doubling the gap. */
+   padding: avoids doubling the gap. */
 section.other-tools + .wavy-rule{margin:0 auto 18px;}
 
 section.other-tools{
@@ -1083,7 +1083,7 @@ footer.site-footer{
   margin:0 auto;
   padding:0 32px 40px;
 }
-/* Scoped to the tool-page footer chain only -- homepage/legal pages
+/* Scoped to the tool-page footer chain only: homepage/legal pages
    already get their full 28px from .wavy-rule's own margin. */
 section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 .footer-links{
@@ -1100,7 +1100,7 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   position:relative;
 }
 /* Text alone renders these at 22px tall (14px font * 1.6 line-height),
-   under WCAG 2.5.8's 24px touch-target minimum -- padding grows the real
+   under WCAG 2.5.8's 24px touch-target minimum: padding grows the real
    hit area, and the matching negative margin cancels the flow impact so
    the footer row's own height/spacing doesn't change. bottom on the
    underline pseudo below is adjusted by the same 2px so it still sits
@@ -1120,12 +1120,12 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
   -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7' viewBox='0 0 14 7'%3E%3Cpath d='M0 3.5 Q3.5 0 7 3.5 T14 3.5' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") left / 14px 7px repeat-x;
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='7' viewBox='0 0 14 7'%3E%3Cpath d='M0 3.5 Q3.5 0 7 3.5 T14 3.5' stroke='white' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E") left / 14px 7px repeat-x;
 }
-/* Two mask layers, not filter:drop-shadow -- filter runs before
+/* Two mask layers, not filter:drop-shadow: filter runs before
    masking, so a drop-shadow would shadow the pre-mask rectangle, not
    the wavy shape. ::before is a second copy of the mask, colored
    --shadow-color and nudged 1px/1px behind ::after, the same
    hard-offset-shadow trick used everywhere else on the site. */
-/* Compensates for the 2px bottom padding added above -- without this the
+/* Compensates for the 2px bottom padding added above: without this the
    underline would sit 2px lower than the text now that the link's own
    padding-box bottom edge moved down. */
 .footer-links a::before, .footer-links a::after{bottom:-2px;}
@@ -1154,7 +1154,7 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 }
 /* Whichever footer link matches the current page (aria-current="page",
    set in renderSiteFooter) gets the same treatment hover already uses,
-   permanently -- so it's clear which of the three you're already on. */
+   permanently, so it's clear which of the three you're already on. */
 .footer-links a[aria-current="page"]{
   color:var(--accent);
   text-shadow:var(--text-shadow);
@@ -1183,11 +1183,11 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 }
 /* Homepage-only: groups the tool grid into Image/Audio/Video sections.
    #tool-grid itself is a direct main child (gets the standard 28px rhythm
-   from main's own >*+* rule) -- this is just the gap BETWEEN category
+   from main's own >*+* rule): this is just the gap BETWEEN category
    sections stacked inside it, same 28px so a 2nd/3rd category reads as a
    new section, not a cramped continuation of the first. */
 .tool-category + .tool-category{margin-top:28px;}
-/* 175px, not 200px -- at --content-width's 1200px, 200px only fit 5 per
+/* 175px, not 200px: at --content-width's 1200px, 200px only fit 5 per
    row, pushing a 6th/7th card (the homepage's Transform card, or any tool
    page's 6-card "other tools" row) onto its own row by itself. 175px is
    the largest min-width that still fits 6 across at this container width. */
@@ -1233,10 +1233,10 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 /* 6th tint, added for Adjust/Watermark. Deliberately reuses the site's own
    base purple tokens (--border-color/--accent/--text-color) instead of a
    one-off hex, the same way tint-pink reuses --pink-soft/--pink-vivid/
-   --pink-text (the toolbar buttons' own pink) -- the purple card should
+   --pink-text (the toolbar buttons' own pink): the purple card should
    read as "the same purple as the rest of the site," not its own distinct
    hue. #7D55E7 (accent) as plain rgb since there's no --accent-rgb token
-   yet -- add one if a second use case needs it. */
+   yet: add one if a second use case needs it. */
 .nav-card.tint-purple{background:linear-gradient(135deg, rgba(var(--border-color-rgb),0.28), rgba(125,85,231,0.28));border-color:var(--border-color);}
 .nav-card.tint-purple:hover, .nav-card.tint-purple:focus-visible{border-color:var(--accent);}
 .nav-card.tint-purple h3, .nav-card.tint-purple p{color:var(--text-color);}
@@ -1257,7 +1257,7 @@ section.other-tools + .wavy-rule + footer.site-footer{padding-top:8px;}
 /* Top spacing is margin, not padding. The old -2.5px value here only
    matched the header's wavy edge's own top-of-box position, not the
    visible stroke's actual bottom edge (measured by rendering the same SVG
-   to canvas and reading pixel alpha) -- the true gap from the visible
+   to canvas and reading pixel alpha): the true gap from the visible
    curve to the heading was only ~17px, not the site's standard 28px.
    8.45px is the corrected value: true-stroke-bottom-to-heading was
    measured at 17.05px with the old margin, so +10.95px (rounding to the

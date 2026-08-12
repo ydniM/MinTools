@@ -245,7 +245,7 @@
     sourceVideo.onloadedmetadata = () => {
       hasVideo = true;
       trimStart = 0;
-      trimEnd = Math.min(sourceVideo.duration, 5); // GIFs get big fast -- default to a short clip
+      trimEnd = Math.min(sourceVideo.duration, 5); // GIFs get big fast: default to a short clip
       updateReadout();
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -280,7 +280,7 @@
 
   // ---------- GIF creation ----------
   // Unlike the MediaRecorder-based video tools, this doesn't need to play
-  // the clip in realtime -- gif.js just wants a sequence of already-decoded
+  // the clip in realtime: gif.js just wants a sequence of already-decoded
   // frames, so each frame is grabbed by seeking directly to its timestamp
   // and reading the paused frame, which can run faster than realtime.
   createBtn.addEventListener('click', async () => {

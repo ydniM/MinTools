@@ -294,7 +294,7 @@
   }
 
   // Stamps the currently-configured watermark onto whatever canvas/ctx is
-  // passed in -- used identically by the live preview and by every frame
+  // passed in: used identically by the live preview and by every frame
   // during export, so "preview matches download" the same way Audio
   // Editor's buildGraph() guarantees it for audio.
   function stampWatermark(canvas, ctx){
@@ -327,8 +327,8 @@
   }
 
   function renderPreview(){
-    // Same exporting guard as every video tool sharing wireVideoControls --
-    // export drives sourceVideo's own seek/play internally, which would
+    // Same exporting guard as every video tool sharing wireVideoControls.
+    // Export drives sourceVideo's own seek/play internally, which would
     // otherwise also fire this callback redundantly alongside export's own
     // per-frame draw.
     if (!hasVideo || exporting) return;

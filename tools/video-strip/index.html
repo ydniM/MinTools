@@ -98,7 +98,7 @@
     </details>
     <details class="faq-item">
       <summary>Does this change the original video file?</summary>
-      <p>No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all -- it just produces a new, separate audio file.</p>
+      <p>No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all: it just produces a new, separate audio file.</p>
     </details>
   </section>
 </main>
@@ -149,7 +149,7 @@
     {
       "@type": "Question",
       "name": "Does this change the original video file?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all -- it just produces a new, separate audio file." }
+      "acceptedAnswer": { "@type": "Answer", "text": "No. Your original video is only read, never modified, and stripping the audio doesn’t touch the video file at all: it just produces a new, separate audio file." }
     }
   ]
 }
@@ -236,7 +236,7 @@
   });
 
   // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert/Merge's encodeMp3 -- lamejs expects 16-bit
+  // Same recipe as Audio Convert/Merge's encodeMp3: lamejs expects 16-bit
   // PCM fed through in 1152-sample chunks (one MP3 frame's worth).
   function floatTo16(data){
     const out = new Int16Array(data.length);
@@ -269,8 +269,8 @@
 
   // ---------- export ----------
   // Decodes the video file's audio track directly via decodeAudioData
-  // rather than re-rendering the video through canvas/MediaRecorder --
-  // extraction only needs the audio, so it skips the video pipeline
+  // rather than re-rendering the video through canvas/MediaRecorder.
+  // Extraction only needs the audio, so it skips the video pipeline
   // entirely and finishes in seconds regardless of clip length.
   exportBtn.addEventListener('click', async () => {
     if (!hasVideo || !currentFile) return;

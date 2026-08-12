@@ -23,7 +23,7 @@
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../shell.css?v=3">
 <style>
-  /* Rows are clickable to preview -- same reasoning/pattern as Watermark's
+  /* Rows are clickable to preview: same reasoning/pattern as Watermark's
      own clickable file-row list. */
   #fileList .file-row{cursor:pointer;}
 </style>
@@ -199,7 +199,7 @@
   // ---------- clip preview ----------
   // The big preview area used to sit empty once files were added (the
   // dropzone hides, and the export canvas/video stay invisible until
-  // export actually runs) -- this lets you click a clip to play it back,
+  // export actually runs): this lets you click a clip to play it back,
   // reusing the same custom playback bar every other video tool uses,
   // instead of leaving that whole area blank.
   Haven.wireVideoControls(previewVideo, {
@@ -365,8 +365,8 @@
   // (muted) while its frames are drawn to one shared canvas, scaled to the
   // first clip's own dimensions; a separate real-time AudioContext holds
   // each clip's own decoded audio, scheduled to start at that clip's
-  // cumulative offset on one continuous MediaStreamAudioDestinationNode --
-  // the same "decode once, schedule with start-time offsets" approach
+  // cumulative offset on one continuous MediaStreamAudioDestinationNode.
+  // The same "decode once, schedule with start-time offsets" approach
   // Audio Merge uses, just running in real time (not an OfflineAudioContext)
   // so it can be combined live with the canvas's video track. Swapping
   // which MediaStream feeds a single MediaRecorder mid-recording isn't
@@ -377,7 +377,7 @@
 
   // Renders every clip to the shared canvas and records it with the given
   // mimeType, scheduling the pre-decoded audio at the same offsets each
-  // time -- pulled out of the export handler so it can be run a second
+  // time: pulled out of the export handler so it can be run a second
   // time (see the MP4 fallback below) without duplicating the render loop.
   async function renderAndRecord(mimeType, outW, outH, schedule){
     const ctx = ensureAudioCtx();
@@ -410,7 +410,7 @@
 
       await new Promise(resolveClip => {
         // Bounded by clip.duration (the same value already shown to the
-        // user in the file list), not just .paused/.ended -- some WebM
+        // user in the file list), not just .paused/.ended: some WebM
         // files (confirmed with MediaRecorder-produced test clips, likely
         // also true of some screen-recorded uploads) never naturally fire
         // .ended at the right time even though they decode and seek fine,
@@ -436,13 +436,13 @@
     return new Blob(chunks, { type: mimeType });
   }
 
-  // A blob's container can report success while still being unplayable --
+  // A blob's container can report success while still being unplayable.
   // MP4 muxing has been seen to silently drop the video track entirely for
   // THIS specific track combination (canvas video + a synthetic AudioContext
   // destination's audio) on some browsers (playable file, correct duration
   // and audio, but videoWidth/height of 0). A quick synthetic preflight
-  // isn't reliable enough to catch this -- a short, trivial recording can
-  // succeed even when the real, longer one doesn't -- so this checks the
+  // isn't reliable enough to catch this: a short, trivial recording can
+  // succeed even when the real, longer one doesn't, so this checks the
   // ACTUAL rendered output instead of a stand-in for it.
   async function hasValidVideoTrack(blob){
     const url = URL.createObjectURL(blob);
@@ -474,7 +474,7 @@
 
       const ctx = ensureAudioCtx();
 
-      // Decode every clip's audio up front (best-effort -- a clip with no
+      // Decode every clip's audio up front (best-effort: a clip with no
       // audio track, or one decodeAudioData can't parse, is skipped rather
       // than aborting the whole merge). Reused across both render attempts
       // below so a fallback re-render doesn't need to re-decode anything.

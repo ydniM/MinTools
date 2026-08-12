@@ -23,7 +23,7 @@
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../../shell.css?v=3">
 <style>
-  /* Single-use so far -- stays local per this project's shared-vs-local
+  /* Single-use so far: stays local per this project's shared-vs-local
      CSS rule (promote if a second audio tool needs a waveform). */
   #waveformWrap{
     display:none;
@@ -198,7 +198,7 @@
 
   let hasAudio = false;
   let originalName = 'audio';
-  let audioBuffer = null;   // the decoded original -- never mutated, everything re-renders from this
+  let audioBuffer = null;   // the decoded original: never mutated, everything re-renders from this
   let audioCtx = null;      // lazily created, reused for decode + live preview
   let trimStart = 0;
   let trimEnd = 0;
@@ -389,7 +389,7 @@
     playBtn.textContent = 'Play preview';
     // Guard against the very first call, before any file has been decoded
     // yet (loadFile calls stopPreview() defensively before audioBuffer
-    // exists) -- drawOverlay() divides by audioBuffer.duration.
+    // exists): drawOverlay() divides by audioBuffer.duration.
     if (audioBuffer) drawOverlay();
   }
 

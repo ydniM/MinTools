@@ -226,8 +226,8 @@
 
     // previewCanvas and renderCanvas are both sized to the video's native
     // resolution (not its scaled-down CSS display size), so the slider's
-    // value can be used directly as a canvas-pixel font size in both --
-    // it'll look visually smaller on the CSS-scaled preview, same as the
+    // value can be used directly as a canvas-pixel font size in both.
+    // It'll look visually smaller on the CSS-scaled preview, same as the
     // video content itself does, keeping their proportions consistent.
     const fontSize = parseInt(fontSizeSlider.value, 10);
     ctx.save();

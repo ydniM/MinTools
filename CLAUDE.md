@@ -2122,6 +2122,36 @@ Haven-specific changes (2026-08-02):
   — `shell.js` and every icon/OG asset stayed at `?v=1` since only `shell.css` itself changed
   this pass.
 
+## Writing convention: no dashes as punctuation (2026-08-12)
+
+Adopted the `writing-guidelines` skill's rule across all of Mindy's sites (Haven, ChompTool,
+ydnim.com): a dash is never used as sentence punctuation. That covers em dashes, en dashes,
+and the `--` (double-hyphen) convention this project used to use as a clause joiner. Rephrase,
+or use a colon, comma, or period instead.
+
+The earlier "Prose audit (Vercel Writing Guidelines)" section above already de-dashed Haven's
+visible prose but deliberately left code comments alone. This 2026-08-12 pass extends the
+rule to be sitewide and complete: it (a) caught the `--` in the prose of tools added AFTER
+that audit (Document Organize, Video Strip, Video Volume, and their FAQPage JSON-LD twins),
+and (b) reversed the "leave comments" call and de-dashed every `--` in the site's own
+`shell.css`/`shell.js` and per-page code comments too, so the codebase is now uniformly
+dash-free. If Mindy would rather the code comments had been left as-is, that part is safe to
+revert independently of the prose fixes.
+
+Third-party files were left verbatim: the vendored libraries (`vendor/`, `.min.js`,
+gif.js/gif.worker, tesseract, lame, pdf-lib, pdf.js) and any font-license text.
+
+Deliberately NOT changed, and flagged for Mindy to decide on separately: Haven's UI-glyph
+em/en dashes, which are UI affordances rather than prose. These are the empty-state
+placeholder `—` in the stat rows (e.g. `<span class="stat-value">—</span>`, and the matching
+`textContent = '—'`), the compact `filename — 3 pages` label separators in status strings,
+and the `0:00 – 0:05` time-range readouts. Redesigning those (to `N/A`, a middle dot, "to",
+or a blank) is a design call, not a prose fix, so it was left untouched. Also kept: hyphens
+in ranges/compounds and CSS custom-property names (`--accent`).
+
+When writing new prose, do not reach for any dash to join clauses. Rephrase, or use a colon,
+comma, or period.
+
 ## To do
 
 - [ ] Add a Web Worker for compress/redact only if real-world use shows it's needed.

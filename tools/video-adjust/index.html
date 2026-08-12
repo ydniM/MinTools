@@ -194,7 +194,7 @@
   let exporting = false;
 
   // grayscale/sepia/invert stay selected until Reset or a new video loads
-  // (unlike Image Adjust's one-shot filters) -- this tool has no undo
+  // (unlike Image Adjust's one-shot filters): this tool has no undo
   // history, everything just describes the current live/exported state.
   const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
   let filterMode = 'none';
@@ -214,7 +214,7 @@
   function renderPreview(){
     // Export drives sourceVideo's own play/seek internally (recordCanvasFromVideo),
     // which would otherwise fire this same callback redundantly alongside
-    // export's own per-frame draw -- both draw the same pixels, so this is
+    // export's own per-frame draw: both draw the same pixels, so this is
     // just wasted work during export, not a correctness bug for THIS tool,
     // but every video tool sharing wireVideoControls guards it the same way
     // since Transform's equivalent callback resizing the canvas mid-export

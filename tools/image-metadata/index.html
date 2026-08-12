@@ -165,7 +165,7 @@
   // ---------- EXIF parsing ----------
   // Hand-rolled reader for the JPEG APP1/Exif segment: walks JPEG markers to
   // find APP1, then reads the TIFF structure inside it (a byte-order header,
-  // then a chain of IFDs -- tag/type/count/value-or-offset entries). Bounded,
+  // then a chain of IFDs: tag/type/count/value-or-offset entries). Bounded,
   // well-documented format (unlike PDF compression's open-ended scope), so
   // it's a reasonable one to hand-write rather than pull in a dependency for.
   const TYPE_SIZES = { 1:1, 2:1, 3:2, 4:4, 5:8, 7:1, 9:4, 10:8 }; // BYTE,ASCII,SHORT,LONG,RATIONAL,UNDEFINED,SLONG,SRATIONAL

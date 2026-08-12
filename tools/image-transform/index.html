@@ -333,7 +333,7 @@
   Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
 
   // Reset/Download only make sense once an edit exists to reset or
-  // download -- gated on canUndo() (true once history has advanced past
+  // download: gated on canUndo() (true once history has advanced past
   // the seeded original), not just on an image being loaded.
   function syncActionButtons(){
     const can = canvasHistory.canUndo();
@@ -345,7 +345,7 @@
   // The main preset button always selects its landscape ratio (and resets
   // its own orientation back to landscape, even if it was left in portrait
   // from an earlier visit). The small orientation-btn next to it is a real
-  // toggle -- click flips that preset between landscape and portrait,
+  // toggle: click flips that preset between landscape and portrait,
   // selecting it as active either way. Orientation state lives on the
   // preset button itself (data-portrait), not the toggle button, since the
   // preset button is what needs to remember/display it.
@@ -375,8 +375,8 @@
   });
 
   // Mirrors a pending crop selection's size into the width/height fields,
-  // so they always reflect whatever's actually drawn on the canvas --
-  // whether that came from a hand drag, a position button, or the fields
+  // so they always reflect whatever's actually drawn on the canvas.
+  // Whether that came from a hand drag, a position button, or the fields
   // themselves. Sets .value directly (not via user typing), so this never
   // fires the fields' own 'input' listener and loops back on itself.
   function syncCropSizeInputs(box){
@@ -387,7 +387,7 @@
   // ---------- crop quick-position buttons ----------
   // Reuses whatever size the user already has pending (drawn by hand, or
   // set by an earlier position click) as long as it still fits the
-  // currently-selected ratio -- a position button should only ever *move*
+  // currently-selected ratio: a position button should only ever *move*
   // an existing selection, not silently resize it. A fresh default size
   // (ratio-maximized, or 60% of the canvas for Free) only kicks in when
   // there's no pending selection yet, or the ratio was changed since.
@@ -422,10 +422,10 @@
   // ---------- crop custom size ----------
   // Sets an exact pixel-size selection directly, skipping drag/position
   // entirely. Keeps the existing position if one's already pending
-  // (clamped to the new size), otherwise centers it -- same "don't move
+  // (clamped to the new size), otherwise centers it: same "don't move
   // what doesn't need to move" spirit as the position buttons. Runs live
   // on every keystroke (not just the button click) so the on-canvas outline
-  // tracks the typed numbers as they change -- no canvas.focus() here,
+  // tracks the typed numbers as they change: no canvas.focus() here,
   // since stealing focus back to the canvas mid-keystroke would knock the
   // user out of the field they're still typing in.
   function applyCropSizeFromInputs(){
@@ -449,11 +449,11 @@
 
   // ---------- number-input steppers ----------
   // Custom +/- buttons standing in for the native spin arrows (hidden in
-  // shell.css since their glyph can't be recolored) -- bigger, styled, and
+  // shell.css since their glyph can't be recolored): bigger, styled, and
   // far easier to tap on mobile. Dispatches a real 'input' event after
   // changing the value, so each field's own existing 'input' listener
   // (crop's live-preview update, resize's lock-aspect sync) fires exactly
-  // as if the number had been typed -- no separate logic needed here.
+  // as if the number had been typed: no separate logic needed here.
   function stepValue(input, delta, max){
     const current = parseInt(input.value, 10);
     let next = (isNaN(current) ? 0 : current) + delta;
@@ -623,7 +623,7 @@
 
   // Arrow keys nudge a pending crop selection by 5px (or 1px with Shift,
   // for fine adjustment), clamped to the canvas bounds. Only active once a
-  // selection exists -- otherwise arrow keys do nothing special here.
+  // selection exists: otherwise arrow keys do nothing special here.
   const NUDGE_STEP = 5, NUDGE_STEP_FINE = 1;
   canvas.addEventListener('keydown', e => {
     if (!pendingCrop) return;

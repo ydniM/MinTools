@@ -25,11 +25,11 @@
 <style>
   /* Watermark's image list is a selectable "which image am I editing"
      choice (click a row to make it active), unlike Merge's plain file-row
-     list -- the pointer cursor is scoped here rather than added to the
+     list: the pointer cursor is scoped here rather than added to the
      shared .file-row rule, since Merge's rows aren't clickable. */
   #imageList .file-row{cursor:pointer;}
   #imageList .file-row .btn{flex-shrink:0;width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;}
-  /* Same reason as .file-row .name in shell.css -- shows the chosen
+  /* Same reason as .file-row .name in shell.css: shows the chosen
      watermark image's real file name, not our own copy. */
   #wmLogoName{text-transform:none;}
 </style>
@@ -275,13 +275,13 @@
   const downloadBtn = document.getElementById('downloadBtn');
 
   // These enable as soon as an image is loaded, regardless of whether a
-  // watermark has actually been configured yet -- they're the "entry
+  // watermark has actually been configured yet: they're the "entry
   // points" (type text, pick a logo) or apply to the tool as a whole
   // (reset/remove/download). Everything about *how* the watermark looks
   // (font size, color, image size, opacity, layout, position) only makes
   // sense once there's actual content, so those are gated separately by
   // updatePlacementControls() below instead of living in this list.
-  // resetBtn/downloadBtn are deliberately not in this list -- unlike these
+  // resetBtn/downloadBtn are deliberately not in this list: unlike these
   // fields (which just need *an* image loaded), they only make sense once
   // an edit exists to reset or download. syncNavButtons() below gates them
   // on canUndo() instead.
@@ -291,7 +291,7 @@
   ];
 
   // Fields that only matter once there's an actual watermark to configure
-  // (non-empty text, or a chosen logo image) -- greyed out otherwise, same
+  // (non-empty text, or a chosen logo image): greyed out otherwise, same
   // "don't let a control look interactive when it can't do anything yet"
   // rule already applied to Adjust's sliders and Transform's crop fields.
   // Includes font size/color/image size too (adjusting how a watermark
@@ -306,10 +306,10 @@
   // Each loaded image gets its own canvasHistory (so undo/redo, and the
   // current pixel state, stay independent per image) and its own
   // sourceCanvas (the last-committed baseline the live preview redraws
-  // from). All images share the single visible canvas/ctx -- switching the
+  // from). All images share the single visible canvas/ctx: switching the
   // active image just repaints that image's current snapshot onto it.
   // backBtn/forwardBtn are deliberately NOT passed to createCanvasHistory
-  // here (unlike every other tool) -- if every image's helper wired its own
+  // here (unlike every other tool): if every image's helper wired its own
   // click listener to the same buttons, one click would fire undo/redo on
   // ALL images at once. Nav buttons are wired once, centrally, below, and
   // delegate to whichever image is currently active.
@@ -335,7 +335,7 @@
     return activeIndex >= 0 ? images[activeIndex] : null;
   }
 
-  // Also gates Reset/Download -- both only make sense once an edit exists
+  // Also gates Reset/Download: both only make sense once an edit exists
   // to reset or download, not just because an image is loaded.
   function syncNavButtons(){
     const entry = activeEntry();
@@ -471,7 +471,7 @@
   });
 
   // Returns the top-left corner of a boxW x boxH stamp for the given
-  // anchor, inset by pad -- same anchor-math shape as Transform's crop
+  // anchor, inset by pad: same anchor-math shape as Transform's crop
   // position grid, generalized to an arbitrary stamp size.
   function anchorBox(anchor, boxW, boxH, pad){
     const x = anchor.includes('left') ? pad
@@ -535,7 +535,7 @@
   // ---------- live preview ----------
   // Draws the currently-configured watermark (text or logo, single or
   // tiled) straight onto the shared canvas/ctx exactly as they stand right
-  // now -- no dependency on which image is "active", so it's reused as-is
+  // now: no dependency on which image is "active", so it's reused as-is
   // by both the live preview (below) and "Apply to all images" (further
   // down), which repaints each image in turn before calling this.
   function stampWatermark(){
@@ -580,7 +580,7 @@
   }
 
   // Greys out every "how it looks/where it sits" control until there's
-  // actual watermark content -- matches applyWatermarkBtn/applyAllBtn's own
+  // actual watermark content: matches applyWatermarkBtn/applyAllBtn's own
   // gating, just extended to the fields themselves instead of only the
   // final action buttons.
   function updatePlacementControls(hasContent){
@@ -629,7 +629,7 @@
   // Bakes the current live preview (already real pixels, drawn straight
   // onto the visible canvas) into the active image's own history as one
   // discrete, undo-able step. Fields are deliberately left as-is afterward
-  // (unlike Adjust's sliders, which reset to neutral) -- a watermark's
+  // (unlike Adjust's sliders, which reset to neutral): a watermark's
   // text/opacity/position is a reusable description the user likely wants
   // to stamp again on another image, not a one-off delta.
   applyWatermarkBtn.addEventListener('click', () => {
@@ -641,13 +641,13 @@
   });
 
   // Applies the same configured watermark to every loaded image, not just
-  // the active one -- each image is briefly repainted onto the shared
+  // the active one: each image is briefly repainted onto the shared
   // canvas from its own sourceCanvas, stamped, and committed to its own
   // history in turn. None of this depends on activeIndex (stampWatermark()
   // only reads canvas/ctx and the shared field values), so the loop doesn't
   // need to touch which image is "active" at all. Afterward the visible
-  // canvas is restored to the active image's own freshly-updated state --
-  // deliberately NOT re-running the live preview on top of it, since that
+  // canvas is restored to the active image's own freshly-updated state.
+  // Deliberately NOT re-running the live preview on top of it, since that
   // would draw a second copy over the one just committed.
   applyAllBtn.addEventListener('click', () => {
     if (applyAllBtn.disabled) return;
@@ -694,7 +694,7 @@
         entry.sourceCtx = entry.sourceCanvas.getContext('2d');
 
         // Draw this image onto the shared canvas just long enough to seed
-        // its own history with its original pixels -- if another image is
+        // its own history with its original pixels: if another image is
         // currently active, its own state was already safely captured in
         // its own canvasHistory/sourceCanvas, so briefly repainting the
         // shared canvas here doesn't lose anything.

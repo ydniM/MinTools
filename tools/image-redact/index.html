@@ -24,7 +24,7 @@
 <link rel="stylesheet" href="../../shell.css?v=3">
 <style>
   .swatch{width:14px;height:14px;border-radius:var(--radius);flex-shrink:0;}
-  /* var(--pink-vivid), not var(--pink-live) -- matches the toolbar buttons' hover pink exactly. */
+  /* var(--pink-vivid), not var(--pink-live): matches the toolbar buttons' hover pink exactly. */
   .swatch.pixelate{background:linear-gradient(135deg,var(--pink-vivid) 25%,transparent 25%,transparent 50%,var(--pink-vivid) 50%,var(--pink-vivid) 75%,transparent 75%);background-size:6px 6px;}
   .swatch.blur{background:var(--pink-vivid);filter:blur(2px);}
   .swatch.blackout{background:var(--blackout);border:var(--border-default);}
@@ -195,7 +195,7 @@
   // shell.css change reaches this automatically. #RRGGBBAA hex works in
   // canvas fillStyle/strokeStyle in all current browsers.
   const strokeColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim() + 'E6';
-  // Same reasoning as strokeColor above -- stays in sync with --blackout automatically.
+  // Same reasoning as strokeColor above: stays in sync with --blackout automatically.
   const blackoutColor = getComputedStyle(document.documentElement).getPropertyValue('--blackout').trim();
 
   const sizeField = document.getElementById('sizeField');
@@ -242,7 +242,7 @@
   Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
 
   // Reset/Download only make sense once an edit exists to reset or
-  // download -- gated on canUndo() (true once history has advanced past
+  // download: gated on canUndo() (true once history has advanced past
   // the seeded original), not just on an image being loaded.
   function syncActionButtons(){
     const can = canvasHistory.canUndo();
@@ -326,7 +326,7 @@
   // Reset repaints the original and commits a fresh entry on top of the
   // existing chain (so Undo after Reset goes back to the last edit, not
   // straight to "nothing to undo"), rather than collapsing history down to
-  // one entry the way Transform/Adjust/Watermark's Reset does -- so this
+  // one entry the way Transform/Adjust/Watermark's Reset does, so this
   // calls first()/commit() directly instead of resetToFirst().
   resetBtn.addEventListener('click', () => {
     const original = canvasHistory.first();
@@ -573,7 +573,7 @@
 
     if (!isDragging){
       // No custom overlay in shape modes until the user actually starts
-      // dragging -- the native crosshair cursor (set when the shape button
+      // dragging: the native crosshair cursor (set when the shape button
       // is clicked) is enough while just hovering.
       clearOverlay();
       return;

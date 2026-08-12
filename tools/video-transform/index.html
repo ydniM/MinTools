@@ -27,7 +27,7 @@
   /* #canvasStack itself defaults to inline-block (shell.css); only this
      tool's show/hide before a video loads is added locally. The border
      lives on the wrapper, not previewCanvas itself, since overlay stacks
-     on top of it (position:absolute) -- a border on previewCanvas alone
+     on top of it (position:absolute): a border on previewCanvas alone
      would sit a layer beneath the crop overlay instead of framing both. */
   #canvasStack{display:none;}
   #canvasStack.active{display:inline-block;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
@@ -302,11 +302,11 @@
   let cropRatio = null; // null = free, else a number (w/h)
   let aspectRatio = 1; // native (post-rotation) width/height, for resize's lock-aspect
 
-  // Dims after rotate+flip+resize, BEFORE crop -- this is what the live
+  // Dims after rotate+flip+resize, BEFORE crop: this is what the live
   // preview and its overlay are always sized to, so the crop box the user
   // drags lines up pixel-for-pixel with what they see. Cropping only
   // narrows the FINAL export's canvas size, drawn from this same
-  // full-transform result -- it never shrinks the live preview itself,
+  // full-transform result: it never shrinks the live preview itself,
   // so a crop can always be re-adjusted without losing sight of the parts
   // outside it (same reasoning as Audio Editor dimming, not hiding, the
   // trimmed-away region of its waveform). Reads the Resize fields directly
@@ -332,7 +332,7 @@
   }
 
   // Resets the Resize fields back to the video's native (rotation-swapped)
-  // size -- called on load and whenever rotation changes, since a 90°
+  // size: called on load and whenever rotation changes, since a 90°
   // rotation swaps which side is longer and any custom resize typed for
   // the old orientation wouldn't make sense in the new one.
   function resetResizeToNative(){
@@ -345,7 +345,7 @@
     return crop ? { width: crop.w, height: crop.h } : transformedDims();
   }
 
-  // Draws the full rotated/flipped/scaled frame (no crop) -- canvas must
+  // Draws the full rotated/flipped/scaled frame (no crop): canvas must
   // already be sized to transformedDims().
   function drawFullTransform(video, canvas, ctx){
     const swapped = rotation === 90 || rotation === 270;
@@ -396,8 +396,8 @@
   }
 
   function renderPreview(){
-    // Guarded the same way as every video tool sharing wireVideoControls --
-    // export drives sourceVideo's own seek/play internally, which would
+    // Guarded the same way as every video tool sharing wireVideoControls.
+    // Export drives sourceVideo's own seek/play internally, which would
     // otherwise also fire this callback and resize the canvas back to
     // transformedDims() mid-export, silently dropping the crop from the
     // exported file (a real bug that shipped once already, see the export
@@ -416,7 +416,7 @@
   // The main preset button always selects its landscape ratio (and resets
   // its own orientation back to landscape, even if it was left in portrait
   // from an earlier visit). The small orientation-btn next to it is a real
-  // toggle -- click flips that preset between landscape and portrait,
+  // toggle: click flips that preset between landscape and portrait,
   // selecting it as active either way. Same recipe as Image Transform.
   function selectCropPreset(btn){
     cropButtons.forEach(b => b.classList.remove('active'));
@@ -444,7 +444,7 @@
   });
 
   // Mirrors the current crop box's size into the width/height fields, so
-  // they always reflect whatever's actually drawn on the canvas -- whether
+  // they always reflect whatever's actually drawn on the canvas: whether
   // that came from a hand drag, a position button, or the fields
   // themselves. Sets .value directly, so this never fires the fields' own
   // 'input' listener and loops back on itself.
@@ -455,7 +455,7 @@
 
   // Whenever crop is cleared out from under the fields (rotate, resize, or
   // the Clear crop button), the width/height fields should stop showing the
-  // now-stale old crop size -- reset them to the full current frame, same
+  // now-stale old crop size: reset them to the full current frame, same
   // as Image Transform's own fields always reflecting the full canvas size
   // once there's no pending selection.
   function resetCropSizeFieldsToFull(){
@@ -466,7 +466,7 @@
   // ---------- crop quick-position buttons ----------
   // Reuses whatever size is already set (drawn by hand, or set by an
   // earlier position click) as long as it still fits the currently-selected
-  // ratio -- a position button only *moves* a selection, it doesn't resize
+  // ratio: a position button only *moves* a selection, it doesn't resize
   // it. A fresh default size (ratio-maximized, or 60% of the frame for
   // Free) only kicks in when there's no crop yet, or the ratio changed.
   function positionCropBox(anchor){
@@ -638,7 +638,7 @@
     drawCropOverlay();
   }
 
-  // #overlay has pointer-events:none (shell.css) -- it's a purely visual
+  // #overlay has pointer-events:none (shell.css): it's a purely visual
   // layer, same as redact/transform's own overlays. Drag listeners attach
   // to the canvas underneath it instead.
   previewCanvas.addEventListener('mousedown', onDown);
@@ -650,7 +650,7 @@
 
   // Arrow keys nudge the current crop by 5px (or 1px with Shift, for fine
   // adjustment), clamped to the frame bounds. Only active once a crop
-  // exists -- otherwise arrow keys do nothing special here.
+  // exists: otherwise arrow keys do nothing special here.
   const NUDGE_STEP = 5, NUDGE_STEP_FINE = 1;
   previewCanvas.addEventListener('keydown', e => {
     if (!crop) return;
@@ -806,7 +806,7 @@
 
     // recordCanvasFromVideo seeks/plays sourceVideo internally, which would
     // also fire renderPreview via wireVideoControls and resize previewCanvas
-    // back to transformedDims() (losing the crop) mid-export -- the
+    // back to transformedDims() (losing the crop) mid-export: the
     // `exporting` guard in renderPreview() is what stops that. Shipped
     // without an equivalent guard once before: exported files silently came
     // out uncropped, full-frame size.

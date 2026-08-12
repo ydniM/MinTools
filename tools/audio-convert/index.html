@@ -182,7 +182,7 @@
 
   // ---------- MP3 encoding ----------
   // lamejs expects 16-bit PCM Int16Array input per channel, fed through in
-  // 1152-sample chunks (one MP3 frame's worth) -- this is its documented
+  // 1152-sample chunks (one MP3 frame's worth): this is its documented
   // usage pattern, not an arbitrary chunk size.
   function floatTo16(data){
     const out = new Int16Array(data.length);

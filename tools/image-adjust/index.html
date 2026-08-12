@@ -196,7 +196,7 @@
   const filterModeBtns = [...document.querySelectorAll('#filterModes .mode-btn')];
 
   // grayscale/sepia/invert are one-shot toggles, not a continuous drag like
-  // the sliders -- CSS_FILTERS maps each to the ctx.filter function
+  // the sliders: CSS_FILTERS maps each to the ctx.filter function
   // appended after brightness/contrast/saturate.
   const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
   let filterMode = 'none';
@@ -209,7 +209,7 @@
   let hasImage = false;
   let originalName = 'image';
 
-  // The fixed baseline every slider's value is measured against -- NOT
+  // The fixed baseline every slider's value is measured against: NOT
   // re-synced on every commit, only when the visible canvas actually
   // changes to a different checkpoint (undo/redo/reset/a new image loads).
   // Sliders hold absolute values relative to this baseline, so nudging one
@@ -227,7 +227,7 @@
   // Tracks the slider values as of the last commit, so a 'change' event
   // that didn't actually move any value (e.g. clicking a slider without
   // dragging it) doesn't push a redundant no-op history entry. Reset
-  // alongside the sliders themselves -- both describe "neutral" together.
+  // alongside the sliders themselves: both describe "neutral" together.
   let lastCommitted = { brightness: 0, contrast: 0, saturation: 0, filter: 'none' };
 
   function resetSliders(){
@@ -268,7 +268,7 @@
   Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
 
   // Reset/Download only make sense once an edit exists to reset or
-  // download -- gated on canUndo() (true once history has advanced past
+  // download: gated on canUndo() (true once history has advanced past
   // the seeded original), not just on an image being loaded.
   function syncActionButtons(){
     const can = canvasHistory.canUndo();
@@ -292,8 +292,8 @@
   }
 
   // Commits the current live preview into history as one discrete
-  // undo-able step. Sliders are left exactly where the user put them --
-  // they represent absolute values against the fixed sourceCanvas
+  // undo-able step. Sliders are left exactly where the user put them.
+  // They represent absolute values against the fixed sourceCanvas
   // baseline above, not a delta that needs zeroing after each commit.
   function commitAdjustment(){
     const current = currentValues();
@@ -311,7 +311,7 @@
   sliders.forEach(({ input, out }) => {
     // 'input' fires on every drag tick for a live preview; 'change' fires
     // once when the user releases the slider (or completes a keyboard
-    // nudge), which is when the adjustment actually commits -- no separate
+    // nudge), which is when the adjustment actually commits: no separate
     // Apply button, undo/redo/reset handle everything from here.
     input.addEventListener('input', () => {
       updateSliderOutput(input, out);
@@ -322,7 +322,7 @@
 
   // A filter has no drag phase like a slider, so a click both previews and
   // commits it immediately. It stays selected afterward (same as the
-  // sliders staying at their own committed values) -- both are absolute
+  // sliders staying at their own committed values): both are absolute
   // state measured against the fixed sourceCanvas baseline, so leaving a
   // filter "on" is what lets a later slider tweak combine with it rather
   // than silently dropping it.
@@ -344,7 +344,7 @@
   // baseline (sourceCanvas, not the live-previewed canvas), clip the
   // darkest/lightest 0.5% as outliers, then compute brightness/contrast
   // values that nudge the image toward using more of 0-255. Heuristic,
-  // not an exact stretch-to-full-range solve -- real auto-enhance tools
+  // not an exact stretch-to-full-range solve: real auto-enhance tools
   // are tuned by eye the same way, not derived from a closed-form formula.
   function computeAutoLevels(){
     const data = sourcePixels();

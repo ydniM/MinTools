@@ -310,7 +310,7 @@
     dropzone.style.display = has ? 'none' : 'flex';
     canvasWrap.classList.toggle('active', has);
     resultPanel.classList.toggle('active', has);
-    // Merging needs 2+ images -- a single image has nothing to merge with,
+    // Merging needs 2+ images: a single image has nothing to merge with,
     // so downloading it back out unchanged would be pointless.
     downloadBtn.disabled = images.length < 2;
   }
