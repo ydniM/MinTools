@@ -2072,6 +2072,41 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     structurally valid (`0xFFD8`/`0xFFD9`); two spot-checked visually via the Read tool
     (Image Redact's new purple tint, Image Metadata's new card).
 
+## Image Merge: Grid (mosaic) layout added (2026-08-18)
+
+- **A third Layout option, Grid, joins Vertical/Horizontal in Image Merge** (the fieldset's
+  legend changed from "Direction" to "Layout" to fit) rather than becoming its own tool, per
+  the standing family-of-operation consolidation principle. "Mosaic" is the informal name
+  the user knew it by; "Grid" is what shipped as the on-page label since it's the more literal
+  description of the actual layout.
+- **Grid behaves differently from Vertical/Horizontal in a way that's disclosed, not hidden**:
+  those two modes scale each image to a shared width/height with no cropping, so nothing is
+  ever cut off. Grid instead center-crops each image to fill its cell (`cellW` = the smallest
+  natural width among the loaded images, `cellH` = the smallest natural height), since every
+  cell in a grid has to be the same size, the same way a photo grid or contact sheet works.
+  This is called out in the about-section, and in both the pre-existing "why did my images get
+  resized" FAQ and a new dedicated FAQ.
+- **A Columns field (stepper, same recipe as Transform's width/height steppers) appears only
+  in Grid mode**, nested inside the Layout fieldset per the established
+  field-lives-inside-its-own-fieldset rule. It defaults to a roughly-square arrangement
+  (`ceil(sqrt(imageCount))`), recomputed automatically whenever the image count changes, until
+  the user manually edits it (`gridColsManual`), same "don't move what doesn't need to move"
+  posture as Transform's crop-size fields. Resets on "Clear all."
+  `stepValue`/`wireStepperHold` are a third local copy of the same small helper pair already
+  duplicated in Image Transform and Video Transform (not promoted to shell.js, matching the
+  existing precedent of leaving that particular pair local rather than promoting it
+  proactively).
+  - **Verified with a Node math simulation before touching the browser** (cover-fit crop
+    bounds, cell placement, empty-cell handling for a non-square image count) since this
+    session's Browser pane has the same rAF/compositing limitations documented elsewhere in
+    this file, then re-verified live: 5 synthetic solid-color PNGs (red/green/blue/yellow/
+    purple, different sizes/aspect ratios) loaded via a real `DataTransfer`-backed file input
+    event, default 3-column grid produced the exact expected canvas size and each cell's
+    center pixel sampled back the correct solid color, including a genuinely empty
+    (transparent) trailing cell for the 5-into-3-columns case. Also confirmed the Columns
+    stepper, a 10px border/gap in Grid mode, and switching back to Vertical afterward all
+    produced the exact expected canvas dimensions with no regression to the pre-existing modes.
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG

@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#FBF8FF">
 <link rel="canonical" href="https://haven.ydnim.com/tools/image-merge">
 <title>Merge Images Online Free (Vertical or Horizontal), No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to merge images into one, stacked vertically or side by side with an optional border. Runs entirely in your browser, never uploaded.">
+<meta name="description" content="Free online tool to merge images into one, arranged vertically, side by side, or in a grid. Runs entirely in your browser, never uploaded.">
 <meta property="og:title" content="Merge Images Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Combine multiple images into one, vertically or side by side, for free, entirely in your browser. Nothing is ever uploaded.">
+<meta property="og:description" content="Combine multiple images into one, vertically, side by side, or in a grid, for free, entirely in your browser. Nothing is ever uploaded.">
 <meta property="og:type" content="website">
 <meta property="og:image" content="https://haven.ydnim.com/tools/image-merge/og-image.jpg?v=3">
 <meta property="og:image:width" content="1200">
@@ -67,7 +67,7 @@
     </div>
 
     <fieldset>
-      <legend>Direction</legend>
+      <legend>Layout</legend>
       <div class="modes" id="directionModes">
         <button class="mode-btn active" data-direction="vertical">
           <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="8"/><rect x="5" y="13" width="14" height="8"/></svg></span>
@@ -77,6 +77,18 @@
           <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="8" height="14"/><rect x="13" y="5" width="8" height="14"/></svg></span>
           Horizontal
         </button>
+        <button class="mode-btn" data-direction="grid">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8"/><rect x="13" y="3" width="8" height="8"/><rect x="3" y="13" width="8" height="8"/><rect x="13" y="13" width="8" height="8"/></svg></span>
+          Grid
+        </button>
+      </div>
+      <div class="field" id="gridColsField" style="display:none;margin-top:10px;">
+        <label>Columns</label>
+        <div class="stepper">
+          <button type="button" class="btn stepper-btn" id="gridColsDownBtn" aria-label="Decrease columns">&minus;</button>
+          <div class="stepper-input"><input type="number" id="gridColsInput" min="1" step="1" value="2" aria-label="Number of grid columns"></div>
+          <button type="button" class="btn stepper-btn" id="gridColsUpBtn" aria-label="Increase columns">+</button>
+        </div>
       </div>
     </fieldset>
 
@@ -117,19 +129,19 @@
 
   <section class="about-section">
     <p class="about-label">About this tool</p>
-    <p>Combine two or more images into one. Stack them vertically or lay them side by side, with an optional colored border in between. It’s free, and it runs right in your browser, so your photos never leave your device.</p>
-    <p>When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps.</p>
+    <p>Combine two or more images into one. Stack them vertically, lay them side by side, or arrange them in a grid, with an optional colored border in between. It’s free, and it runs right in your browser, so your photos never leave your device.</p>
+    <p>When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps. Grid layout works a bit differently: since every cell in the grid has to be the same size, each image is cropped to fill its cell rather than scaled to fit it whole, the same center-crop approach a photo grid or contact sheet typically uses.</p>
   </section>
 
   <section class="about-section">
     <p class="about-label">Frequently asked questions</p>
     <details class="faq-item" open>
       <summary>Why did my images get resized when I merged them?</summary>
-      <p>When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps.</p>
+      <p>When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps. Grid layout works a bit differently: since every cell has to be the same size, each image is cropped to fill its cell instead of being scaled to fit it whole.</p>
     </details>
     <details class="faq-item">
-      <summary>What’s the difference between vertical and side-by-side layout?</summary>
-      <p>Vertical stacks your images top to bottom, matching them to the narrowest image’s width. Side-by-side arranges them left to right, matching them to the shortest image’s height. Pick whichever orientation fits how you want the final image to read.</p>
+      <summary>What’s the difference between vertical, side-by-side, and grid layout?</summary>
+      <p>Vertical stacks your images top to bottom, matching them to the narrowest image’s width. Side-by-side arranges them left to right, matching them to the shortest image’s height. Grid arranges them into rows and columns like a mosaic, cropping each image to fill its cell evenly. Pick whichever layout fits how you want the final image to read.</p>
     </details>
     <details class="faq-item">
       <summary>Can I reorder the images before merging?</summary>
@@ -138,6 +150,10 @@
     <details class="faq-item">
       <summary>Is there a limit to how many images I can merge?</summary>
       <p>There’s no hard cap built into the tool, but every image is processed in your browser’s own memory, so a very large batch of high-resolution photos could slow things down depending on your device. For most everyday uses, like combining a handful of screenshots or photos, it runs instantly.</p>
+    </details>
+    <details class="faq-item">
+      <summary>How does the grid layout decide how many columns to use?</summary>
+      <p>It defaults to a roughly square arrangement based on how many images you’ve added, but you can set your own column count with the stepper next to the Grid option. Rows are added automatically to fit the rest of your images.</p>
     </details>
   </section>
 </main>
@@ -161,7 +177,7 @@
   "name": "Haven Toolbox Image Merge",
   "applicationCategory": "MultimediaApplication",
   "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to merge or combine multiple images into one, vertically or side by side, with an optional colored border, entirely in the browser with no uploads.",
+  "description": "Free online tool to merge or combine multiple images into one, arranged vertically, side by side, or in a grid, with an optional colored border, entirely in the browser with no uploads.",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
@@ -173,12 +189,12 @@
     {
       "@type": "Question",
       "name": "Why did my images get resized when I merged them?",
-      "acceptedAnswer": { "@type": "Answer", "text": "When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps." }
+      "acceptedAnswer": { "@type": "Answer", "text": "When your images aren’t the same size, this tool scales each one down to match the narrowest width in the set (for a vertical stack) or the shortest height (for a side-by-side layout), keeping each image’s own aspect ratio intact. That avoids upscaling any image past its original resolution, and it’s why the edges of a finished merge always line up cleanly instead of leaving ragged gaps. Grid layout works a bit differently: since every cell has to be the same size, each image is cropped to fill its cell instead of being scaled to fit it whole." }
     },
     {
       "@type": "Question",
-      "name": "What’s the difference between vertical and side-by-side layout?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Vertical stacks your images top to bottom, matching them to the narrowest image’s width. Side-by-side arranges them left to right, matching them to the shortest image’s height. Pick whichever orientation fits how you want the final image to read." }
+      "name": "What’s the difference between vertical, side-by-side, and grid layout?",
+      "acceptedAnswer": { "@type": "Answer", "text": "Vertical stacks your images top to bottom, matching them to the narrowest image’s width. Side-by-side arranges them left to right, matching them to the shortest image’s height. Grid arranges them into rows and columns like a mosaic, cropping each image to fill its cell evenly. Pick whichever layout fits how you want the final image to read." }
     },
     {
       "@type": "Question",
@@ -189,6 +205,11 @@
       "@type": "Question",
       "name": "Is there a limit to how many images I can merge?",
       "acceptedAnswer": { "@type": "Answer", "text": "There’s no hard cap built into the tool, but every image is processed in your browser’s own memory, so a very large batch of high-resolution photos could slow things down depending on your device. For most everyday uses, like combining a handful of screenshots or photos, it runs instantly." }
+    },
+    {
+      "@type": "Question",
+      "name": "How does the grid layout decide how many columns to use?",
+      "acceptedAnswer": { "@type": "Answer", "text": "It defaults to a roughly square arrangement based on how many images you’ve added, but you can set your own column count with the stepper next to the Grid option. Rows are added automatically to fit the rest of your images." }
     }
   ]
 }
@@ -208,6 +229,10 @@
   const clearAllBtn = document.getElementById('clearAllBtn');
 
   const directionButtons = document.querySelectorAll('#directionModes .mode-btn');
+  const gridColsField = document.getElementById('gridColsField');
+  const gridColsInput = document.getElementById('gridColsInput');
+  const gridColsDownBtn = document.getElementById('gridColsDownBtn');
+  const gridColsUpBtn = document.getElementById('gridColsUpBtn');
   const borderButtons = document.querySelectorAll('#borderModes .mode-btn');
   const borderColorField = document.getElementById('borderColorField');
   const borderColorInput = document.getElementById('borderColorInput');
@@ -222,7 +247,8 @@
 
   let images = []; // { id, img, url, name, size }
   let nextId = 1;
-  let direction = 'vertical';       // vertical | horizontal
+  let direction = 'vertical';       // vertical | horizontal | grid
+  let gridColsManual = false;       // true once the user edits Columns themselves
   let borderMode = 'none';          // none | color
   let borderWidth = parseInt(borderWidthSlider.value, 10);
   let currentBlob = null;
@@ -324,6 +350,7 @@
     images.forEach(i => URL.revokeObjectURL(i.url));
     images = [];
     currentBlob = null;
+    gridColsManual = false;
     renderFileList();
     updateStageVisibility();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -338,8 +365,70 @@
       directionButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       direction = btn.dataset.direction;
+      gridColsField.style.display = direction === 'grid' ? 'flex' : 'none';
       render();
     });
+  });
+
+  // ---------- grid columns stepper ----------
+  function defaultGridCols(n){
+    return Math.max(1, Math.ceil(Math.sqrt(n || 1)));
+  }
+
+  // Keeps the Columns field's bounds in sync with the image count, and
+  // (until the user manually types/steps a value) keeps its default at a
+  // roughly-square arrangement for however many images are loaded.
+  function syncGridColsBounds(){
+    const max = Math.max(1, images.length);
+    gridColsInput.max = max;
+    if (!gridColsManual){
+      gridColsInput.value = defaultGridCols(images.length);
+    } else if (parseInt(gridColsInput.value, 10) > max){
+      gridColsInput.value = max;
+    }
+  }
+
+  function stepValue(input, delta, max){
+    const current = parseInt(input.value, 10);
+    let next = (isNaN(current) ? 0 : current) + delta;
+    const min = parseInt(input.min, 10);
+    if (!isNaN(min) && next < min) next = min;
+    if (typeof max === 'number' && next > max) next = max;
+    input.value = next;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  // Holding a stepper button down repeats the step instead of requiring one
+  // click per column.
+  function wireStepperHold(button, stepFn){
+    let holdTimeout = null;
+    let holdInterval = null;
+    let didRepeat = false;
+    function stop(){
+      clearTimeout(holdTimeout);
+      clearInterval(holdInterval);
+      holdTimeout = null;
+      holdInterval = null;
+    }
+    button.addEventListener('pointerdown', e => {
+      if (button.disabled || e.button > 0) return;
+      didRepeat = false;
+      holdTimeout = setTimeout(() => {
+        holdInterval = setInterval(() => { didRepeat = true; stepFn(); }, 80);
+      }, 400);
+    });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(evt => button.addEventListener(evt, stop));
+    button.addEventListener('click', () => {
+      if (didRepeat){ didRepeat = false; return; }
+      stepFn();
+    });
+  }
+
+  wireStepperHold(gridColsDownBtn, () => stepValue(gridColsInput, -1, parseInt(gridColsInput.max, 10)));
+  wireStepperHold(gridColsUpBtn, () => stepValue(gridColsInput, 1, parseInt(gridColsInput.max, 10)));
+  gridColsInput.addEventListener('input', () => {
+    gridColsManual = true;
+    render();
   });
 
   borderButtons.forEach(btn => {
@@ -362,49 +451,85 @@
   });
 
   // ---------- merge rendering ----------
-  // Each image is scaled to the narrowest width (vertical) or shortest
-  // height (horizontal) in the set, preserving aspect ratio, so nothing
-  // gets upscaled and edges line up cleanly.
+  // Vertical/horizontal: each image is scaled to the narrowest width or
+  // shortest height in the set, preserving aspect ratio, so nothing gets
+  // upscaled and edges line up cleanly. Grid: every cell has to be the same
+  // size, so instead each image is center-cropped to fill its cell (the
+  // same approach a photo grid/contact sheet uses), not scaled to fit whole.
   function render(){
     if (!images.length || images.some(i => !i.img)) return;
     const gap = borderMode === 'color' ? borderWidth : 0;
     let canvasW, canvasH;
-    let scaled; // [{ item, w, h }]
 
-    if (direction === 'vertical'){
-      const targetW = Math.min(...images.map(i => i.img.naturalWidth));
-      scaled = images.map(item => ({
-        item, w: targetW, h: item.img.naturalHeight * (targetW / item.img.naturalWidth)
-      }));
-      canvasW = targetW + gap * 2;
-      canvasH = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.h, 0);
-    } else {
-      const targetH = Math.min(...images.map(i => i.img.naturalHeight));
-      scaled = images.map(item => ({
-        item, h: targetH, w: item.img.naturalWidth * (targetH / item.img.naturalHeight)
-      }));
-      canvasH = targetH + gap * 2;
-      canvasW = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.w, 0);
-    }
+    if (direction === 'grid'){
+      syncGridColsBounds();
+      const cols = Math.max(1, Math.min(parseInt(gridColsInput.value, 10) || 1, images.length));
+      const rows = Math.ceil(images.length / cols);
+      const cellW = Math.min(...images.map(i => i.img.naturalWidth));
+      const cellH = Math.min(...images.map(i => i.img.naturalHeight));
+      canvasW = cols * cellW + gap * (cols + 1);
+      canvasH = rows * cellH + gap * (rows + 1);
 
-    canvas.width = Math.round(canvasW);
-    canvas.height = Math.round(canvasH);
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (gap > 0){
-      ctx.fillStyle = borderColorInput.value;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
-
-    let cursor = gap;
-    scaled.forEach(d => {
-      if (direction === 'vertical'){
-        ctx.drawImage(d.item.img, gap, cursor, d.w, d.h);
-        cursor += d.h + gap;
-      } else {
-        ctx.drawImage(d.item.img, cursor, gap, d.w, d.h);
-        cursor += d.w + gap;
+      canvas.width = Math.round(canvasW);
+      canvas.height = Math.round(canvasH);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (gap > 0){
+        ctx.fillStyle = borderColorInput.value;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
-    });
+
+      images.forEach((item, idx) => {
+        const col = idx % cols;
+        const row = Math.floor(idx / cols);
+        const x = gap + col * (cellW + gap);
+        const y = gap + row * (cellH + gap);
+        const img = item.img;
+        // Cover-fit crop: scale to fill the cell on its shorter axis, then
+        // crop the overflow evenly off both sides of the longer axis.
+        const scale = Math.max(cellW / img.naturalWidth, cellH / img.naturalHeight);
+        const sw = cellW / scale;
+        const sh = cellH / scale;
+        const sx = (img.naturalWidth - sw) / 2;
+        const sy = (img.naturalHeight - sh) / 2;
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, cellW, cellH);
+      });
+    } else {
+      let scaled; // [{ item, w, h }]
+      if (direction === 'vertical'){
+        const targetW = Math.min(...images.map(i => i.img.naturalWidth));
+        scaled = images.map(item => ({
+          item, w: targetW, h: item.img.naturalHeight * (targetW / item.img.naturalWidth)
+        }));
+        canvasW = targetW + gap * 2;
+        canvasH = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.h, 0);
+      } else {
+        const targetH = Math.min(...images.map(i => i.img.naturalHeight));
+        scaled = images.map(item => ({
+          item, h: targetH, w: item.img.naturalWidth * (targetH / item.img.naturalHeight)
+        }));
+        canvasH = targetH + gap * 2;
+        canvasW = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.w, 0);
+      }
+
+      canvas.width = Math.round(canvasW);
+      canvas.height = Math.round(canvasH);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (gap > 0){
+        ctx.fillStyle = borderColorInput.value;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      let cursor = gap;
+      scaled.forEach(d => {
+        if (direction === 'vertical'){
+          ctx.drawImage(d.item.img, gap, cursor, d.w, d.h);
+          cursor += d.h + gap;
+        } else {
+          ctx.drawImage(d.item.img, cursor, gap, d.w, d.h);
+          cursor += d.w + gap;
+        }
+      });
+    }
 
     encodeOutput();
   }
