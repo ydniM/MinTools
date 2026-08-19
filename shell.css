@@ -891,7 +891,17 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   margin:10px 0 0;
   padding:0;
   list-style:none;
+  scrollbar-width:thin; /* Firefox */
+  scrollbar-color:var(--border-color) transparent;
 }
+/* The page's own scrollbar is hidden (see html::-webkit-scrollbar above),
+   but this is a real, separately-scrolling inner list, so it keeps a
+   visible scrollbar, just styled to match the site instead of the OS
+   default grey. */
+.file-list::-webkit-scrollbar{width:8px;}
+.file-list::-webkit-scrollbar-track{background:transparent;}
+.file-list::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:var(--radius);}
+.file-list::-webkit-scrollbar-thumb:hover{background:var(--accent);}
 /* An empty list shouldn't add its own margin on top of the action row's. */
 .file-list:empty{margin-top:0;}
 .file-row{

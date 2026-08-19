@@ -2107,6 +2107,24 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
     stepper, a 10px border/gap in Grid mode, and switching back to Vertical afterward all
     produced the exact expected canvas dimensions with no regression to the pre-existing modes.
 
+## `.file-list` scrollbar was unstyled (2026-08-18)
+
+Real gap in the "style every browser-chrome surface" convention (see
+[[feedback_style_browser_chrome]]): the page's own scroll is hidden and
+replaced with a custom `.scroll-indicator`, but `.file-list` (Image/Audio/
+Video/Document Merge, Watermark's image list) is a genuine separate
+`overflow-y:auto` box with its own real native scrollbar, never given the
+same treatment, so it showed the plain OS-default grey scrollbar once
+enough rows pushed it past its 280px `max-height`. Caught by the user from
+a screenshot of Image Merge with 6+ images loaded. Fixed with
+`scrollbar-width:thin`/`scrollbar-color` (Firefox) and
+`::-webkit-scrollbar`/`-track`/`-thumb` (Chrome/Edge/Safari) on
+`.file-list` itself, using `--border-color` for the thumb (matching
+`.scroll-indicator`'s own color) and `--accent` on hover. `shell.css`
+bumped to `?v=7` sitewide (versions had drifted: most pages were still on
+`?v=4`, two tools had been bumped to `?v=5`, one to `?v=6` from earlier
+piecemeal changes, one uniform pass consolidated all 37 pages onto `?v=7`).
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG
