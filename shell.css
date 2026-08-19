@@ -99,6 +99,8 @@
    .scroll-indicator below replaces the lost scroll cue with a custom
    overlay that never occupies layout space. */
 html{
+  touch-action:manipulation; /* remove the ~300ms double-tap-zoom delay on taps */
+  -webkit-tap-highlight-color:transparent; /* no default grey tap flash; buttons have their own active states */
   scrollbar-width:none; /* Firefox */
   -ms-overflow-style:none; /* legacy Edge/IE */
 }
@@ -885,6 +887,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   gap:6px;
   max-height:280px;
   overflow-y:auto;
+  overscroll-behavior:contain; /* scrolling the clip list doesn't chain to the page */
   margin:10px 0 0;
   padding:0;
   list-style:none;
