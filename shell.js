@@ -2,6 +2,49 @@ window.Haven = (function () {
   // Custom scroll-position cue, replacing the native scrollbar hidden in
   // shell.css (to stop it squishing the header's wavy edge). Runs
   // automatically on every page as a side effect of loading this script.
+  // Local-file navigation fix. When the site is opened straight off disk
+  // (file:// protocol) instead of served by a web server, the clean folder
+  // URLs (e.g. tools/image-adjust) don't resolve to that folder's index.html
+  // the way a server does, so links break. This rewrites every internal nav
+  // link to point at the real index.html file, but ONLY under file://; when
+  // the site is actually hosted it does nothing. Runs on DOMContentLoaded,
+  // after the header/footer/nav links are rendered, so it catches those too.
+  (function initLocalFileLinks() {
+    if (location.protocol !== 'file:') return;
+    var shellEl = document.querySelector('script[src*="shell.js"]');
+    var root = (shellEl ? shellEl.getAttribute('src') : '').replace(/shell\.js.*$/, '');
+    var rootUrl = new URL(root || './', location.href).href;
+    var curDir = location.href.replace(/[^/]*$/, '');
+    var rel = decodeURIComponent(curDir.slice(rootUrl.length)).replace(/\/+$/, '');
+    function resolve(href) {
+      var segs = href.charAt(0) === '/' ? [] : (rel ? rel.split('/') : []).slice(0, -1);
+      href.split('/').forEach(function (seg) {
+        if (seg === '' || seg === '.') return;
+        if (seg === '..') { if (segs.length) segs.pop(); }
+        else segs.push(seg);
+      });
+      return segs.join('/');
+    }
+    function run() {
+      var links = document.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length; i++) {
+        var raw = links[i].getAttribute('href');
+        if (!raw || raw.charAt(0) === '#') continue;
+        if (/^[a-zA-Z][\w+.\-]*:/.test(raw) || raw.slice(0, 2) === '//') continue;
+        var hi = raw.indexOf('#');
+        var pathPart = hi >= 0 ? raw.slice(0, hi) : raw;
+        var hash = hi >= 0 ? raw.slice(hi) : '';
+        if (pathPart === '') continue;
+        var lastSeg = pathPart.replace(/\/+$/, '').split('/').pop();
+        if (/\.[a-zA-Z0-9]+$/.test(lastSeg)) continue;
+        var targetRel = resolve(pathPart);
+        links[i].setAttribute('href', root + (targetRel === '' ? 'index.html' : targetRel + '/index.html') + hash);
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run);
+    else run();
+  })();
+
   (function initScrollIndicator() {
     const el = document.createElement('div');
     el.className = 'scroll-indicator';
