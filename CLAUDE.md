@@ -2432,6 +2432,102 @@ oversight next time):
   ("Drop your audio here," "Drop your videos here"). Cosmetic, not a bug: left for a future
   pass rather than bundled into this one.
 
+## The two deferred batch-tool follow-ups from the cleanup pass, done (2026-08-24)
+
+Both items flagged above as "deliberately deferred" were revisited the same day, once the
+row-lookup-idiom prerequisite the first deferral was actually waiting on got fixed as part of
+doing this properly.
+
+**Row-lookup normalized + shared into `Haven.wireFileList()`.** All 12 batch tools' file-row
+templates now carry `data-id="${item.id}"`, replacing the three different lookup idioms that
+existed before (`Array.from(fileList.children).indexOf(row)` in 9 tools, a `data-idx`
+attribute in `audio-convert`, a `data-id` attribute already in `audio-speed`/`video-strip`).
+With that prerequisite in place, the near-identical ~20-line click delegate (remove-button
+branch + row-select branch, with its activeIndex-shift-on-removal math) and ~5-line
+confirm-then-wipe Clear All handler collapsed into one shared `Haven.wireFileList(fileList,
+clearAllBtn, {...})` call per tool (shell.js). Callers keep full ownership of their own
+`files` array and `activeIndex` variable: the helper only orchestrates calls into
+caller-supplied `getFiles`/`getActiveIndex`/`setActiveIndex`/`selectFile`/`removeItem`/
+`clearAll`/`onEmpty`/`renderFileList`, so each tool's own per-item cleanup (revoke a URL, or
+don't, if it never created one) stayed exactly as it was rather than being forced into one
+shape. `noun` ('image'/'video'/'file') drives the confirm-dialog wording, matching each
+tool's existing phrasing exactly.
+- **`removeItem`/`clearAll` intentionally do only data mutation** (splice, revoke), never
+  activeIndex adjustment or re-rendering: the helper's own click-delegate does that part
+  identically for every tool. This is why `onEmpty` (each tool's existing `showEmptyState`)
+  still had to do the FULL wipe itself for some tools (`image-adjust`, `video-adjust`,
+  `video-speed`, `video-volume`, `document-compress`, `document-ocr`: their `showEmptyState`
+  never wiped `files` before this either) while others' `clearAll` callback does the wipe
+  directly (`image-compress`/`image-convert`/`image-metadata`/`audio-convert`/`audio-speed`/
+  `video-strip`: their `showEmptyState` only reset UI chrome, assuming the array was already
+  emptied by the caller) — this mirrors the exact pre-existing asymmetry in each tool's own
+  `showEmptyState`, not a new inconsistency introduced by the helper.
+- **`image-adjust`'s `removeActiveBtn` ("Remove this image") couldn't call the old bespoke
+  `removeFile(id)` anymore** (deleted along with the rest of the duplicated click-delegate
+  logic), so it got its own short standalone version of the same activeIndex-shift math,
+  simplified since removing the ACTIVE image only ever hits the "was active" branch.
+- **`document-compress`'s `selectFile(idx)` had a real latent bug surfaced by this refactor**:
+  it set `activeIndex = idx` BEFORE checking `item.pageCount == null`, so a click on a
+  still-loading row (pageCount not yet resolved) would silently move `activeIndex` there with
+  no visible change, and permanently break the `if (activeIndex === -1) selectFile(...)`
+  auto-select-first-file path once that same item finished loading. Not previously reachable
+  because the old click handler had its own separate `pageCount != null` guard before ever
+  calling `selectFile` at all; `wireFileList`'s generic delegate has no such tool-specific
+  guard, so the guard had to move inside `selectFile` itself, before the `activeIndex`
+  assignment. This is a strictly more correct fix, not a workaround: the guard now lives where
+  the invariant it protects actually is.
+- **`image-metadata`'s `img.onerror` handler used to call the old `removeItem(item)`**, which
+  did the full activeIndex-shift dance. That was never actually necessary: a file that fails
+  to decode can't have been selected yet (`selectFile` only ever runs after a successful
+  `img.onload`), so the other three image tools' onerror handlers already used the simpler
+  `URL.revokeObjectURL` + `files.filter` + `renderFileList()` pattern. `image-metadata`'s
+  onerror now matches that same simpler pattern instead of needing its own standalone
+  replacement for the deleted function.
+- **A second, independent bug found and fixed in the same pass**: `image-convert` still had a
+  leftover single-file-era `"Choose new image"` button (`#resetBtn`) that silently wiped the
+  ENTIRE file list with no `confirm()`, redundant with the already-`confirm()`-guarded Clear
+  All button right next to it, the exact same failure shape as `audio-speed`'s
+  `chooseAnotherBtn` bug found and fixed earlier in the cleanup pass. Not caught by that
+  earlier pass because it only checked tools it happened to look closely at; found this time
+  by grepping every batch tool for the same button-name pattern before touching any of them.
+  Removed entirely (button, its `const`, its two `.disabled` toggles, its click handler),
+  matching how `audio-speed`'s was already handled — no other batch tool has this leftover.
+
+**`warnBeforeUnload` rolled out to all 11 tools that were missing it**, following through on
+the second deferral. `image-adjust` already had it (built on its own `canvasHistory` commit
+tracking, left untouched: that's a more precise per-edit signal than the simpler flag below,
+and it's what the deferral note itself already called "smarter than what we'd add elsewhere").
+Every other batch tool now follows the exact convention this file already documented for
+Image/Audio/Video Merge: one `let downloaded = false;` module-level flag, reset to `false` at
+every list-mutation site (`addFiles`, each tool's `removeItem`/`clearAll` callback passed to
+`wireFileList`), set to `true` right after each successful export completes (both the
+single-file download handler AND the batch "download all"/"compress all"/"extract all"/"extract
+text" handler each tool has). Wired once per tool: `Haven.warnBeforeUnload(() => files.length >
+0 && !downloaded)`. `document-ocr`'s flag counts "files loaded but not yet run through OCR" as
+dirty too, matching how Merge tools already warn as soon as 2+ clips are added, before Merge is
+ever clicked: a loaded-but-unprocessed file is work that could be lost either way, so no
+special-casing was needed there. Copying extracted text to the clipboard does NOT set
+`downloaded = true` (only an actual file download does), matching what "downloaded" means
+everywhere else on the site.
+
+**Verified, not assumed**: every one of the 12 touched files' inline `<script>` blocks
+re-parsed clean with `new Function()` (the same technique that caught the smart-quote
+`SyntaxError` bug earlier in the cleanup pass), then re-ran that same check across all 30
+pages after the `shell.js?v=10` bump touched every page's `<script src>` tag. Live-browser
+tested against the real static server (not just `file://`, matching this project's own
+documented caveat that `file://`-only bugs can hide behind server-based testing, but this
+change is plain JS/DOM logic with no `file://`-vs-`http://` path-resolution surface, unlike
+the earlier vendor-path bug) with synthetic files built directly in the browser: `image-compress`
+(3 canvas-drawn PNGs via a real `DataTransfer`-backed file input event: row-click select,
+remove-button removal with correct activeIndex shift, Clear All with a stubbed `confirm()`, all
+producing the exact expected `data-id` list at each step), `document-compress` (2 real
+`PDFLib`-built PDFs: confirmed `pageCount` resolves asynchronously and the row becomes
+selectable only once it does, confirming the `selectFile` guard-ordering fix), `video-adjust`
+(2 undecodable fake video files, `window.alert` stubbed to avoid blocking: add/remove/Clear All
+all produced the correct `data-id` sequence; the console's "Couldn't load a.webm" error is the
+expected, pre-existing undecodable-file path, not a regression). `shell.js` bumped to `?v=10`
+sitewide (30 pages) since its content genuinely changed (`wireFileList` added).
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG

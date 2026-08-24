@@ -76,7 +76,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=9"></script>
+<script src="../../shell.js?v=10"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-strip' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-strip' });
@@ -109,6 +109,8 @@
   let originalName = 'video';
   let currentFile = null;
   let format = 'wav'; // global setting, shared across every file in the list
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   formatButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -143,6 +145,7 @@
   function addFiles(fileListArg){
     const picked = Array.from(fileListArg).filter(f => f.type.startsWith('video/'));
     if (!picked.length) return;
+    downloaded = false;
     const batch = picked.map(file => ({ id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size }));
     files.push(...batch);
     if (activeIndex === -1) selectFile(files.indexOf(batch[0]));
@@ -165,38 +168,24 @@
     downloadAllBtn.disabled = files.length < 2;
   }
 
-  fileList.addEventListener('click', e => {
-    const removeBtn = e.target.closest('.thumb-btn');
-    if (removeBtn){
-      const id = parseInt(removeBtn.dataset.id, 10);
-      const idx = files.findIndex(f => f.id === id);
-      if (idx === -1) return;
-      URL.revokeObjectURL(files[idx].url);
-      files.splice(idx, 1);
-      if (!files.length){
-        showEmptyState();
-      } else if (idx === activeIndex){
-        selectFile(Math.min(idx, files.length - 1));
-      } else if (idx < activeIndex){
-        activeIndex--;
-        renderFileList();
-      } else {
-        renderFileList();
-      }
-      return;
-    }
-    const row = e.target.closest('.file-row');
-    if (!row) return;
-    const id = parseInt(row.dataset.id, 10);
-    const idx = files.findIndex(f => f.id === id);
-    if (idx !== -1) selectFile(idx);
-  });
-
-  clearAllBtn.addEventListener('click', () => {
-    if (!confirm(`Remove all ${files.length} video${files.length === 1 ? '' : 's'} from this list?`)) return;
-    files.forEach(f => URL.revokeObjectURL(f.url));
-    files = [];
-    showEmptyState();
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      URL.revokeObjectURL(item.url);
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => {
+      downloaded = false;
+      files.forEach(f => URL.revokeObjectURL(f.url));
+      files = [];
+    },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'video'
   });
 
   function selectFile(idx){
@@ -296,6 +285,7 @@
       a.download = originalName + ' (audio).' + ext;
       a.click();
       URL.revokeObjectURL(url);
+      downloaded = true;
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
@@ -330,6 +320,7 @@
     batchStatus.style.display = failed ? 'block' : 'none';
     downloadAllBtn.disabled = files.length < 2;
     exportBtn.disabled = activeIndex === -1;
+    downloaded = true;
   });
 })();
 </script>

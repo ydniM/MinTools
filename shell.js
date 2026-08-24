@@ -642,6 +642,74 @@ window.Haven = (function () {
     return { commit, init, back, forward, resetToFirst, first, current, canUndo, canRedo, clear, updateButtons };
   }
 
+  // Shared row-click-to-select / remove-button / Clear-All wiring for every
+  // batch tool's file list. Was duplicated near-identically across 12 tool
+  // pages (each with its own click delegate resolving a row to an index,
+  // and its own confirm-then-wipe Clear All handler) before this: the row
+  // ->index lookup used three different idioms across those 12 (DOM
+  // position, a data-idx attribute, a data-id attribute), unified here on
+  // data-id since it's the only one that survives the list re-rendering out
+  // from under a stale reference.
+  //
+  // Callers keep full ownership of their own `files` array and
+  // `activeIndex` variable: this only orchestrates calls into them, so each
+  // tool's own per-item cleanup (revoking an object URL, or not, if it
+  // never created one) and per-tool empty/select state stay exactly as
+  // they were.
+  //
+  // getFiles/getActiveIndex/setActiveIndex: read/write the caller's own
+  // state. selectFile(idx): the caller's existing select-and-render
+  // function. removeItem(item): caller's own per-item cleanup (splice from
+  // the array, revoke a URL if one exists) -- does NOT touch activeIndex or
+  // re-render, this helper does that part. clearAll(): caller's own
+  // full-wipe (revoke every URL, empty the array). onEmpty(): caller's
+  // existing empty-state function (already re-renders the list itself).
+  // renderFileList(): caller's own list-redraw function. noun: singular
+  // word for the confirm/... this-list? wording ('image', 'video', 'file').
+  function wireFileList(fileList, clearAllBtn, {
+    getFiles, getActiveIndex, setActiveIndex, selectFile,
+    removeItem, clearAll, onEmpty, renderFileList, noun
+  }) {
+    fileList.addEventListener('click', e => {
+      const removeBtn = e.target.closest('.thumb-btn[data-act="remove"]');
+      if (removeBtn) {
+        const id = parseInt(removeBtn.dataset.id, 10);
+        const files = getFiles();
+        const idx = files.findIndex(f => f.id === id);
+        if (idx === -1) return;
+        const activeIndex = getActiveIndex();
+        removeItem(files[idx]);
+        const remaining = getFiles();
+        if (!remaining.length) {
+          setActiveIndex(-1);
+          onEmpty();
+        } else if (idx === activeIndex) {
+          selectFile(Math.min(idx, remaining.length - 1));
+        } else if (idx < activeIndex) {
+          setActiveIndex(activeIndex - 1);
+          renderFileList();
+        } else {
+          renderFileList();
+        }
+        return;
+      }
+      const row = e.target.closest('.file-row');
+      if (!row) return;
+      const id = parseInt(row.dataset.id, 10);
+      const idx = getFiles().findIndex(f => f.id === id);
+      if (idx !== -1 && idx !== getActiveIndex()) selectFile(idx);
+    });
+
+    clearAllBtn.addEventListener('click', () => {
+      const files = getFiles();
+      if (!files.length) return;
+      if (!confirm(`Remove all ${files.length} ${noun}${files.length === 1 ? '' : 's'} from this list?`)) return;
+      clearAll();
+      setActiveIndex(-1);
+      onEmpty();
+    });
+  }
+
   // Warns before leaving the page if isDirty() is true at that moment.
   // IsDirty is checked live on every unload attempt, not just wired once,
   // so a tool can flip from dirty to clean (e.g. right after a download)
@@ -685,5 +753,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

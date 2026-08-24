@@ -77,7 +77,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=9"></script>
+<script src="../../shell.js?v=10"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
@@ -107,6 +107,8 @@
   let files = []; // { id, file, name, size, kind }
   let nextId = 1;
   let activeIndex = -1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   Haven.wireDropzone(dropzone, fileInput, addFiles);
   addMoreBtn.addEventListener('click', () => fileInput.click());
@@ -117,6 +119,7 @@
       return isPdf || f.type.startsWith('image/');
     });
     if (!picked.length) return;
+    downloaded = false;
     picked.forEach(file => {
       const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
       files.push({ id: nextId++, file, name: file.name, size: file.size, kind: isPdf ? 'pdf' : 'image' });
@@ -127,7 +130,7 @@
 
   function renderFileList(){
     fileList.innerHTML = files.map((item, idx) => `
-      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}">
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
           <span class="name">${item.name}</span>
@@ -140,36 +143,19 @@
     runAllBtn.disabled = files.length < 2;
   }
 
-  fileList.addEventListener('click', e => {
-    const removeBtn = e.target.closest('.thumb-btn');
-    if (removeBtn){
-      const id = parseInt(removeBtn.dataset.id, 10);
-      const idx = files.findIndex(i => i.id === id);
-      if (idx === -1) return;
-      files.splice(idx, 1);
-      if (!files.length){
-        activeIndex = -1;
-        showEmptyState();
-      } else if (idx === activeIndex){
-        selectFile(Math.min(idx, files.length - 1));
-      } else if (idx < activeIndex){
-        activeIndex--;
-        renderFileList();
-      } else {
-        renderFileList();
-      }
-      return;
-    }
-    const row = e.target.closest('.file-row');
-    if (!row) return;
-    selectFile(Array.from(fileList.children).indexOf(row));
-  });
-
-  clearAllBtn.addEventListener('click', () => {
-    if (!confirm(`Remove all ${files.length} file${files.length === 1 ? '' : 's'} from this list?`)) return;
-    files = [];
-    activeIndex = -1;
-    showEmptyState();
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; files = []; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'file'
   });
 
   function showEmptyState(){
@@ -320,6 +306,7 @@
         setProgress(1, `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`);
         await Haven.downloadSequentially(results);
         setProgress(1, 'Done.');
+        downloaded = true;
       }
     } finally {
       if (worker) await worker.terminate();
@@ -349,6 +336,7 @@
     a.download = Haven.baseName(files[activeIndex].name) + ' (extracted text).txt';
     a.click();
     URL.revokeObjectURL(url);
+    downloaded = true;
   });
 })();
 </script>
