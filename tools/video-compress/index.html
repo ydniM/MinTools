@@ -67,7 +67,7 @@
 
     <div class="actions">
       <button class="btn primary" id="exportBtn" disabled>Compress &amp; download</button>
-      <button class="btn" id="downloadAllBtn" disabled>Apply &amp; download all</button>
+      <button class="btn" id="downloadAllBtn" disabled>Compress all</button>
     </div>
     <p class="hint-text" id="exportStatus" aria-live="polite"></p>
   </section>
@@ -168,6 +168,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -228,6 +229,7 @@
     videoControls.classList.add('active');
     exportStatus.textContent = '';
     compressFieldset.disabled = false;
+    exportBtn.disabled = false;
     refreshReadout();
   }
 
@@ -305,7 +307,7 @@
   [qualitySlider, resolutionSelect, targetSize].forEach(el => el.addEventListener('input', refreshReadout));
 
   // ---------- export ----------
-  async function exportCurrent() {
+  async function exportCurrent(originalSize) {
     const { w, h } = computeOutputDims();
     renderCanvas.width = w;
     renderCanvas.height = h;
@@ -315,8 +317,8 @@
       videoBitsPerSecond,
       audioBitsPerSecond
     });
-    const originalSize = activeIndex >= 0 ? files[activeIndex].size : Infinity;
-    return { blob, ext, tooBig: blob.size >= originalSize };
+    const cmp = originalSize === undefined ? (activeIndex >= 0 ? files[activeIndex].size : Infinity) : originalSize;
+    return { blob, ext, tooBig: blob.size >= cmp };
   }
 
   exportBtn.addEventListener('click', async () => {
@@ -343,6 +345,39 @@
     } finally {
       exportBtn.disabled = false;
     }
+  });
+
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    downloadAllBtn.disabled = true;
+    exportBtn.disabled = true;
+    const startIndex = activeIndex;
+    const results = [];
+    let skipped = 0;
+    for (let i = 0; i < files.length; i++) {
+      const item = files[i];
+      exportStatus.textContent = `File ${i + 1} of ${files.length}: loading…`;
+      try {
+        await loadIntoPreview(item.file);
+        exportStatus.textContent = `File ${i + 1} of ${files.length}: compressing…`;
+        const { blob, ext, tooBig } = await exportCurrent(item.size);
+        if (tooBig) { skipped++; continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (' + settingsSummary() + ').' + ext, blob });
+      } catch (err) {
+        console.error(`Couldn't compress ${item.name}:`, err);
+      }
+    }
+    if (startIndex !== -1) await selectFile(startIndex);
+    if (!results.length) {
+      exportStatus.textContent = skipped ? 'Nothing to download: every file was already smaller than the compressed result.' : "Couldn't compress any of those videos.";
+    } else {
+      exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + (skipped ? ` (${skipped} skipped, already small)` : '');
+      await Haven.downloadSequentially(results);
+      exportStatus.textContent = 'Done.';
+      downloaded = true;
+    }
+    downloadAllBtn.disabled = files.length < 2;
+    exportBtn.disabled = activeIndex === -1;
   });
 })();
 </script>
