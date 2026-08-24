@@ -371,7 +371,11 @@ window.Haven = (function () {
   // owns everything about what actually lands on the canvas (a plain copy
   // for Trim, a filter/crop/watermark for the others). canvas must already
   // be sized correctly before calling this.
-  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30 }) {
+  //
+  // videoBitsPerSecond and audioBitsPerSecond are optional target bitrates
+  // for re-encoding. Omit both to keep the recorder at the browser's default
+  // bitrate (the existing behavior for all current callers).
+  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond } = {}) {
     const mimeType = pickVideoMimeType();
     const outStream = new MediaStream();
     canvas.captureStream(fps).getVideoTracks().forEach(t => outStream.addTrack(t));
@@ -379,7 +383,10 @@ window.Haven = (function () {
       video.captureStream().getAudioTracks().forEach(t => outStream.addTrack(t));
     }
 
-    const recorder = new MediaRecorder(outStream, { mimeType });
+    const recorderOpts = { mimeType };
+    if (videoBitsPerSecond) recorderOpts.videoBitsPerSecond = videoBitsPerSecond;
+    if (audioBitsPerSecond) recorderOpts.audioBitsPerSecond = audioBitsPerSecond;
+    const recorder = new MediaRecorder(outStream, recorderOpts);
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => { recorder.onstop = res; });
