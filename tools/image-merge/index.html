@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=7">
+<link rel="stylesheet" href="../../shell.css?v=8">
 <style>
   input[type=color]{
     -webkit-appearance:none;
@@ -121,7 +121,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=8"></script>
+<script src="../../shell.js?v=9"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
@@ -455,7 +455,6 @@
       countOut.textContent = images.length;
       dimsOut.textContent = canvas.width + ' × ' + canvas.height;
       fileSizeOut.textContent = Haven.formatBytes(blob.size);
-      Haven.setLocalBytes(images.reduce((s, i) => s + i.size, 0));
     }, 'image/png');
   }
 

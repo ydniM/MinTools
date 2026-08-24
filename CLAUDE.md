@@ -2194,6 +2194,66 @@ bumped to `?v=7` sitewide (versions had drifted: most pages were still on
 `?v=4`, two tools had been bumped to `?v=5`, one to `?v=6` from earlier
 piecemeal changes, one uniform pass consolidated all 37 pages onto `?v=7`).
 
+## Header simplified, hero removed, tool-picker dropdown added (2026-08-24)
+
+Follow-up to the desktop-app pivot above: the user first asked to remove the header and the
+"Sent to server / Processed locally" stat readout entirely, then corrected mid-turn to keep
+the header but strip it down, and asked for a tool-picker dropdown in place of the readout.
+Net result:
+
+- **The header stays, but its per-page tagline is gone.** `Haven.renderHeader(el, {root,
+  activeId})` no longer takes a `tagline` param at all (every call site across all 30 pages
+  only ever passed `root`/`activeId` already, except the homepage, which was passing `{root:
+  './', tagline: 'Local-only media tools'}` and now just passes `{root: './'}`). The wordmark
+  is just the `> Haven Toolbox_` title now, nothing else.
+- **The "Sent to server 0 B" / "Processed locally" stat chips are gone**, along with
+  `Haven.setLocalBytes()` (deleted from shell.js) and its 29 call sites across every
+  file-loading tool page (one per tool, mechanically stripped). This was a real, if small,
+  reassurance feature explaining the core promise, but with no visitors to reassure it was
+  just chrome. `.stat-row .stat-value` (the *tool-local* result-panel stat chips, e.g. Image
+  Merge's own "Output size"/"File size") is a different, still-alive class that used to share
+  a CSS rule with the header's stat chips: split apart so removing the header chips didn't
+  take the tool-panel ones down with it.
+- **A new `.tools-menu` dropdown replaces the readout**, on the header's right side. It's a
+  native `<details>/<summary>`, built from live `TOOLS`/`CATEGORIES` data the same way
+  `renderToolSections` groups the "other tools" footer nav, just formatted for a compact
+  dropdown (a small colored dot per tool, reusing each tool's own tint color, instead of a
+  full nav-card). Unlike the footer nav (which excludes the current page as "other"), the
+  dropdown lists every tool including the current one, marked `aria-current="page"` and
+  highlighted, since it's meant to read like a real top-level nav menu, not a "see also" list.
+  `<details>` doesn't close on outside click or Escape by itself: shell.js adds both (a
+  document-level click listener and a keydown handler that also returns focus to the summary
+  button on Escape, so keyboard users don't lose their place).
+- **The homepage's hero (`<h1>` + intro paragraph) is deleted outright**, per the original
+  ask, not folded into anything else. The homepage's `<main>` is now just the tool grid.
+  This does mean the homepage has no `<h1>` at all anymore: a deliberate call given the SEO
+  rule that motivated "exactly one real h1 per page" is itself obsolete (see the desktop-app
+  pivot section above), not an oversight.
+- **The precise 6.45px header-clearance margin (see "Layout rhythm" in this file) had to be
+  re-homed, not just left alone**: it used to live on `.hero` itself (the homepage's only
+  child of `<main>`) and separately on `main.tool-main`. With `.hero` gone, the homepage's
+  first child of `<main>` is now the plain `#tool-grid` div, so the same value moved to a
+  generic `main:not(.tool-main) > *:first-child` rule instead of a class that no longer
+  exists. `main.tool-main`'s own copy of the value and comment were left in place, just
+  reworded since they used to cross-reference `.hero`'s own comment for the measurement
+  methodology, which no longer exists to point to.
+- **`shell.css` bumped to `?v=8`, `shell.js` to `?v=9`, sitewide.**
+- **Verified live**, not just by reading the code: hero/tagline/readout genuinely absent from
+  the DOM on both the homepage and a tool page, header and its dropdown both present, dropdown
+  opens on click, closes on an outside click and on Escape (with focus correctly returned to
+  the button), the current tool page's own entry in the dropdown carries `aria-current="page"`
+  and no others do, `main.tool-main`'s computed `margin-top` is still exactly `6.45px`, and
+  zero console errors on either page tested.
+
+## The DreamHost auto-deploy GitHub Actions workflow is deleted (2026-08-24)
+
+`.github/workflows/deploy.yml` (SFTP-deployed every push to main, see the now-obsolete
+[[project_dreamhost_autodeploy_setup]] memory note) is gone: there's nothing left to deploy
+to, per the desktop-app pivot above. The `DREAMHOST_SFTP_PASSWORD` secret still exists in the
+GitHub repo's own settings (Settings → Secrets and variables → Actions) since that can't be
+removed via git. It's harmless with the workflow gone, but the user may want to delete it
+manually for tidiness.
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG

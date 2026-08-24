@@ -166,16 +166,13 @@ window.Haven = (function () {
     return idx > 0 ? filename.slice(0, idx) : filename;
   }
 
-  // root = './' on index.html, '../' (or deeper) on other pages. The
-  // wordmark is intentionally not an <h1>: each page has exactly one
-  // real <h1>, its own title. Pass either `tagline` (a literal string) or
-  // `activeId` (looked up in TOOLS) so the tagline can't drift out of
-  // sync with the matching nav card.
-  function renderHeader(el, { root, tagline, activeId }) {
+  // root = './' on index.html, '../' (or deeper) on other pages. activeId
+  // (a TOOLS id) marks that tool as the current page in the dropdown below.
+  function renderHeader(el, { root, activeId }) {
     // Skip link: first focusable element on the page, so keyboard/
-    // screen-reader users can jump straight past the header (wordmark +
-    // stat readouts) to <main> instead of tabbing through it every load.
-    // Hidden off-screen until focused (see .skip-link in shell.css).
+    // screen-reader users can jump straight past the header to <main>
+    // instead of tabbing through it every load. Hidden off-screen until
+    // focused (see .skip-link in shell.css).
     const main = document.querySelector('main');
     if (main) {
       if (!main.id) main.id = 'main-content';
@@ -186,18 +183,50 @@ window.Haven = (function () {
       el.insertAdjacentElement('beforebegin', skip);
     }
 
-    const tool = activeId ? TOOLS.find(t => t.id === activeId) : null;
-    const label = tool ? `${tool.name}: ${tool.desc}` : tagline;
+    // Every tool, grouped by category, for the header's dropdown. A
+    // category with zero tools (shouldn't happen, but matches
+    // renderToolSections' own defensiveness) just doesn't render.
+    const groups = CATEGORIES.map(cat => {
+      const tools = TOOLS.filter(t => t.category === cat.id);
+      if (!tools.length) return '';
+      return `
+        <div class="tools-menu-group">
+          <h3>${cat.label}</h3>
+          <div class="tools-menu-links">
+            ${tools.map(t => `
+              <a href="${root}${t.href}"${t.id === activeId ? ' aria-current="page"' : ''}><span class="tools-menu-dot tint-${t.tint}"></span>${t.name}</a>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
     el.innerHTML = `
       <div class="wordmark">
         <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> Haven Toolbox<span class="site-name-cursor">_</span></span></a>
-        <div class="tagline">${label}</div>
       </div>
-      <div class="readout">
-        <div class="row"><span class="label">Sent to server</span><span class="stat-sent">0 B</span></div>
-        <div class="row"><span class="label">Processed locally</span><span class="stat-local" id="localBytesValue">0 B</span></div>
-      </div>
+      <details class="tools-menu" id="toolsMenu">
+        <summary class="tools-menu-btn" aria-label="All tools">
+          Tools
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg>
+        </summary>
+        <div class="tools-menu-panel">${groups}</div>
+      </details>
     `;
+
+    // <details> doesn't close itself on an outside click or Escape:
+    // handles both, and returns focus to the button on Escape so keyboard
+    // users don't lose their place.
+    const menu = el.querySelector('#toolsMenu');
+    document.addEventListener('click', e => {
+      if (menu.open && !menu.contains(e.target)) menu.removeAttribute('open');
+    });
+    menu.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && menu.open) {
+        menu.removeAttribute('open');
+        menu.querySelector('summary').focus();
+      }
+    });
   }
 
   // Renders TOOLS grouped into their category sections (Image/Audio/Video),
@@ -462,11 +491,6 @@ window.Haven = (function () {
     return { updateTimeLabel, updateScrubber };
   }
 
-  function setLocalBytes(n) {
-    const el = document.getElementById('localBytesValue');
-    if (el) el.textContent = formatBytes(n);
-  }
-
   // Shared dropzone wiring (click/keyboard/drag/drop): was duplicated
   // boilerplate in every tool page before this. onFiles always receives
   // the raw FileList; single-file tools just read files[0]. Resets
@@ -645,5 +669,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, setLocalBytes, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

@@ -236,19 +236,11 @@ header.shell-header::after{
   mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z' fill='white'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
   pointer-events:none;
 }
-/* baseline, not center: keeps "haven" and the tagline sitting on
-   the same visual line despite their very different font sizes. */
-.wordmark{display:flex;align-items:baseline;gap:14px;}
 .wordmark a{color:inherit;}
-/* Beats the generic a:hover underline rule so the wordmark's own
-   wavy-mask underline (below) doesn't get a second plain one stacked on it. */
 .wordmark a:hover, .wordmark a:focus-visible{text-decoration:none;}
 /* Underline is a mask, not text-decoration: native text-decoration can't
    draw this wavy shape, so this paints one flat wavy shape on the link's
-   own box instead. Was also load-bearing for two-color text back when the
-   wordmark read "loopback" (text-decoration-color isn't inherited by
-   descendants): no longer strictly needed now that "haven" is a single
-   color, but kept for the wavy-shape reason alone. */
+   own box instead. */
 .wordmark .site-name{
   font-family:var(--font-display);
   font-weight:600;
@@ -258,9 +250,7 @@ header.shell-header::after{
   text-shadow:var(--text-shadow);
 }
 /* Terminal-prompt cursor: a sharp on/off blink (step-end), not a smooth
-   fade, so it reads as a blinking text cursor rather than a pulsing dot
-   (see .readout .stat-sent::before for that other, deliberately different
-   pulse). */
+   fade, so it reads as a blinking text cursor. */
 @keyframes terminal-blink{
   0%, 49%{opacity:1;}
   50%, 100%{opacity:0;}
@@ -280,27 +270,120 @@ header.shell-header::after{
 @media (prefers-reduced-motion: reduce){
   .wordmark .site-name-cursor{animation:none;}
 }
-.wordmark .tagline{
-  font-family:var(--font-mono);
-  font-size:var(--font-size-base);
-  font-weight:600;
-  color:var(--text-color);
-}
 
-.readout{
+/* Tool-picker dropdown, replacing the old "sent to server / processed
+   locally" stat readout on the header's right side. A native <details>/
+   <summary> so open/close and keyboard activation come for free; shell.js
+   only adds a click-outside/Escape listener to close it, since <details>
+   doesn't do that on its own. */
+.tools-menu{position:relative;}
+.tools-menu-btn{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  cursor:pointer;
+  list-style:none;
+  padding:10px 16px;
+  border:var(--border-default);
+  border-radius:var(--radius);
+  background:var(--panel-bg-solid);
   font-family:var(--font-mono);
-  font-size:var(--font-size-small);
+  font-weight:600;
+  font-size:var(--font-size-base);
   color:var(--text-color);
-  text-align:right;
-  line-height:var(--line-height);
+  transition:var(--transition-hover);
+}
+.tools-menu-btn::-webkit-details-marker{display:none;}
+.tools-menu-btn:hover, .tools-menu-btn:focus-visible{
+  border-color:var(--accent);
+  transform:var(--hover-lift);
+  box-shadow:var(--shadow-pop);
+}
+.tools-menu-btn:focus-visible{outline:none;}
+.tools-menu-btn svg{transition:transform .15s ease;}
+.tools-menu[open] .tools-menu-btn svg{transform:rotate(180deg);}
+@media (prefers-reduced-motion: reduce){
+  .tools-menu-btn svg{transition:none;}
+}
+.tools-menu-panel{
+  position:absolute;
+  right:0;
+  top:calc(100% + 10px);
+  width:min(300px, 90vw);
+  max-height:min(70vh, 520px);
+  overflow-y:auto;
+  background:var(--panel-bg-solid);
+  border:var(--border-default);
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-pop);
+  padding:14px;
+  z-index:50;
   display:flex;
   flex-direction:column;
-  gap:6px;
+  gap:14px;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border-color) transparent;
 }
-.readout .row{display:flex;gap:10px;justify-content:flex-end;align-items:center;}
-.readout .label{color:var(--text-color);}
-/* Solid tinted chip per stat, dark text shade of its own hue for contrast. */
-.readout .stat-sent, .readout .stat-local, .stat-row .stat-value{
+.tools-menu-panel::-webkit-scrollbar{width:8px;}
+.tools-menu-panel::-webkit-scrollbar-track{background:transparent;}
+.tools-menu-panel::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:var(--radius);}
+.tools-menu-panel::-webkit-scrollbar-thumb:hover{background:var(--accent);}
+.tools-menu-group h3{
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  font-weight:600;
+  color:var(--text-color);
+  text-transform:uppercase;
+  letter-spacing:0.04em;
+  opacity:0.65;
+  margin:0 0 6px;
+}
+.tools-menu-links{display:flex;flex-direction:column;gap:2px;}
+.tools-menu-links a{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:6px 8px;
+  border-radius:var(--radius);
+  color:var(--text-color);
+  font-family:var(--font-mono);
+  font-size:var(--font-size-small);
+  text-decoration:none;
+}
+.tools-menu-links a:hover, .tools-menu-links a:focus-visible{
+  background:rgba(var(--pink-live-rgb),0.16);
+  color:var(--accent);
+  outline:none;
+}
+.tools-menu-links a[aria-current="page"]{
+  background:rgba(var(--pink-live-rgb),0.16);
+  color:var(--accent);
+  font-weight:600;
+}
+.tools-menu-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.tools-menu-dot.tint-pink{background:var(--pink-vivid);}
+.tools-menu-dot.tint-peach{background:#FF9A1C;}
+.tools-menu-dot.tint-lemon{background:#F2C200;}
+.tools-menu-dot.tint-mint{background:var(--mint-vivid);}
+.tools-menu-dot.tint-sky{background:var(--sky-vivid);}
+.tools-menu-dot.tint-purple{background:var(--accent);}
+@media (max-width:800px){
+  header.shell-header{
+    flex-direction:column;
+    align-items:stretch;
+    gap:10px;
+  }
+  .tools-menu-panel{
+    left:0;
+    right:0;
+    width:auto;
+  }
+}
+
+/* Solid tinted chip per stat, dark text shade of its own hue for contrast.
+   Used by each tool's own result panel (e.g. Image Merge's "Output size"/
+   "File size" stats). */
+.stat-row .stat-value{
   display:inline-block;
   padding:1px 8px;
   border-radius:var(--radius);
@@ -308,22 +391,6 @@ header.shell-header::after{
   border-style:solid;
   box-shadow:var(--shadow-pop-sm);
   font-variant-numeric:tabular-nums;
-}
-.readout .stat-sent{color:var(--pink-text);font-weight:600;background:linear-gradient(135deg, rgba(255,180,230,0.4), rgba(255,140,215,0.4));border-color:var(--pink-vivid);}
-.readout .stat-sent::before{
-  content:'';
-  display:inline-block;
-  width:6px;height:6px;
-  border-radius:50%;
-  background:var(--pink-live);
-  margin-right:6px;
-  vertical-align:1px;
-  animation:pulse 2s ease-in-out infinite;
-}
-.readout .stat-local{color:var(--sky-text);background:linear-gradient(135deg, rgba(150,220,255,0.4), rgba(100,200,255,0.4));border-color:var(--sky-vivid);}
-@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
-@media (prefers-reduced-motion: reduce){
-  .readout .stat-sent::before{animation:none;}
 }
 
 main{
@@ -336,6 +403,11 @@ main{
 main:not(.tool-main) > * + *{
   margin-top:28px;
 }
+/* Closes the gap to the header's wavy edge to the site's standard 28px:
+   same value and reasoning as main.tool-main's own margin-top below. */
+main:not(.tool-main) > *:first-child{
+  margin-top:6.45px;
+}
 /* The homepage's <main> has nothing after it (no other-tools section),
    so unlike a tool page it needs its own bottom padding. */
 main:not(.tool-main){
@@ -345,8 +417,11 @@ main.tool-main{
   display:grid;
   grid-template-columns:240px 1fr;
   gap:28px;
-  /* Same corrected value as .hero, and for the same reason. See .hero's
-     own comment below for how the true 28px gap was measured. */
+  /* Closes the gap to the header's wavy edge to the site's standard 28px:
+     see "Layout rhythm" in CLAUDE.md for how this value was measured
+     (rendering the wavy SVG + its mask to an off-screen canvas and
+     reading pixel alpha). Re-measure the same way if the header's own
+     height, font-size, or line-height ever changes. */
   margin-top:6.45px;
 }
 /* Grid items default to a content-based min-width, so a long filename
@@ -1173,35 +1248,3 @@ section.other-tools{
   margin:0;
 }
 
-/* Top spacing is margin, not padding. The old -2.5px value here only
-   matched the header's wavy edge's own top-of-box position, not the
-   visible stroke's actual bottom edge (measured by rendering the same SVG
-   to canvas and reading pixel alpha): the true gap from the visible
-   curve to the heading was only ~17px, not the site's standard 28px.
-   8.45px is the corrected value: true-stroke-bottom-to-heading was
-   measured at 17.05px with the old margin, so +10.95px (rounding to the
-   canvas measurement's own precision) closes the gap to exactly 28px.
-   Re-measure the same way (render the wavy SVG to an off-screen canvas,
-   read alpha per row) if the header height, font-size, or line-height
-   here ever changes. */
-.hero{padding:0;margin-top:6.45px;text-align:center;}
-.hero h1{
-  font-family:var(--font-display);
-  font-weight:600;
-  font-size:1.4rem;
-  margin:0 auto 16px;
-  max-width:900px;
-  line-height:var(--line-height);
-  color:var(--accent);
-  text-shadow:var(--text-shadow);
-  text-wrap:balance;
-}
-.hero p{
-  font-family:var(--font-body);
-  font-weight:400;
-  font-size:var(--font-size-base);
-  color:var(--text-color);
-  max-width:820px;
-  margin:0 auto;
-  line-height:var(--line-height);
-}

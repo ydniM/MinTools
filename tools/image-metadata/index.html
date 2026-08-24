@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=7">
+<link rel="stylesheet" href="../../shell.css?v=8">
 <style>
   #metaTable{display:none;width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:var(--font-size-small);}
   #metaTable.active{display:table;}
@@ -63,7 +63,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=8"></script>
+<script src="../../shell.js?v=9"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-metadata' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-metadata' });
@@ -258,7 +258,6 @@
     };
     img.src = url;
 
-    Haven.setLocalBytes(file.size);
   }
 
   downloadBtn.addEventListener('click', () => {
