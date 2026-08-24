@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Compress Video Online Free, No Upload | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../shell.css?v=10">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Compress</h1>
+
+    <div>
+      <h2>Files <span id="fileCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add videos</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <!-- compression controls: Task 4 -->
+
+    <div class="actions">
+      <button class="btn primary" id="exportBtn" disabled>Apply &amp; download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Apply &amp; download all</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop videos here, or press Enter to choose files">
+      <div class="drop-title">Drop your videos here</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <input type="file" id="fileInput" accept="video/*" multiple>
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <canvas id="renderCanvas" style="display:none;"></canvas>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=11"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-compress' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-compress' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const renderCanvas = document.getElementById('renderCanvas');
+  const rctx = renderCanvas.getContext('2d');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const exportBtn = document.getElementById('exportBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  let files = []; // { id, file, name, size }
+  let nextId = 1;
+  let activeIndex = -1;
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file list ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type.startsWith('video/'));
+    if (!picked.length) return;
+    downloaded = false;
+    picked.forEach(file => {
+      files.push({ id: nextId++, file, name: file.name, size: file.size });
+    });
+    renderFileList();
+    if (activeIndex === -1) selectFile(0);
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+          <span class="name">${item.name}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    fileCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; files = []; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'video'
+  });
+
+  function showEmptyState(){
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    dropzone.style.display = 'flex';
+    exportBtn.disabled = true;
+    exportStatus.textContent = '';
+    fileInput.value = '';
+    renderFileList();
+  }
+
+  function loadIntoPreview(file){
+    return new Promise((resolve, reject) => {
+      originalName = Haven.baseName(file.name);
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      videoUrl = URL.createObjectURL(file);
+      sourceVideo.onerror = () => reject(new Error(`Couldn't load ${file.name}`));
+      sourceVideo.src = videoUrl;
+      sourceVideo.onloadedmetadata = () => { hasVideo = true; resolve(); };
+    });
+  }
+
+  async function selectFile(idx){
+    activeIndex = idx;
+    renderFileList();
+    try {
+      await loadIntoPreview(files[idx].file);
+    } catch (err){
+      console.error(err);
+      alert(`Couldn't load ${files[idx].name}. Try a different file.`);
+      return;
+    }
+    dropzone.style.display = 'none';
+    sourceVideo.classList.add('active');
+    videoControls.classList.add('active');
+    exportStatus.textContent = '';
+  }
+
+  // ---------- export ----------
+  // Compression controls and export are added in Task 4/5. exportBtn and
+  // downloadAllBtn stay disabled (their static HTML attribute) until then.
+})();
+</script>
+
+</body>
+</html>
