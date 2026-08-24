@@ -66,7 +66,7 @@
     </fieldset>
 
     <div class="actions">
-      <button class="btn primary" id="exportBtn" disabled>Apply &amp; download</button>
+      <button class="btn primary" id="exportBtn" disabled>Compress &amp; download</button>
       <button class="btn" id="downloadAllBtn" disabled>Apply &amp; download all</button>
     </div>
     <p class="hint-text" id="exportStatus" aria-live="polite"></p>
@@ -305,8 +305,45 @@
   [qualitySlider, resolutionSelect, targetSize].forEach(el => el.addEventListener('input', refreshReadout));
 
   // ---------- export ----------
-  // Export itself is added in Task 5. exportBtn and downloadAllBtn stay
-  // disabled (their static HTML attribute) until then.
+  async function exportCurrent() {
+    const { w, h } = computeOutputDims();
+    renderCanvas.width = w;
+    renderCanvas.height = h;
+    const { videoBitsPerSecond, audioBitsPerSecond } = computeBitrate();
+    const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
+      drawFrame: (v, c, cx) => cx.drawImage(v, 0, 0, c.width, c.height),
+      videoBitsPerSecond,
+      audioBitsPerSecond
+    });
+    const originalSize = activeIndex >= 0 ? files[activeIndex].size : Infinity;
+    return { blob, ext, tooBig: blob.size >= originalSize };
+  }
+
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    exportStatus.textContent = 'Compressing… this takes about as long as the clip.';
+    try {
+      const { blob, ext, tooBig } = await exportCurrent();
+      if (tooBig) {
+        exportStatus.textContent = 'This came out the same size or larger, so we kept your original. The source was already efficiently compressed.';
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (' + settingsSummary() + ').' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      downloaded = true;
+      exportStatus.textContent = 'Done. ' + Haven.formatBytes(blob.size) + '.';
+    } catch (err) {
+      console.error(err);
+      exportStatus.textContent = "Couldn't compress that video. Try a different file.";
+    } finally {
+      exportBtn.disabled = false;
+    }
+  });
 })();
 </script>
 
