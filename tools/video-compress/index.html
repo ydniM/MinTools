@@ -209,6 +209,7 @@
       if (videoUrl) URL.revokeObjectURL(videoUrl);
       videoUrl = URL.createObjectURL(file);
       sourceVideo.onerror = () => reject(new Error(`Couldn't load ${file.name}`));
+      sourceVideo.ontimeupdate = null;
       sourceVideo.src = videoUrl;
       sourceVideo.onloadedmetadata = () => {
         hasVideo = true;
