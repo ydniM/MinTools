@@ -1,4 +1,4 @@
-window.Haven = (function () {
+﻿window.Haven = (function () {
   // Custom scroll-position cue, replacing the native scrollbar hidden in
   // shell.css (to stop it squishing the header's wavy edge). Runs
   // automatically on every page as a side effect of loading this script.
@@ -107,18 +107,19 @@ window.Haven = (function () {
     { id: 'audio-speed',   name: 'Audio Speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed', tint: 'mint', category: 'audio' },
 
     { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
-    { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'peach', category: 'video' },
-    { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'lemon', category: 'video' },
-    { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'mint', category: 'video' },
-    { id: 'video-speed',   name: 'Video Speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', tint: 'sky', category: 'video' },
-    { id: 'video-strip',   name: 'Video Strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', tint: 'purple', category: 'video' },
-    { id: 'video-subtitles', name: 'Video Subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', tint: 'pink', category: 'video' },
-    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'peach', category: 'video' },
-    { id: 'video-trim',    name: 'Video Trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', tint: 'lemon', category: 'video' },
-    { id: 'video-volume',  name: 'Video Volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', tint: 'mint', category: 'video' },
-    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'sky', category: 'video' },
+    { id: 'video-compress', name: 'Video Compress', desc: 'Shrink a video', href: 'tools/video-compress', tint: 'peach', category: 'video' },
+    { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'lemon', category: 'video' },
+    { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'mint', category: 'video' },
+    { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'sky', category: 'video' },
+    { id: 'video-speed',   name: 'Video Speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', tint: 'purple', category: 'video' },
+    { id: 'video-strip',   name: 'Video Strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', tint: 'pink', category: 'video' },
+    { id: 'video-subtitles', name: 'Video Subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', tint: 'peach', category: 'video' },
+    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'lemon', category: 'video' },
+    { id: 'video-trim',    name: 'Video Trim',    desc: 'Cut a clip down to size',       href: 'tools/video-trim', tint: 'mint', category: 'video' },
+    { id: 'video-volume',  name: 'Video Volume',  desc: "Turn a video's volume up or down", href: 'tools/video-volume', tint: 'sky', category: 'video' },
+    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'purple', category: 'video' },
 
-    { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
+    { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDFâ€™s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
     { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
     { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'lemon', category: 'document' },
     { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'mint', category: 'document' },
@@ -762,3 +763,6 @@ window.Haven = (function () {
 
   return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();
+
+
+
