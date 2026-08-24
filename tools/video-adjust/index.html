@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/video-adjust">
 <title>Adjust Video Brightness, Contrast & Saturation Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to adjust a video's brightness, contrast, and saturation, or apply a grayscale/sepia/invert filter. Runs entirely in your browser, no signup.">
-<meta property="og:title" content="Adjust Video Brightness, Contrast & Saturation Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Adjust a video's brightness, contrast, and saturation, or apply a filter, for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/video-adjust/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -77,93 +68,14 @@
       <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
     </div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Video Adjust changes a video’s brightness, contrast, and saturation, or applies a grayscale, sepia, or invert filter, right in your browser. Drag a slider or click a filter to preview the change on the current frame, scrub through the clip to check other moments, and download the result when you’re happy with it. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
-    <p>Each slider setting and any selected filter apply the same way to every frame of the video, not just whatever moment happens to be showing in the preview. The preview updates live during playback too, so you can scrub or press play to check how the adjustment looks throughout the clip before exporting. A filter and the sliders can be used together: pick Grayscale, Sepia, or Invert, then still fine-tune brightness, contrast, or saturation on top of it.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Does the adjustment apply to the whole video or just the frame I’m viewing?</summary>
-      <p>The whole video: each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you’re on.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I see the adjustment while the video is playing, not just paused?</summary>
-      <p>Yes. The preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does exporting take as long as the clip itself?</summary>
-      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does the adjusted video keep its original audio?</summary>
-      <p>Yes. The original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I use a filter and the sliders together?</summary>
-      <p>Yes. Select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-adjust' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-adjust' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Video Adjust",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to adjust a video’s brightness, contrast, and saturation, or apply a grayscale, sepia, or invert filter, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Does the adjustment apply to the whole video or just the frame I’m viewing?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The whole video: each slider setting applies uniformly to every frame on export, not just whatever moment is currently showing in the preview. The preview just gives you a live look at how the current settings affect the frame you’re on." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I see the adjustment while the video is playing, not just paused?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The preview updates continuously during real playback, not only when you scrub to a paused frame, so you can watch the adjusted look play through the whole clip before exporting." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does exporting take as long as the clip itself?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 1-minute clip takes about a minute to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does the adjusted video keep its original audio?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The original audio track passes straight through to the exported file, completely unaffected by the brightness, contrast, or saturation changes." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I use a filter and the sliders together?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Select Grayscale, Sepia, or Invert and adjust the brightness/contrast/saturation sliders at the same time. Both apply together to the live preview and the exported file, and both reset together when you click Reset." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){

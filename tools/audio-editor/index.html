@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/audio-editor">
 <title>Trim, Fade & Adjust Audio Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to trim an audio clip, fade it in or out, and adjust its volume. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Trim, Fade & Adjust Audio Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Trim, fade, and adjust an audio clip's volume for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/audio-editor/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -93,84 +84,14 @@
     </div>
     <p class="time-readout" id="timeReadout" style="display:none;"></p>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Audio Edit trims a clip down, fades it in or out, and adjusts its volume, right in your browser. Drag the waveform’s handles to set the start and end points, preview the result before committing to anything, and download it as a WAV file when you’re happy with it. Nothing ever leaves your device.</p>
-    <p>“Auto normalize” is peak normalization: it finds the loudest single point in your selected range and scales the whole clip’s volume so that peak sits just under full scale, without clipping. That’s a different, simpler thing than the <a href="https://en.wikipedia.org/wiki/LUFS" target="_blank" rel="noopener">loudness (LUFS) normalization</a> used by streaming platforms, which targets average perceived loudness rather than a single peak, but it’s a quick way to bring a quiet recording up to a reasonable volume.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>What does “Auto normalize” actually do?</summary>
-      <p>It finds the loudest point in your selected range and scales the clip’s volume so that peak sits just under full scale, without clipping. This is peak normalization, a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does this only export as WAV?</summary>
-      <p>WAV stores audio uncompressed, so exporting to it never loses any quality beyond what your fades and volume changes intentionally apply. If you need a smaller MP3 file afterward, run the result through Audio Convert.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I hear my changes before downloading?</summary>
-      <p>Yes. “Play preview” renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Do the fade in/out points apply to the whole file or just my trimmed selection?</summary>
-      <p>Just your trimmed selection. Fade in starts at your selection’s start point, and fade out ends at your selection’s end point, so the fades always apply to the clip you’re actually keeping.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Audio Edit",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to trim, fade, and adjust the volume of an audio clip, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "What does “Auto normalize” actually do?",
-      "acceptedAnswer": { "@type": "Answer", "text": "It finds the loudest point in your selected range and scales the clip’s volume so that peak sits just under full scale, without clipping. This is peak normalization, a different, simpler method than the loudness-based normalization streaming platforms use, but a quick way to bring a quiet recording up to a reasonable level." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does this only export as WAV?",
-      "acceptedAnswer": { "@type": "Answer", "text": "WAV stores audio uncompressed, so exporting to it never loses any quality beyond what your fades and volume changes intentionally apply. If you need a smaller MP3 file afterward, run the result through Audio Convert." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I hear my changes before downloading?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. “Play preview” renders your trim, fade, and volume settings live through the same audio graph used for the actual export, so what you hear in preview matches the downloaded file exactly." }
-    },
-    {
-      "@type": "Question",
-      "name": "Do the fade in/out points apply to the whole file or just my trimmed selection?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Just your trimmed selection. Fade in starts at your selection’s start point, and fade out ends at your selection’s end point, so the fades always apply to the clip you’re actually keeping." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){

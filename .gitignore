@@ -2,3 +2,7 @@
 
 # Local test images for manually exercising the tools -- not site content.
 test-images/
+
+# Electron app build artifacts, not source.
+node_modules/
+dist/

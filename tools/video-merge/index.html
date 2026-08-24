@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/video-merge">
 <title>Merge Videos Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to combine video clips into one, playing in the order you choose. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Merge Videos Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Combine multiple video clips into one, in order, for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/video-merge/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -79,84 +70,14 @@
     <video id="sourceVideo" muted playsinline></video>
     <canvas id="previewCanvas"></canvas>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Video Merge combines two or more video clips into one, playing one after another in whatever order you set. Drag files in, reorder them with the up and down arrows, and download the combined result. The first clip’s dimensions set the output size; other clips are scaled to match. Since it re-renders every clip frame by frame, exporting takes about as long as the combined clips do. Nothing ever leaves your device.</p>
-    <p>Each clip’s own audio is decoded up front and scheduled to play at its correct position in the merged timeline, so the combined download keeps every clip’s original sound. If you choose MP4 and this particular browser can’t produce a valid MP4 for this specific combination of tracks, the tool automatically re-renders as WebM instead and lets you know it happened.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Why does the merged video use the first clip’s dimensions?</summary>
-      <p>The first clip you add sets the output size, and every other clip is scaled to match it when merged. If your clips have different resolutions or aspect ratios, add the one whose size you want the final video to use first.</p>
-    </details>
-    <details class="faq-item">
-      <summary>I chose MP4, but got a WebM file instead. Why?</summary>
-      <p>Some browsers can’t produce a valid MP4 for this specific combination of a canvas-rendered video track and a synthesized audio track. When that happens, this tool automatically detects it and re-renders as WebM instead, and lets you know in the status message. WebM plays normally in all modern browsers and media players.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does the merged video keep the audio from every clip?</summary>
-      <p>Yes. Each clip’s own audio is decoded ahead of time and scheduled to play at its correct position in the combined timeline, so the final download preserves every clip’s original sound in sequence.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does exporting take so long?</summary>
-      <p>This tool plays and re-renders every clip in real time rather than decoding and re-encoding them faster than playback speed, so merging clips that together run 3 minutes takes about 3 minutes to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Video Merge",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to combine multiple video clips into one, in order, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Why does the merged video use the first clip’s dimensions?",
-      "acceptedAnswer": { "@type": "Answer", "text": "The first clip you add sets the output size, and every other clip is scaled to match it when merged. If your clips have different resolutions or aspect ratios, add the one whose size you want the final video to use first." }
-    },
-    {
-      "@type": "Question",
-      "name": "I chose MP4, but got a WebM file instead. Why?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Some browsers can’t produce a valid MP4 for this specific combination of a canvas-rendered video track and a synthesized audio track. When that happens, this tool automatically detects it and re-renders as WebM instead, and lets you know in the status message. WebM plays normally in all modern browsers and media players." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does the merged video keep the audio from every clip?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Each clip’s own audio is decoded ahead of time and scheduled to play at its correct position in the combined timeline, so the final download preserves every clip’s original sound in sequence." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does exporting take so long?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool plays and re-renders every clip in real time rather than decoding and re-encoding them faster than playback speed, so merging clips that together run 3 minutes takes about 3 minutes to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){

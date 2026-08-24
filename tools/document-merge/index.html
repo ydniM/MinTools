@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/document-merge">
 <title>Merge PDF Files Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to combine multiple PDFs into one, in the order you choose. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Merge PDF Files Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Combine multiple PDF files into one, in order, for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/document-merge/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -57,84 +48,14 @@
       <div class="stat-row"><span>Combined size</span><span class="stat-value good" id="fileSizeOut">—</span></div>
     </div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Document Merge combines two or more PDF files into one, in whatever order you set. Drag files in, reorder them with the up and down arrows, and download the combined result. Nothing ever leaves your device: the merge itself runs through <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>, a PDF library that runs entirely in the browser.</p>
-    <p>Merging doesn’t re-render or re-compress anything inside your files. Each PDF’s pages are copied directly into the combined document exactly as they were, so text stays selectable, embedded fonts stay intact, and image quality doesn’t degrade even after merging a large batch.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Does merging reduce the quality of my PDFs?</summary>
-      <p>No. Merging copies each page directly into the combined file rather than re-rendering it, so text, fonts, and image quality all stay exactly as they were in the original files.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I change the order the files merge in?</summary>
-      <p>Yes. Use the up and down arrows next to each file in the list to move it earlier or later. Files merge in whatever order they’re listed, top to bottom, and every page from one file stays together before the next file’s pages begin.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I merge a password-protected PDF?</summary>
-      <p>Not currently. This tool can’t open PDFs that require a password to view, since decrypting them isn’t something it attempts. Remove the password with the program that created it first, then merge the unlocked file.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why is the download button disabled with only one file loaded?</summary>
-      <p>Merging needs at least two files to combine, since a single file has nothing to merge with. Add a second PDF and the download button enables automatically.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-merge' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Document Merge",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to combine multiple PDF files into one, in order, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Does merging reduce the quality of my PDFs?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. Merging copies each page directly into the combined file rather than re-rendering it, so text, fonts, and image quality all stay exactly as they were in the original files." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I change the order the files merge in?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. Use the up and down arrows next to each file in the list to move it earlier or later. Files merge in whatever order they’re listed, top to bottom, and every page from one file stays together before the next file’s pages begin." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I merge a password-protected PDF?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view, since decrypting them isn’t something it attempts. Remove the password with the program that created it first, then merge the unlocked file." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why is the download button disabled with only one file loaded?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Merging needs at least two files to combine, since a single file has nothing to merge with. Add a second PDF and the download button enables automatically." }
-    }
-  ]
-}
 </script>
 <script src="/vendor/pdf-lib.min.js"></script>
 <script>

@@ -645,39 +645,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  // Footer link row (about/privacy/terms), shared so the links can't
-  // drift between pages. Marks whichever link matches the current page
-  // with aria-current="page" (and its own visual treatment in shell.css)
-  // so it's clear at a glance, and to a screen reader, which of the
-  // three you're already on.
-  function renderSiteFooter(el, { root }) {
-    const year = new Date().getFullYear();
-    const current = location.pathname.replace(/\/$/, '').split('/').pop();
-    const link = (id, label) =>
-      `<a href="${root}${id}"${current === id ? ' aria-current="page"' : ''}>${label}</a>`;
-    el.innerHTML = `
-      <p class="copyright">&copy; ${year} Haven Toolbox</p>
-      <div class="footer-links">
-        ${link('about', 'About')}
-        ${link('updates', 'Updates')}
-        ${link('privacy', 'Privacy')}
-        ${link('terms', 'Terms')}
-      </div>
-    `;
-  }
-
-  // Builds the contact mailto link at runtime instead of printing a plain
-  // "user@domain" in the page's own HTML source: defeats the simple
-  // regex/text scrapers most spam bots use, without needing any real
-  // server-side masking. The address is stored reversed so it doesn't
-  // appear verbatim in this file either.
-  function renderContactEmail(el) {
-    const email = 'em.notorp@mocmindy'.split('').reverse().join('');
-    const a = document.createElement('a');
-    a.href = 'mailto:' + email;
-    a.textContent = email;
-    el.replaceChildren(a);
-  }
-
-  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, renderSiteFooter, setLocalBytes, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, renderContactEmail, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, setLocalBytes, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

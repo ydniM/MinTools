@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/document-convert">
 <title>Convert PDF to JPG/PNG or Images to PDF, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to convert PDF pages to JPG or PNG, or turn images into a PDF. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Convert PDF to Image or Image to PDF | Haven Toolbox">
-<meta property="og:description" content="Convert PDF pages to JPG or PNG, or turn images into a PDF, for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/document-convert/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -72,84 +63,14 @@
     <p class="hint-text" id="pdfSummary" style="display:none;"></p>
     <div id="pageGrid"></div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Document Convert works in two directions. PDF &rarr; Image renders every page of a PDF onto its own canvas using <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a>, then lets you download each page as its own JPG or PNG. Image &rarr; PDF does the reverse: it lays out one or more images, one per page, into a brand new PDF built with <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>. Both directions run entirely in your browser.</p>
-    <p>Pages download individually rather than as one bundled archive, since this site avoids the extra dependency a zip library would add for something that's usually just a page or two at a time. For a PDF with many pages, downloading each one is still just a single click per page.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Why do pages download one at a time instead of as a ZIP?</summary>
-      <p>Bundling files into a ZIP needs its own library, which is extra weight this tool doesn't need for what's usually a handful of pages. Each page has its own Download button, so pulling out a few pages, or all of them, is still just a click per page.</p>
-    </details>
-    <details class="faq-item">
-      <summary>What resolution do the exported images come out at?</summary>
-      <p>Each page renders at roughly its original PDF page size in pixels, so text and detail stay sharp without producing an unnecessarily huge file. JPG applies standard lossy compression; PNG stays lossless but produces a larger file.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does converting images to a PDF resize or compress them?</summary>
-      <p>No. Each image is embedded into its own PDF page at its original resolution, exactly as uploaded. The PDF page itself is sized to match the image, so nothing gets cropped or stretched.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I open a password-protected PDF here?</summary>
-      <p>Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then convert the unlocked file.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Document Convert",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to convert PDF pages to JPG or PNG, or turn one or more images into a PDF, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Why do pages download one at a time instead of as a ZIP?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Bundling files into a ZIP needs its own library, which is extra weight this tool doesn't need for what's usually a handful of pages. Each page has its own Download button, so pulling out a few pages, or all of them, is still just a click per page." }
-    },
-    {
-      "@type": "Question",
-      "name": "What resolution do the exported images come out at?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Each page renders at roughly its original PDF page size in pixels, so text and detail stay sharp without producing an unnecessarily huge file. JPG applies standard lossy compression; PNG stays lossless but produces a larger file." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does converting images to a PDF resize or compress them?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. Each image is embedded into its own PDF page at its original resolution, exactly as uploaded. The PDF page itself is sized to match the image, so nothing gets cropped or stretched." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I open a password-protected PDF here?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then convert the unlocked file." }
-    }
-  ]
-}
 </script>
 <script src="/vendor/pdf-lib.min.js"></script>
 <script src="/vendor/pdf.min.js"></script>

@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/video-subtitles">
 <title>Add Subtitles to a Video Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to burn text captions onto a video. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Add Subtitles to a Video Online Free | Haven Toolbox">
-<meta property="og:description" content="Burn text captions onto a video for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/video-subtitles/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -98,84 +89,14 @@
     </div>
     <canvas id="renderCanvas" style="display:none;"></canvas>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Video Subtitles burns text captions directly into a video’s picture, right in your browser. Type one caption per line, and they’re spaced out evenly across the video’s full length in the order you typed them, then drawn onto every exported frame in the position and size you choose. Nothing ever leaves your device.</p>
-    <p>Unlike a real subtitle file (.srt or .vtt), which a video player displays and can be turned off, these captions become part of the picture itself once exported, permanently. That makes them show up anywhere the video plays, including places that don’t support subtitle files, but it also means they can’t be edited or hidden afterward without re-exporting.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Can I control exactly when each caption appears?</summary>
-      <p>Not with precise timestamps. Captions are spaced evenly across the video’s full length in the order you type them, so the more lines you add, the shorter each one’s time on screen. For frame-accurate timing, a dedicated subtitle editor with a real .srt file is a better fit.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can viewers turn the captions off?</summary>
-      <p>No. These captions are drawn directly into the video’s picture, so they’re a permanent part of every frame once exported, unlike a real subtitle file that a video player can toggle on or off.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does this support uploading an .srt or .vtt subtitle file?</summary>
-      <p>Not currently. This tool works from plain text typed directly into the box above, one caption per line, rather than parsing a subtitle file’s timestamps.</p>
-    </details>
-    <details class="faq-item">
-      <summary>What file format will I get?</summary>
-      <p>Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-subtitles' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-subtitles' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Video Subtitles",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to burn text captions onto a video, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Can I control exactly when each caption appears?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not with precise timestamps. Captions are spaced evenly across the video’s full length in the order you type them, so the more lines you add, the shorter each one’s time on screen. For frame-accurate timing, a dedicated subtitle editor with a real .srt file is a better fit." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can viewers turn the captions off?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. These captions are drawn directly into the video’s picture, so they’re a permanent part of every frame once exported, unlike a real subtitle file that a video player can toggle on or off." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does this support uploading an .srt or .vtt subtitle file?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool works from plain text typed directly into the box above, one caption per line, rather than parsing a subtitle file’s timestamps." }
-    },
-    {
-      "@type": "Question",
-      "name": "What file format will I get?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){

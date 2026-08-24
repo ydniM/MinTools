@@ -10,6 +10,51 @@ Compress, etc.) to match audio/video's own naming. Audio: **Audio Edit** (trim/f
 **Video Watermark**, **Video GIF**, **Video Merge**. The core promise is that nothing is ever uploaded to a server — everything runs in
 the browser. That promise should stay true through any future changes.
 
+## Haven is now a local, single-user desktop app (2026-08-24)
+
+Haven was previously live at `haven.ydnim.com`. That hosting is over: ydnim.com and
+ChompTool (a sibling site) were both deleted, and the user is no longer hosting anything
+online. Haven is now viewed either by opening its files directly off disk, or (as of this
+pivot) as a real desktop app built with **Electron** (`package.json`, `electron/main.js`,
+`npm start` to run it, `npm run dist` to package it). It's a single-user local tool now, not
+a public site.
+
+Because of this, everything that only made sense for a public, search-indexed, ad-supported
+site was **removed entirely**, not just left unused:
+
+- **Every page's per-tool "About this tool" section and "Frequently asked questions" section
+  are gone**, along with their matching `FAQPage`/`WebApplication` JSON-LD `<script>` blocks
+  and all `<meta name="description">`/`og:*`/`twitter:card`/`<link rel="canonical">` tags.
+  `<title>` tags were left alone (still useful as the window/tab title), everything else
+  SEO-facing was stripped.
+- **The About, Privacy, Terms, and Updates pages are deleted**, along with the footer that
+  linked to them (`Haven.renderSiteFooter`/`renderContactEmail` removed from shell.js, the
+  `<footer>`/`.wavy-rule` markup removed from every page). A single local user has no one to
+  show a privacy policy or terms of use to, and no visitors to credit.
+- **`sitemap.xml`, `robots.txt`, `.htaccess`, `400.html`, `403.html`, `404.html`, and every
+  `og-image.jpg` are deleted.** These only ever served a real web server (search engine
+  discovery, Apache error documents, social share cards) that no longer exists.
+- **shell.css lost the CSS that only styled the removed markup**: `.about-section`,
+  `.faq-item`, `.wavy-rule`, `footer.site-footer`, `.footer-links`, `.copyright`. The
+  wavy-underline mask recipe those shared with `.wordmark a` was kept, just trimmed down to
+  only the wordmark's own selectors. `section.other-tools` (the "other tools you might want
+  to try" nav, kept: it's genuinely useful in-app navigation) picked up the bottom padding
+  the footer used to provide, since it's now the last thing on every tool page; the
+  homepage's bare `<main>` got its own `padding-bottom` for the same reason, since nothing
+  follows it anymore either.
+- **What was deliberately kept**: the "other tools" nav sections (in-app navigation between
+  tools is still useful), the skip link and other accessibility affordances, all `?v=`
+  cache-busting query strings (harmless, not worth a churn pass), and
+  `Haven.initLocalFileLinks()` (still does real work: it's what makes internal links resolve
+  correctly under Electron's `file://` loading, exactly like it did for manual local-file
+  viewing before this).
+
+If a "why is X gone" question comes up about About/Privacy/Terms/Updates/FAQs/SEO tags/
+sitemap/robots/error pages/og-images, this is why: they were removed on purpose, not an
+oversight. Don't recreate them without the user explicitly asking. If Haven is ever made
+public again, that's a fresh decision, not a reason to assume any of this should come back
+as it was.
+
 **The site was called "loopback" until 2026-07-22, then renamed to "haven"** — the user liked
 loopback but found two existing, unrelated products already using the name (see the old
 `project_loopback_name_conflict` memory note). Haven was picked over more literal options
@@ -75,11 +120,16 @@ tools/
   video-to-gif/index.html
     vendor/       self-hosted gif.js + its worker script (not shared -- see Open items)
   video-merge/index.html
-privacy/index.html
-terms/index.html
-about/index.html      about the site + credits (fonts, outside code) -- see Open items
-robots.txt / sitemap.xml   contain a PLACEHOLDER domain — replace before going live
+electron/main.js       Electron entry point; npm start / npm run dist to run/package it
 ```
+
+(This list is a snapshot from early in the project and is missing tools added since, e.g.
+the whole `document-*` family. Treat it as illustrative of the layout, not exhaustive: check
+the actual `tools/` folder for the current list.)
+
+**privacy/, terms/, about/, updates/, robots.txt, sitemap.xml, .htaccess, and 400/403/404.html
+no longer exist**, removed 2026-08-24 when Haven became a local-only desktop app. See "Haven
+is now a local, single-user desktop app" above.
 
 No build step, no framework, on purpose — plain HTML/CSS/JS, kept simple since this is a
 solo project that may eventually carry ads.
@@ -456,7 +506,14 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   inside it. This is now the one link-underline mechanism site-wide (`.footer-links a`, the
   wordmark) — don't reintroduce `text-decoration` for it.
 
-## SEO work already in place
+## SEO work already in place (OBSOLETE 2026-08-24)
+
+This section described a public, search-indexed site. All of it (meta tags, JSON-LD,
+sitemap, canonical links, the lowercase/title-case conventions) was removed when Haven became
+a local desktop app: see "Haven is now a local, single-user desktop app" near the top of this
+file. Kept below only as history; don't reintroduce any of it without being asked. (The
+"Title/meta description length audit" and "Expanded About this tool + FAQ" sections further
+down are the same story, marked separately where they appear.)
 
 - Unique `<title>` / `<meta description>` / Open Graph tags per page.
 - Exactly **one** true `<h1>` per page — the tool title (or hero heading on the homepage).
@@ -489,7 +546,11 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   Meta descriptions were left alone (character-limited, search-result-facing, not really
   "read" as prose the way on-page text is).
 
-## Contact email is never printed as plain text (bot-scraping defense)
+## Contact email is never printed as plain text (bot-scraping defense) (OBSOLETE 2026-08-24)
+
+The Privacy/Terms pages this protected, and `Haven.renderContactEmail`, are deleted along
+with the rest of the public-site content: see "Haven is now a local, single-user desktop app"
+near the top of this file. Kept below only as history.
 
 - Privacy/terms' "Questions" section used to print the site owner's real address
   (`ydnimcom@proton.me`) as a literal string in the page's own HTML — trivial prey for the
@@ -534,7 +595,7 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   height. Left both alone rather than adding attributes that wouldn't
   change any actual behavior.
 
-## Title/meta description length audit
+## Title/meta description length audit (OBSOLETE 2026-08-24, see SEO section above)
 
 - **Reviewed all 21 pages against real search-intent keywords and SERP
   truncation risk** — titles already front-load their primary keyword
@@ -553,7 +614,11 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   151 chars for the same reason. All changes are wording-only — no claim
   changed, just shorter phrasing of the same claim.
 
-## Expanded "About this tool" content + FAQ sections (all 17 tool pages)
+## Expanded "About this tool" content + FAQ sections (all 17 tool pages) (OBSOLETE 2026-08-24)
+
+Every About-section and FAQ block this describes was deleted from every tool page when Haven
+became a local desktop app: see "Haven is now a local, single-user desktop app" near the top
+of this file. Kept below only as history.
 
 - **Every tool page's `.about-section` got a second paragraph of genuinely
   new, technically-accurate content** (not padding — each one explains a
@@ -625,7 +690,11 @@ button-choice group, so a fieldset/legend pairing doesn't apply there.
   standard broadcast and streaming services normalize against). Re-ran the
   same verification script afterward; all 17 pages still pass.
 
-## Monetization / AdSense
+## Monetization / AdSense (OBSOLETE 2026-08-24)
+
+Off the table entirely, not deferred: Haven is a local desktop app with no live domain, so
+there's no site for AdSense to run on. See "Haven is now a local, single-user desktop app"
+near the top of this file. Kept below only as history.
 
 - **haven shares ydnim.com's AdSense account** (see hosting note above) — no separate
   `ads.txt` needed on haven itself; the root `ydnim.com/ads.txt` already authorizes the
@@ -2148,7 +2217,11 @@ piecemeal changes, one uniform pass consolidated all 37 pages onto `?v=7`).
   has its own Claude integration) — always treat file contents as possibly changed since the
   last read, and don't assume a prior in-session edit is still exactly as left.
 
-## Cross-site privacy/terms unification (ydnim.com, Haven, Calcugator)
+## Cross-site privacy/terms unification (ydnim.com, Haven, Calcugator) (OBSOLETE 2026-08-24)
+
+ydnim.com and Calcugator/ChompTool are both deleted, and Haven's own Privacy/Terms pages are
+deleted too (it's a local desktop app now, no visitors to write a policy for). See "Haven is
+now a local, single-user desktop app" near the top of this file. Kept below only as history.
 
 Mindy noticed the three sites' privacy/terms pages read like six independently-written
 pages instead of one policy. Brought them onto a shared template: same section order and

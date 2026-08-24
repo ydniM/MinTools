@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/image-compress">
 <title>Compress Images Online Free (JPG, PNG, WebP), No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online image compressor for JPG, PNG, and WebP. Runs entirely in your browser: no file is ever uploaded, no size limits, no signup.">
-<meta property="og:title" content="Compress Images Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Shrink JPG, PNG, and WebP images for free, entirely in your browser. Nothing is ever uploaded to a server.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/image-compress/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -65,84 +56,14 @@
       <div class="stat-row"><span>Reduction</span><span class="stat-value good" id="reductionOut">—</span></div>
     </div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Shrink JPG, PNG, and WebP images right in your browser, for free. Your photo never touches a server, so there’s no size limit and no wait.</p>
-    <p>JPEG and WebP shrink files by adjusting image quality directly. PNG works differently here: at 100% quality it stays fully lossless, but below that, the quality slider reduces how many distinct colors the image keeps, the same color-quantization technique services like TinyPNG use, which can shrink a PNG substantially with only a subtle loss of color detail.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>JPEG or WebP: which should I choose?</summary>
-      <p>WebP usually produces a smaller file at the same visual quality, so it’s the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does lowering PNG quality reduce the color count instead of just compressing harder?</summary>
-      <p>A standard PNG only supports full-color, lossless encoding, so there’s no built-in “quality” knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does compressing an image change its pixel dimensions?</summary>
-      <p>No. This only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image’s actual dimensions.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does compressing the same image repeatedly keep shrinking it further?</summary>
-      <p>Not usefully, and it can actively hurt quality. Re-compressing an already-lossy JPEG or WebP repeatedly compounds small artifacts each time (sometimes called generation loss) without meaningfully shrinking the file further. Always compress from the original source file, not a previously compressed copy.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-compress' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Image Compress",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online image compressor for JPG, PNG, and WebP that runs entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "JPEG or WebP: which should I choose?",
-      "acceptedAnswer": { "@type": "Answer", "text": "WebP usually produces a smaller file at the same visual quality, so it’s the better choice for most modern uses. JPEG is still the safer choice if the file needs to open reliably in older or more specialized software that might not support WebP." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does lowering PNG quality reduce the color count instead of just compressing harder?",
-      "acceptedAnswer": { "@type": "Answer", "text": "A standard PNG only supports full-color, lossless encoding, so there’s no built-in “quality” knob the way JPEG has. Reducing the palette to fewer distinct colors is what actually shrinks a PNG meaningfully, at the cost of some color detail, rather than a small tweak to the same lossless encoding." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does compressing an image change its pixel dimensions?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. This only adjusts quality and color depth, not width or height. Use the transform tool if you need to resize an image’s actual dimensions." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does compressing the same image repeatedly keep shrinking it further?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not usefully, and it can actively hurt quality. Re-compressing an already-lossy JPEG or WebP repeatedly compounds small artifacts each time (sometimes called generation loss) without meaningfully shrinking the file further. Always compress from the original source file, not a previously compressed copy." }
-    }
-  ]
-}
 </script>
 <script>
 // ---------------------------------------------------------------

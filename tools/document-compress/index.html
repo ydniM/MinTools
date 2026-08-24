@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/document-compress">
 <title>Compress a PDF Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to shrink a PDF's file size. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Compress a PDF Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Shrink a PDF's file size for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/document-compress/og-image.jpg?v=1">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -64,84 +55,14 @@
       <div class="stat-row"><span>Original size</span><span class="stat-value" id="originalSizeOut">—</span></div>
     </div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Document Compress shrinks a PDF’s file size, right in your browser. It works by rendering every page to an image with <a href="https://mozilla.github.io/pdf.js/" target="_blank" rel="noopener">pdf.js</a>, re-encoding each one as a JPEG at your chosen quality, and rebuilding a new PDF from those images with <a href="https://pdf-lib.js.org/" target="_blank" rel="noopener">pdf-lib</a>. Nothing ever leaves your device.</p>
-    <p><strong>This is a real tradeoff worth knowing about before you use it</strong>: because every page becomes a flat image, any text in the original PDF is no longer selectable, searchable, or copyable in the compressed output. For a PDF that’s already mostly scanned pages or photos, that’s not a meaningful loss, and the size reduction can be dramatic. For a PDF whose text you need to keep searchable, this isn’t the right tool.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Will the text in my PDF still be selectable afterward?</summary>
-      <p>No. Every page is flattened into a single JPEG image as part of compressing it, so any text becomes part of the picture, no longer selectable, searchable, or copyable. If you need to keep text searchable, this tool isn’t the right fit.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does this rasterize pages instead of compressing the PDF directly?</summary>
-      <p>Recompressing the images already embedded inside a PDF’s internal structure, without touching anything else, needs much heavier PDF-processing tooling than a browser tool like this uses. Rendering each page to a fresh, re-encoded image is a simpler, more reliable way to guarantee a real size reduction, at the cost of text no longer being selectable.</p>
-    </details>
-    <details class="faq-item">
-      <summary>What quality setting should I use?</summary>
-      <p>Higher quality keeps more visual detail but shrinks the file less. For a document that’s mostly text, even a fairly low setting usually still reads clearly, since text has high contrast to begin with. For photos or detailed scans, stay closer to the higher end to avoid visible blur or blocky artifacts.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I compress a password-protected PDF?</summary>
-      <p>Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then compress the unlocked file.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Document Compress",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to shrink a PDF's file size, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Will the text in my PDF still be selectable afterward?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. Every page is flattened into a single JPEG image as part of compressing it, so any text becomes part of the picture, no longer selectable, searchable, or copyable. If you need to keep text searchable, this tool isn’t the right fit." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does this rasterize pages instead of compressing the PDF directly?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Recompressing the images already embedded inside a PDF’s internal structure, without touching anything else, needs much heavier PDF-processing tooling than a browser tool like this uses. Rendering each page to a fresh, re-encoded image is a simpler, more reliable way to guarantee a real size reduction, at the cost of text no longer being selectable." }
-    },
-    {
-      "@type": "Question",
-      "name": "What quality setting should I use?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Higher quality keeps more visual detail but shrinks the file less. For a document that’s mostly text, even a fairly low setting usually still reads clearly, since text has high contrast to begin with. For photos or detailed scans, stay closer to the higher end to avoid visible blur or blocky artifacts." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I compress a password-protected PDF?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not currently. This tool can’t open PDFs that require a password to view. Remove the password with the program that created it first, then compress the unlocked file." }
-    }
-  ]
-}
 </script>
 <script src="/vendor/pdf-lib.min.js"></script>
 <script src="/vendor/pdf.min.js"></script>

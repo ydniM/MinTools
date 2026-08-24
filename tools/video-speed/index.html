@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/video-speed">
 <title>Change Video Speed Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to speed up or slow down a video. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Change Video Speed Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Speed up or slow down a video for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/video-speed/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -72,84 +63,14 @@
     </div>
     <canvas id="renderCanvas" style="display:none;"></canvas>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Video Speed slows down or speeds up an entire clip, right in your browser. Pick a speed, then export: the preview above still plays back at normal speed while you’re choosing, since the speed only gets applied at export time. Nothing ever leaves your device.</p>
-    <p>The audio track speeds up or slows down along with the video, using your browser’s own pitch-preserving time-stretch (the same mechanism behind a video player’s own playback-speed control), so a sped-up voice doesn’t come out sounding like a chipmunk. Because export re-renders the clip in real time at the new speed, a 2x export of a 10-second clip finishes in about 5 seconds, and a 0.5x export of the same clip takes about 20.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>Does the audio pitch change along with the speed?</summary>
-      <p>No. This tool uses your browser’s own pitch-preserving time-stretch, the same technology behind a video player’s playback-speed control, so a sped-up clip’s audio sounds faster without turning into a chipmunk voice, and a slowed-down clip doesn’t sound artificially deep.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does a 2x export not take half as long as I expected?</summary>
-      <p>It actually does: exporting re-renders the clip in real time at the new speed, so a 10-second clip at 2x speed finishes in about 5 seconds of export time, and the same clip at 0.5x takes about 20. The export time scales directly with the speed you choose.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Can I apply different speeds to different parts of the same clip?</summary>
-      <p>Not with this tool. It applies one speed to the entire video. If you need part of a clip at one speed and another part at a different speed, trim out each section first with Video Trim, then run each piece through this tool separately.</p>
-    </details>
-    <details class="faq-item">
-      <summary>What file format will I get?</summary>
-      <p>Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-speed' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Video Speed",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to speed up or slow down a video, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "Does the audio pitch change along with the speed?",
-      "acceptedAnswer": { "@type": "Answer", "text": "No. This tool uses your browser’s own pitch-preserving time-stretch, the same technology behind a video player’s playback-speed control, so a sped-up clip’s audio sounds faster without turning into a chipmunk voice, and a slowed-down clip doesn’t sound artificially deep." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does a 2x export not take half as long as I expected?",
-      "acceptedAnswer": { "@type": "Answer", "text": "It actually does: exporting re-renders the clip in real time at the new speed, so a 10-second clip at 2x speed finishes in about 5 seconds of export time, and the same clip at 0.5x takes about 20. The export time scales directly with the speed you choose." }
-    },
-    {
-      "@type": "Question",
-      "name": "Can I apply different speeds to different parts of the same clip?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Not with this tool. It applies one speed to the entire video. If you need part of a clip at one speed and another part at a different speed, trim out each section first with Video Trim, then run each piece through this tool separately." }
-    },
-    {
-      "@type": "Question",
-      "name": "What file format will I get?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Whichever your browser supports best. Some browsers can record directly to MP4; others fall back to WebM. Both play normally in modern browsers and media players, but the exact format can vary depending on which browser you used." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){

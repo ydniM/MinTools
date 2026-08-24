@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<link rel="canonical" href="https://haven.ydnim.com/tools/video-transform">
 <title>Crop, Rotate & Resize Video Online Free, No Upload | Haven Toolbox</title>
-<meta name="description" content="Free online tool to crop, rotate, flip, or resize a video. Runs entirely in your browser: nothing is ever uploaded, no signup.">
-<meta property="og:title" content="Crop, Rotate & Resize Video Online Free, No Upload | Haven Toolbox">
-<meta property="og:description" content="Crop, rotate, flip, or resize a video for free, entirely in your browser. Nothing is ever uploaded.">
-<meta property="og:type" content="website">
-<meta property="og:image" content="https://haven.ydnim.com/tools/video-transform/og-image.jpg?v=3">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -168,84 +159,14 @@
       <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
     </div>
   </section>
-
-  <section class="about-section">
-    <p class="about-label">About this tool</p>
-    <p>Video Transform crops, resizes, rotates, or flips a video, right in your browser. Drag out a crop area (freeform or a preset ratio), or use a quick position or exact pixel size instead, pick a rotation, flip horizontally or vertically, and resize to an exact width and height, all previewed on the current frame before you download. Since it re-renders the clip frame by frame, exporting takes about as long as the clip itself. Nothing ever leaves your device.</p>
-    <p>Rotate, flip, and resize apply first, and crop applies last, on top of that already-transformed frame, which is why the crop box you drag always lines up with what you see in the preview, rather than the video’s original, pre-rotation orientation. Cropping only narrows the final exported canvas size; it never shrinks the live preview itself, so you can always see what’s outside the crop while adjusting it. Resizing locks the aspect ratio by default, so typing a new width automatically works out the matching height. Uncheck that box if you specifically want to stretch or squash the video instead.</p>
-  </section>
-
-  <section class="about-section">
-    <p class="about-label">Frequently asked questions</p>
-    <details class="faq-item" open>
-      <summary>In what order do rotate, flip, resize, and crop get applied?</summary>
-      <p>Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That’s why the crop box you drag always lines up with what’s shown in the preview, rather than the video’s original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why doesn’t cropping shrink the preview I’m looking at?</summary>
-      <p>Cropping only narrows the final exported video’s canvas size. The live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what’s outside the crop and readjust it without losing sight of the rest of the frame.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Does the transformed video keep its original audio?</summary>
-      <p>Yes. The original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video.</p>
-    </details>
-    <details class="faq-item">
-      <summary>Why does exporting take as long as the clip itself?</summary>
-      <p>This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved.</p>
-    </details>
-  </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
-
-<div class="wavy-rule" aria-hidden="true"></div>
-
-<footer class="site-footer" id="site-footer"></footer>
 
 <script src="../../shell.js?v=8"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });
-  Haven.renderSiteFooter(document.getElementById('site-footer'), { root: '../../' });
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "WebApplication",
-  "name": "Haven Toolbox Video Transform",
-  "applicationCategory": "MultimediaApplication",
-  "operatingSystem": "Any (runs in browser)",
-  "description": "Free online tool to crop, rotate, flip, or resize a video, entirely in the browser with no uploads.",
-  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
-}
-</script>
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "FAQPage",
-  "mainEntity": [
-    {
-      "@type": "Question",
-      "name": "In what order do rotate, flip, resize, and crop get applied?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Rotate, flip, and resize apply first, then crop applies last, on top of that already-transformed frame. That’s why the crop box you drag always lines up with what’s shown in the preview, rather than the video’s original orientation before rotating. Rotating or resizing after setting a crop clears it, since those change the frame the crop was measured against." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why doesn’t cropping shrink the preview I’m looking at?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Cropping only narrows the final exported video’s canvas size. The live preview keeps showing the full rotated/flipped/resized frame with the crop area outlined as an overlay, so you can always see what’s outside the crop and readjust it without losing sight of the rest of the frame." }
-    },
-    {
-      "@type": "Question",
-      "name": "Does the transformed video keep its original audio?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. The original audio track passes straight through to the exported file, unaffected by any crop, rotation, flip, or resize applied to the video." }
-    },
-    {
-      "@type": "Question",
-      "name": "Why does exporting take as long as the clip itself?",
-      "acceptedAnswer": { "@type": "Answer", "text": "This tool re-renders the video frame by frame in real time rather than decoding and re-encoding it faster than playback speed, so a 90-second clip takes about 90 seconds to export. That’s the tradeoff for doing this entirely in the browser with no heavier video-processing library involved." }
-    }
-  ]
-}
 </script>
 <script>
 (function(){
