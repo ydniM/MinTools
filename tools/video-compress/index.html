@@ -210,7 +210,19 @@
       videoUrl = URL.createObjectURL(file);
       sourceVideo.onerror = () => reject(new Error(`Couldn't load ${file.name}`));
       sourceVideo.src = videoUrl;
-      sourceVideo.onloadedmetadata = () => { hasVideo = true; resolve(); };
+      sourceVideo.onloadedmetadata = () => {
+        hasVideo = true;
+        if (isFinite(sourceVideo.duration)) { resolve(); return; }
+        // MediaRecorder/webm files often report duration === Infinity until the
+        // browser is forced to compute the real value. Seek near the end, wait
+        // for that to settle, then rewind before handing control back.
+        sourceVideo.ontimeupdate = () => {
+          sourceVideo.ontimeupdate = null;
+          sourceVideo.currentTime = 0;
+          resolve();
+        };
+        sourceVideo.currentTime = 1e101;
+      };
     });
   }
 
@@ -252,7 +264,6 @@
   }
 
   function computeBitrate() {
-    const dur = sourceVideo.duration || 1;
     if (mode === 'quality') {
       const { w, h } = computeOutputDims();
       const level = parseInt(qualitySlider.value, 10);
@@ -260,6 +271,14 @@
       return { videoBitsPerSecond, audioBitsPerSecond: AUDIO_BPS };
     }
     // target mode: back-solve from target MB over the clip duration
+    if (!isFinite(sourceVideo.duration)) {
+      // Duration isn't known yet (loadIntoPreview's seek workaround should
+      // prevent this by the time export runs). Dividing by an unknown
+      // duration would floor to the 100000 bps minimum and silently discard
+      // the user's real target size, so signal "not computable" instead.
+      return { videoBitsPerSecond: NaN, audioBitsPerSecond: AUDIO_BPS };
+    }
+    const dur = sourceVideo.duration || 1;
     const targetBytes = Math.max(1, parseFloat(targetSize.value || '0')) * 1024 * 1024;
     const totalBps = targetBytes * 8 / dur;
     const videoBitsPerSecond = Math.max(100000, Math.round(totalBps - AUDIO_BPS));
@@ -268,7 +287,8 @@
 
   function estimatedBytes() {
     const { videoBitsPerSecond, audioBitsPerSecond } = computeBitrate();
-    return (videoBitsPerSecond + audioBitsPerSecond) * (sourceVideo.duration || 0) / 8;
+    const dur = isFinite(sourceVideo.duration) ? sourceVideo.duration : 0;
+    return (videoBitsPerSecond + audioBitsPerSecond) * dur / 8;
   }
 
   function settingsSummary() {
@@ -282,6 +302,12 @@
   function refreshReadout() {
     if (!hasVideo) { estimateOut.textContent = ''; return; }
     if (mode === 'quality') qualityOut.textContent = LEVEL_LABEL[qualitySlider.value];
+    if (!isFinite(sourceVideo.duration)) {
+      // Should not happen after loadIntoPreview's seek workaround, but guard
+      // against it rather than showing "Infinity MB" or a bogus warning.
+      estimateOut.textContent = 'Estimated output size will appear once the video is ready.';
+      return;
+    }
     const est = estimatedBytes();
     const orig = activeIndex >= 0 ? files[activeIndex].size : 0;
     let msg = 'Estimated output about ' + Haven.formatBytes(est) + '.';
