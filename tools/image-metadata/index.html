@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
+<link rel="stylesheet" href="../../shell.css?v=10">
 <style>
   #metaTable{display:none;width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:var(--font-size-small);}
   #metaTable.active{display:table;}
@@ -34,10 +34,10 @@
     <h1 class="tool-title">Image Metadata</h1>
 
     <div>
-      <h2>Images <span id="imgCount">(0)</span></h2>
+      <h2>JPEGs <span id="imgCount">(0)</span></h2>
       <ul class="file-list" id="fileList"></ul>
       <div class="actions" style="margin-top:10px;">
-        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="addMoreBtn">+ Add JPEGs</button>
         <button class="btn" id="clearAllBtn" disabled>Clear all</button>
       </div>
     </div>
@@ -283,7 +283,7 @@
 
   function renderFileList(){
     fileList.innerHTML = files.map((item, idx) => `
-      <li class="file-row${idx === activeIndex ? ' active' : ''}">
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
           <span class="name">${item.name}</span>

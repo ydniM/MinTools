@@ -368,11 +368,6 @@ header.shell-header::after{
 .tools-menu-dot.tint-sky{background:var(--sky-vivid);}
 .tools-menu-dot.tint-purple{background:var(--accent);}
 @media (max-width:800px){
-  header.shell-header{
-    flex-direction:column;
-    align-items:stretch;
-    gap:10px;
-  }
   .tools-menu-panel{
     left:0;
     right:0;
@@ -440,18 +435,10 @@ main.tool-main > .toolbar, main.tool-main > .preview-area{
      touching the DOM or desktop's grid-template-columns layout above. */
   main.tool-main > .preview-area{order:-1;}
   main.tool-main > .toolbar{order:0;}
-  /* Stack wordmark and readout as full-width rows instead of sharing
-     one: prevents the tagline from being squeezed into a tall stack
-     of short wrapped lines. */
   header.shell-header{
     flex-direction:column;
     align-items:stretch;
     gap:10px;
-  }
-  .wordmark{
-    flex-direction:column;
-    align-items:flex-start;
-    gap:2px;
   }
 }
 
@@ -989,10 +976,14 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   font-size:var(--font-size-base);
 }
 .file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
-/* Only needed by Watermark's image list (each row is a selectable "which
-   image am I editing" choice, unlike Merge's file-row which has no concept
-   of a currently-active item): same active look as .mode-btn.active. */
+/* Needed by every file-list where a row is a selectable "which file am I
+   working on" choice (batch-mode tools, Watermark, Audio/Video Merge's own
+   preview selection): same active look as .mode-btn.active. Image/Document
+   Merge's rows have no such concept (their click delegate only responds to
+   the up/down/remove buttons, not the row itself), so they never add
+   .active or .selectable and get neither this nor the pointer cursor below. */
 .file-row.active{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
+.file-row.selectable{cursor:pointer;}
 
 /* The up/down/remove icon buttons in a .file-row (image/video/audio Merge).
    Was duplicated identically across all three tools' local <style> blocks.
@@ -1099,20 +1090,21 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   .video-controls .volume-slider{display:none;}
 }
 
-/* Hides the raw decode-only source video for tools whose live preview
-   draws through a canvas instead (Adjust/Transform/Watermark/Merge).
-   Was duplicated identically across each one's own local <style> block. */
-#sourceVideo{display:none;}
-/* The toggleable bordered preview box shown once a file loads: shared
-   by every canvas-preview video tool, plus Merge's own <video> preview
-   (#previewVideo), which used the identical recipe a second time. */
-#previewCanvas, #previewVideo{
+/* The toggleable bordered preview box shown once a file loads: shared by
+   every canvas-preview video tool (#previewCanvas), Merge's own <video>
+   preview (#previewVideo), and every tool that shows the raw source video
+   directly instead of drawing through a canvas (#sourceVideo, on Extract
+   Frame/Video GIF/Video Trim/Video Speed/Video Strip/Video Volume). For
+   the canvas-preview tools (Adjust/Transform/Watermark/Merge), #sourceVideo
+   never gets the .active class, so it stays display:none there, the same
+   as before this was one shared rule instead of 6+ near-identical copies. */
+#previewCanvas, #previewVideo, #sourceVideo{
   display:none;
   max-width:100%;
   border:var(--border-default);
   border-radius:var(--radius);
 }
-#previewCanvas.active, #previewVideo.active{display:block;}
+#previewCanvas.active, #previewVideo.active, #sourceVideo.active{display:block;}
 /* Shared start/end or current/duration time display: was duplicated
    across Audio Edit, Video Trim, and Video GIF's own local <style>
    blocks (Audio Edit's copy was missing tabular-nums, unlike the other

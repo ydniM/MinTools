@@ -12,11 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
-<style>
-  /* Rows are clickable to select the active file: same pattern as Audio Merge's own file-list. */
-  #fileList .file-row{cursor:pointer;}
-</style>
+<link rel="stylesheet" href="../../shell.css?v=10">
 </head>
 <body>
 
@@ -68,7 +64,6 @@
 
     <div class="actions">
       <button class="btn" id="playBtn" disabled>Play preview</button>
-      <button class="btn" id="chooseAnotherBtn" disabled>Choose new audio</button>
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
       <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
@@ -91,7 +86,7 @@
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
 </script>
-<script src="/vendor/lame.min.js"></script>
+<script src="../../vendor/lame.min.js"></script>
 <script>
 (function(){
   const dropzone = document.getElementById('dropzone');
@@ -112,7 +107,6 @@
   const bitrateField = document.getElementById('bitrateField');
   const bitrateSelect = document.getElementById('bitrateSelect');
   const playBtn = document.getElementById('playBtn');
-  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const downloadBtn = document.getElementById('downloadBtn');
   const downloadAllBtn = document.getElementById('downloadAllBtn');
   const batchStatus = document.getElementById('batchStatus');
@@ -324,7 +318,7 @@
   // ---------- file list ----------
   function renderFileList(){
     fileList.innerHTML = files.map((item, idx) => `
-      <li class="file-row${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M3 12h2l2-6 3 12 3-9 2 6h4"/></svg></span>
           <span class="name">${item.name}</span>
@@ -414,17 +408,15 @@
     speedFieldset.disabled = false;
     formatFieldset.disabled = false;
     playBtn.disabled = false;
-    chooseAnotherBtn.disabled = false;
     downloadBtn.disabled = false;
     updateDurationOut();
     renderFileList();
   }
 
-  // Full reset: empties the file list and, matching the tool's original
-  // single-file "Choose new audio" behavior, resets speed/reverse back to
-  // neutral too (format/bitrate are left as-is, same as before). Shared by
-  // both "Choose new audio" and "Clear all", and by removing the last
-  // remaining file, so all three paths land on the same empty state.
+  // Full reset: empties the file list and resets speed/reverse back to
+  // neutral too (format/bitrate are left as-is). Shared by "Clear all" and
+  // by removing the last remaining file, so both paths land on the same
+  // empty state.
   function showEmptyState(){
     stopPreview();
     files.forEach(item => URL.revokeObjectURL(item.url));
@@ -436,7 +428,6 @@
     speedFieldset.disabled = true;
     formatFieldset.disabled = true;
     playBtn.disabled = true;
-    chooseAnotherBtn.disabled = true;
     downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'none';
@@ -448,8 +439,6 @@
     fileInput.value = '';
     renderFileList();
   }
-
-  chooseAnotherBtn.addEventListener('click', showEmptyState);
 })();
 </script>
 

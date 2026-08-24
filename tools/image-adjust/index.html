@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
+<link rel="stylesheet" href="../../shell.css?v=10">
 </head>
 <body>
 
@@ -70,7 +70,7 @@
         </button>
       </div>
       <button class="btn" id="resetBtn" disabled>Reset image</button>
-      <button class="btn" id="chooseAnotherBtn" disabled>Remove this image</button>
+      <button class="btn" id="removeActiveBtn" disabled>Remove this image</button>
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
       <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
@@ -120,7 +120,7 @@
   const backBtn = document.getElementById('backBtn');
   const forwardBtn = document.getElementById('forwardBtn');
   const resetBtn = document.getElementById('resetBtn');
-  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const removeActiveBtn = document.getElementById('removeActiveBtn');
   const downloadBtn = document.getElementById('downloadBtn');
   const autoAdjustBtn = document.getElementById('autoAdjustBtn');
   const filterModeBtns = [...document.querySelectorAll('#filterModes .mode-btn')];
@@ -365,7 +365,7 @@
 
   function renderFileList(){
     fileList.innerHTML = files.map((item, idx) => `
-      <li class="file-row${idx === activeIndex ? ' active' : ''}">
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
           <span class="name">${item.name}</span>
@@ -423,7 +423,7 @@
     hasImage = false;
     canvasWrap.classList.remove('active');
     dropzone.style.display = 'flex';
-    [resetBtn, chooseAnotherBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
+    [resetBtn, removeActiveBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
     sliders.forEach(({ input }) => input.disabled = true);
     filterModeBtns.forEach(b => b.disabled = true);
     renderFileList();
@@ -452,7 +452,7 @@
 
     dropzone.style.display = 'none';
     canvasWrap.classList.add('active');
-    chooseAnotherBtn.disabled = false;
+    removeActiveBtn.disabled = false;
     autoAdjustBtn.disabled = false;
     sliders.forEach(({ input }) => input.disabled = false);
     filterModeBtns.forEach(b => b.disabled = false);
@@ -470,7 +470,7 @@
     canvasHistory.resetToFirst();
   });
 
-  chooseAnotherBtn.addEventListener('click', () => {
+  removeActiveBtn.addEventListener('click', () => {
     if (activeIndex === -1) return;
     removeFile(files[activeIndex].id);
   });

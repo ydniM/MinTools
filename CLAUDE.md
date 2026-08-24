@@ -2317,6 +2317,121 @@ Video/Document Merge, Document Convert's image→PDF direction).
   sampling or exact sample-count math where the math was checkable, not just filename
   inspection), remove-one-file and "Clear all" both behaving correctly, and a clean console.
 
+## Full code cleanup pass (2026-08-24)
+
+Ran the standing cleanup checklist (CSS/HTML/JS) against the whole site. Two real,
+severe bugs turned up that outrank everything else found:
+
+- **`audio-merge` and `video-merge` had a JS syntax error that killed their entire script.**
+  Smart/curly quotes (`'`/`'`) were used as string delimiters inside a couple of template-
+  literal expressions instead of straight quotes (`audio-merge`'s `formatTime(...) : 'loading…'`,
+  `video-merge`'s empty-string fallback and its own `'loading…'`). A parse-time
+  `SyntaxError` inside a `<script>` block kills the whole enclosing script, not just that
+  line, so both pages had zero working JS: dropzone, buttons, everything, completely dead.
+  Root cause: an earlier session's sitewide "convert straight quotes to curly" pass
+  text-walked `<script>` content the same as visible prose, and these two JS string
+  literals got caught in that sweep. Fixed by reverting just those delimiters to straight
+  quotes; verified by parsing every one of the 30 pages' inline `<script>` blocks with
+  Node's `Function()` constructor (a real syntax check, not just eyeballing) before and
+  after, confirming zero errors sitewide.
+- **Every vendored library was loaded via a root-absolute path** (`<script src="/vendor/
+  lame.min.js">`, `pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdf.worker.min.js'`,
+  gif.js's `workerScript: '/tools/video-to-gif/vendor/gif.worker.js'`), 22 occurrences
+  across 10 files (every audio/document tool that needs lamejs/pdf-lib/pdf.js/tesseract.js,
+  plus Video Strip and Video GIF). A `/`-rooted path resolves against the filesystem root
+  under `file://`, not the project root, so under Haven's now-exclusive `file://` viewing
+  mode these tools' vendored dependencies couldn't load at all. This is why it was never
+  caught before: every previous verification pass in this project's history ran against
+  `python -m http.server`, where a root-relative path resolves correctly (the server's own
+  root IS the project root) — the bug only manifests under real `file://` viewing, which
+  wasn't how the project tested itself until this pivot. Fixed by converting every one to a
+  relative path (`../../vendor/...` from a `tools/<name>/index.html`, or a same-folder
+  relative path for document-ocr's/video-to-gif's own `vendor/` subfolders). `document-ocr`'s
+  tesseract worker/core/lang paths were already using `new URL(..., location.href)`, which
+  resolves correctly under both `file://` and `http://` regardless of a leading slash, so
+  those were untouched.
+
+Smaller findings, all verified and fixed:
+
+- **`audio-speed` had a real, if minor, data-loss-risk bug**: its "Choose new audio" button
+  was a leftover from the tool's pre-batch single-file era, repointed to the same full-wipe
+  `showEmptyState()` the "Clear all" button calls, but WITHOUT the `confirm()` guard "Clear
+  all" has. Clicking it silently discarded every loaded file with no warning. Removed the
+  button entirely (its HTML, its JS refs, and the id) rather than adding a matching confirm,
+  matching the other 10 of 12 batch tools, which never had this legacy control in the first
+  place, only per-row remove + a confirmed "Clear all."
+- **`image-adjust` kept the same leftover id/variable name** (`chooseAnotherBtn`) for a
+  button whose behavior and label were already correctly migrated to per-file removal
+  ("Remove this image"), just never renamed. Renamed to `removeActiveBtn` for clarity; no
+  behavior change.
+- **`header.shell-header{flex-direction:column;...}` was declared twice in shell.css**, in
+  two separate `@media (max-width:800px)` blocks. Merged into one.
+- **A dead `.wordmark{flex-direction:column;...}` mobile rule** (plus its now-stale comment
+  about "stacking wordmark and readout," both gone since the header rework) had no visible
+  effect: `.wordmark` has no base `display:flex` anywhere in shell.css, and its only child
+  today is the single wordmark link. Removed both the rule and the comment.
+- **`#sourceVideo`'s "toggleable bordered preview box" CSS was duplicated identically across
+  6 local `<style>` blocks** (Extract Frame, Video GIF, Video Trim, Video Speed, Video Strip,
+  Video Volume — the tools that show the raw `<video>` directly instead of drawing through a
+  canvas), redundantly re-stating `display:none` that shell.css already sets globally.
+  Folded into the existing shared `#previewCanvas, #previewVideo{...}` rule (now
+  `#previewCanvas, #previewVideo, #sourceVideo{...}`) with an updated comment explaining why
+  the canvas-preview tools (Adjust/Transform/Watermark/Merge) are unaffected: their
+  `#sourceVideo` never gets the `.active` class, so it stays hidden either way. Four of the
+  six tools' `<style>` blocks were left with nothing else in them afterward and were removed
+  entirely.
+- **10 of the 12 batch-mode tools' file-list rows were fully clickable-to-select but showed
+  the default (non-pointer) cursor**, a real discoverability gap: only `audio-convert` and
+  `audio-speed` had their own local `#fileList .file-row{cursor:pointer;}` override. Fixed
+  by adding a shared `.file-row.selectable{cursor:pointer;}` to shell.css and adding the
+  `.selectable` class to the row template in all 12 batch tools plus `audio-merge`,
+  `video-merge`, and `image-watermark` (every file-list where a row is genuinely a "click to
+  select this one" choice), removing the 5 now-redundant local declarations this replaced.
+  **Deliberately not applied to Image/Document Merge**: their rows only respond to the
+  up/down/remove buttons, not a row click, so adding the pointer cursor there would have
+  been a false affordance, not a fix. Updated `.file-row.active`'s own stale comment (it used
+  to claim only Watermark needed the concept; 13+ tools do now).
+- **`image-metadata`'s section heading said "Images" while its dropzone/`accept` are
+  JPEG-only** and its own dropzone copy already correctly says "Drop your JPEGs here."
+  Changed the heading and "+ Add" button to match ("JPEGs" / "+ Add JPEGs").
+- **shell.css bumped to `?v=10` sitewide** across all the CSS changes above.
+
+**Investigated and deliberately left alone** (documented here so it isn't re-flagged as an
+oversight next time):
+
+- **The remove-button branch inside each batch tool's `fileList` click handler, and the
+  `clearAllBtn` confirm-wipe handler, are near-verbatim duplicated across all 12 batch
+  tools** (~15 lines each). A genuine extraction candidate in principle, but the 12 tools
+  don't even agree on how a row resolves to an index yet (`Array.from(fileList.children)
+  .indexOf(row)` in 9 of them, a `data-id` lookup in 2, a `data-idx` read in 1) — normalizing
+  that first would be a bigger, riskier change than the dedup itself is worth right now.
+  Left as-is; revisit if a 13th tool needs the same pattern and the drift starts costing
+  real time.
+- **`addFiles`/`renderFileList` themselves are NOT good extraction candidates**, despite
+  looking similar: `image-adjust` decodes async per-file with two `renderFileList()` calls,
+  most tools push synchronously and decode lazily at selection time, and `document-compress`
+  uniquely pushes a stub item then loads page-count async because `downloadAllBtn` needs
+  that count before the item is even selectable. Each is a genuinely different algorithm
+  wearing a similar-looking wrapper, matching this file's own standing rule that a
+  tool-specific algorithm stays local.
+- **`Haven.warnBeforeUnload` is wired into only 1 of the 12 batch tools** (`image-adjust`,
+  inherited from its `canvasHistory` commit-tracking) even though every batch tool produces
+  work just as losable to an accidental navigation. Not rolled out here: none of the other
+  11 track a `downloaded`-style flag yet, and adding one properly (reset on every list
+  mutation, set on every download, per-tool since "download" means different things across
+  them) is real design work, not a mechanical addition — doing it hastily risked shipping a
+  tool that nags on every navigation even right after a successful download. Flagged for a
+  deliberate follow-up, not applied unprompted, matching how this same tradeoff was already
+  handled once before (`beforeunload` rollout across the canvas/merge tools, back when it was
+  first proposed).
+- **Button-label wording for the batch "download everything" action isn't consistent**
+  (`"Download all"` on 7 tools vs. a more descriptive `"Adjust & download all"` / `"Change
+  speed & download all"` / `"Compress all"` / `"Extract all"` on 5 others doing the identical
+  kind of operation), and the file-list section heading says generic `"Files"` on 8 of the
+  12 tools even though each one's dropzone copy right below it is already type-specific
+  ("Drop your audio here," "Drop your videos here"). Cosmetic, not a bug: left for a future
+  pass rather than bundled into this one.
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG

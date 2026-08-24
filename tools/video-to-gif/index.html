@@ -12,10 +12,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
+<link rel="stylesheet" href="../../shell.css?v=10">
 <style>
-  #sourceVideo{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
-  #sourceVideo.active{display:block;}
   #resultWrap{display:none;margin-top:16px;}
   #resultWrap.active{display:block;}
   #resultImg{max-width:100%;border:var(--border-default);border-radius:var(--radius);}
@@ -92,7 +90,7 @@
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-to-gif' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-to-gif' });
 </script>
-<script src="/tools/video-to-gif/vendor/gif.js"></script>
+<script src="vendor/gif.js"></script>
 <script>
 (function(){
   const dropzone = document.getElementById('dropzone');
@@ -225,7 +223,7 @@
         quality: 10,
         width: outW,
         height: outH,
-        workerScript: '/tools/video-to-gif/vendor/gif.worker.js'
+        workerScript: 'vendor/gif.worker.js'
       });
 
       const frameCanvas = document.createElement('canvas');

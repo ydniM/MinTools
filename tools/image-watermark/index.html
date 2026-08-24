@@ -12,13 +12,8 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
+<link rel="stylesheet" href="../../shell.css?v=10">
 <style>
-  /* Watermark's image list is a selectable "which image am I editing"
-     choice (click a row to make it active), unlike Merge's plain file-row
-     list: the pointer cursor is scoped here rather than added to the
-     shared .file-row rule, since Merge's rows aren't clickable. */
-  #imageList .file-row{cursor:pointer;}
   #imageList .file-row .btn{flex-shrink:0;width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;}
   /* Same reason as .file-row .name in shell.css: shows the chosen
      watermark image's real file name, not our own copy. */
@@ -282,7 +277,7 @@
 
   function renderImageList(){
     imageListEl.innerHTML = images.map((entry, i) => `
-      <li class="file-row${i === activeIndex ? ' active' : ''}" data-index="${i}">
+      <li class="file-row selectable${i === activeIndex ? ' active' : ''}" data-index="${i}">
         <span class="name">${entry.name}</span>
         <button type="button" class="btn" data-remove="${i}" title="Remove" aria-label="Remove ${entry.name}">&times;</button>
       </li>

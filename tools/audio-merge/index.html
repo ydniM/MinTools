@@ -12,12 +12,9 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=8">
+<link rel="stylesheet" href="../../shell.css?v=10">
 <style>
   #previewAudio{display:none;}
-  /* Rows are clickable to preview: same reasoning/pattern as Watermark's
-     own clickable file-row list. */
-  #fileList .file-row{cursor:pointer;}
 </style>
 </head>
 <body>
@@ -85,7 +82,7 @@
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
 </script>
-<script src="/vendor/lame.min.js"></script>
+<script src="../../vendor/lame.min.js"></script>
 <script>
 (function(){
   const dropzone = document.getElementById('dropzone');
@@ -210,11 +207,11 @@
 
   function renderFileList(){
     fileList.innerHTML = clips.map((item, idx) => `
-      <li class="file-row${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
+      <li class="file-row selectable${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M3 12h2l2-6 3 12 3-9 2 6h4"/></svg></span>
           <span class="name">${item.name}</span>
-          <span class="hint-text">${item.buffer ? formatTime(item.buffer.duration) : ‘loading…’}</span>
+          <span class="hint-text">${item.buffer ? formatTime(item.buffer.duration) : 'loading…'}</span>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${item.name} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
