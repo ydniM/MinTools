@@ -31,7 +31,39 @@
       </div>
     </div>
 
-    <!-- compression controls: Task 4 -->
+    <fieldset id="compressFieldset" disabled>
+      <legend>Compression</legend>
+      <div class="modes" role="group" aria-label="Compression mode">
+        <button type="button" class="mode-btn active" data-mode="quality">By quality</button>
+        <button type="button" class="mode-btn" data-mode="target">By target size</button>
+      </div>
+
+      <div id="qualityFields">
+        <div class="field">
+          <label>Compression level <span id="qualityOut">Balanced</span></label>
+          <input type="range" id="qualitySlider" min="1" max="5" step="1" value="3">
+        </div>
+        <div class="field">
+          <label for="resolutionSelect">Resolution</label>
+          <select id="resolutionSelect">
+            <option value="0">Original</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="targetFields" hidden>
+        <div class="field">
+          <label for="targetSize">Target size (MB)</label>
+          <input type="number" id="targetSize" min="1" step="1" value="10">
+        </div>
+      </div>
+
+      <p class="hint-text" id="estimateOut" aria-live="polite"></p>
+      <p class="hint-text">Result lands near this size, not exactly. Output is MP4 where your browser supports it, otherwise WebM.</p>
+    </fieldset>
 
     <div class="actions">
       <button class="btn primary" id="exportBtn" disabled>Apply &amp; download</button>
@@ -81,6 +113,15 @@
   const fileCount = document.getElementById('fileCount');
   const addMoreBtn = document.getElementById('addMoreBtn');
   const clearAllBtn = document.getElementById('clearAllBtn');
+
+  const compressFieldset = document.getElementById('compressFieldset');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const resolutionSelect = document.getElementById('resolutionSelect');
+  const targetSize = document.getElementById('targetSize');
+  const estimateOut = document.getElementById('estimateOut');
+  const qualityFields = document.getElementById('qualityFields');
+  const targetFields = document.getElementById('targetFields');
 
   let files = []; // { id, file, name, size }
   let nextId = 1;
@@ -155,6 +196,8 @@
     dropzone.style.display = 'flex';
     exportBtn.disabled = true;
     exportStatus.textContent = '';
+    compressFieldset.disabled = true;
+    estimateOut.textContent = '';
     fileInput.value = '';
     renderFileList();
   }
@@ -184,11 +227,86 @@
     sourceVideo.classList.add('active');
     videoControls.classList.add('active');
     exportStatus.textContent = '';
+    compressFieldset.disabled = false;
+    refreshReadout();
   }
 
+  // ---------- compression settings ----------
+  const FPS = 30;
+  const AUDIO_BPS = 128000;
+  const BPP = { 1: 0.03, 2: 0.06, 3: 0.10, 4: 0.15, 5: 0.22 }; // level -> bits per pixel per frame
+  const LEVEL_LABEL = { 1: 'Smallest file', 2: 'Smaller file', 3: 'Balanced', 4: 'Higher quality', 5: 'Highest quality' };
+
+  let mode = 'quality';
+
+  function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
+
+  // Output dimensions: never upscale; scale to the chosen target height, width follows aspect.
+  function computeOutputDims() {
+    const sw = sourceVideo.videoWidth, sh = sourceVideo.videoHeight;
+    const targetH = parseInt(resolutionSelect.value, 10);
+    if (mode === 'target' || !targetH || targetH >= sh) return { w: even(sw), h: even(sh) };
+    return { w: even(sw * targetH / sh), h: even(targetH) };
+  }
+
+  function computeBitrate() {
+    const dur = sourceVideo.duration || 1;
+    if (mode === 'quality') {
+      const { w, h } = computeOutputDims();
+      const level = parseInt(qualitySlider.value, 10);
+      const videoBitsPerSecond = Math.round(w * h * FPS * BPP[level]);
+      return { videoBitsPerSecond, audioBitsPerSecond: AUDIO_BPS };
+    }
+    // target mode: back-solve from target MB over the clip duration
+    const targetBytes = Math.max(1, parseFloat(targetSize.value || '0')) * 1024 * 1024;
+    const totalBps = targetBytes * 8 / dur;
+    const videoBitsPerSecond = Math.max(100000, Math.round(totalBps - AUDIO_BPS));
+    return { videoBitsPerSecond, audioBitsPerSecond: AUDIO_BPS };
+  }
+
+  function estimatedBytes() {
+    const { videoBitsPerSecond, audioBitsPerSecond } = computeBitrate();
+    return (videoBitsPerSecond + audioBitsPerSecond) * (sourceVideo.duration || 0) / 8;
+  }
+
+  function settingsSummary() {
+    if (mode === 'quality') {
+      const r = parseInt(resolutionSelect.value, 10);
+      return 'compressed' + (r ? ' ' + r + 'p' : '');
+    }
+    return 'compressed';
+  }
+
+  function refreshReadout() {
+    if (!hasVideo) { estimateOut.textContent = ''; return; }
+    if (mode === 'quality') qualityOut.textContent = LEVEL_LABEL[qualitySlider.value];
+    const est = estimatedBytes();
+    const orig = activeIndex >= 0 ? files[activeIndex].size : 0;
+    let msg = 'Estimated output about ' + Haven.formatBytes(est) + '.';
+    if (mode === 'target') {
+      const { videoBitsPerSecond } = computeBitrate();
+      msg += ' Video bitrate ' + Math.round(videoBitsPerSecond / 1000) + ' kbps.';
+      if (orig && parseFloat(targetSize.value) * 1024 * 1024 >= orig) msg += ' That is already larger than this file.';
+      if (videoBitsPerSecond <= 100000) msg += ' Very low bitrate: the result may look blocky.';
+    }
+    estimateOut.textContent = msg;
+  }
+
+  document.querySelectorAll('#compressFieldset .mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#compressFieldset .mode-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      qualityFields.hidden = mode !== 'quality';
+      targetFields.hidden = mode !== 'target';
+      refreshReadout();
+    });
+  });
+  [qualitySlider, resolutionSelect, targetSize].forEach(el => el.addEventListener('input', refreshReadout));
+
   // ---------- export ----------
-  // Compression controls and export are added in Task 4/5. exportBtn and
-  // downloadAllBtn stay disabled (their static HTML attribute) until then.
+  // Export itself is added in Task 5. exportBtn and downloadAllBtn stay
+  // disabled (their static HTML attribute) until then.
 })();
 </script>
 
