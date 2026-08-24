@@ -294,8 +294,8 @@
 
   function settingsSummary() {
     if (mode === 'quality') {
-      const r = parseInt(resolutionSelect.value, 10);
-      return 'compressed' + (r ? ' ' + r + 'p' : '');
+      const { h } = computeOutputDims();
+      return 'compressed' + (h < sourceVideo.videoHeight ? ' ' + h + 'p' : '');
     }
     return 'compressed';
   }
