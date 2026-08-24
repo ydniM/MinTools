@@ -120,6 +120,7 @@ tools/
   video-trim/index.html
   video-transform/index.html
   video-adjust/index.html
+  video-compress/index.html
   video-watermark/index.html
   video-to-gif/index.html
     vendor/       self-hosted gif.js + its worker script (not shared -- see Open items)
@@ -2527,6 +2528,47 @@ selectable only once it does, confirming the `selectFile` guard-ordering fix), `
 all produced the correct `data-id` sequence; the console's "Couldn't load a.webm" error is the
 expected, pre-existing undecodable-file path, not a regression). `shell.js` bumped to `?v=10`
 sitewide (30 pages) since its content genuinely changed (`wireFileList` added).
+
+## Video Compress tool added (2026-08-24)
+
+**A new Video Compress tool shrinks a video by re-encoding it at a lower bitrate and an
+optional smaller resolution, fully client-side, with no new dependency.** This is not
+codec/container transcoding: it stays scoped out for the same reason `Video Convert` already
+does (see Open items above), needing an ffmpeg.wasm-scale dependency this project has
+deliberately avoided.
+
+- **Two control modes.** By quality: a compression-level slider mapped to a bits-per-pixel
+  target bitrate, paired with a resolution dropdown (Original/1080p/720p/480p) that never
+  upscales and always keeps the source's aspect ratio. By target size: a target-MB field that
+  back-solves the needed video bitrate from the clip's own duration. Both modes show a live
+  estimated-output readout, and the tool is upfront that the real exported size lands near the
+  requested number, not exactly on it.
+- **Reuses `Haven.recordCanvasFromVideo`**, which gained two new optional parameters,
+  `videoBitsPerSecond`/`audioBitsPerSecond`. Both are backward compatible: leaving them
+  undefined makes the recorder behave exactly as it did before, so every other video tool that
+  calls this helper is unaffected. The resolution downscale is done by sizing the render canvas
+  smaller and drawing the source scaled into it, which is the single biggest lever on output
+  size. Audio passthrough is capped near 128kbps.
+- **A larger-than-original guard**, mirroring Document Compress: if the re-encode doesn't come
+  out smaller than the source, the tool keeps the original file and says so instead of shipping
+  a pointless "compressed" file that's actually bigger. Batch mode ("Compress all") works like
+  the other batch tools, built on the Video Volume skeleton (file list, `wireFileList`,
+  `wireVideoControls`, `warnBeforeUnload`).
+- **A real bug was found and fixed during live testing**: MediaRecorder and screen-recorder
+  webm files can load with `duration === Infinity`, a known webm quirk this project already
+  notes for Video Merge. Left unhandled, this showed "Infinity MB" in quality mode and
+  silently clamped target-mode export to the 100kbps floor, discarding the user's requested
+  target entirely. Fixed by resolving the true duration at load with the standard seek-to-end
+  workaround (seek to a huge time, wait for the duration to resolve, seek back to 0) plus
+  `isFinite` guards, and by clearing the seek's `ontimeupdate` handler on every reload so a
+  rapid file switch can't misfire it against a later video.
+- **The video-category tint cycle was recomputed on insertion**: Video Compress sorts second
+  alphabetically among the video tools, so only Video Adjust kept its existing tint. Every
+  other video tool shifted one step in the cycle, expected per the tint-cycling rule documented
+  above.
+- **No sitemap or `og-image.jpg` work was done for this tool.** That public-site
+  infrastructure was removed entirely in the 2026-08-24 desktop-app pivot (see near the top of
+  this file), so there's nothing to add it to.
 
 ## How this person likes to work
 
