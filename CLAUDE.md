@@ -10,14 +10,18 @@ Compress, etc.) to match audio/video's own naming. Audio: **Audio Edit** (trim/f
 **Video Watermark**, **Video GIF**, **Video Merge**. The core promise is that nothing is ever uploaded to a server — everything runs in
 the browser. That promise should stay true through any future changes.
 
-## Haven is now a local, single-user desktop app (2026-08-24)
+## Haven is now a local, single-user tool (2026-08-24)
 
 Haven was previously live at `haven.ydnim.com`. That hosting is over: ydnim.com and
 ChompTool (a sibling site) were both deleted, and the user is no longer hosting anything
-online. Haven is now viewed either by opening its files directly off disk, or (as of this
-pivot) as a real desktop app built with **Electron** (`package.json`, `electron/main.js`,
-`npm start` to run it, `npm run dist` to package it). It's a single-user local tool now, not
-a public site.
+online. Haven is now viewed by opening its files directly off disk (`file://`), no server or
+app wrapper involved. It's a single-user local tool now, not a public site.
+
+**An Electron desktop-app wrapper (`package.json`, `electron/main.js`) was built the same
+day, then explicitly reversed** ("i'm not doing the electron app anymore. forget about it.")
+and fully deleted: `package.json`, `package-lock.json`, `electron/`, `node_modules/`. Don't
+reintroduce Electron, `npm start`/`npm run dist`, or any packaging step without a fresh,
+explicit ask. Plain `file://` viewing is the whole story now.
 
 Because of this, everything that only made sense for a public, search-indexed, ad-supported
 site was **removed entirely**, not just left unused:
@@ -46,8 +50,8 @@ site was **removed entirely**, not just left unused:
   tools is still useful), the skip link and other accessibility affordances, all `?v=`
   cache-busting query strings (harmless, not worth a churn pass), and
   `Haven.initLocalFileLinks()` (still does real work: it's what makes internal links resolve
-  correctly under Electron's `file://` loading, exactly like it did for manual local-file
-  viewing before this).
+  correctly when the site is opened straight off disk under `file://`, since clean folder
+  URLs don't resolve without a server).
 
 If a "why is X gone" question comes up about About/Privacy/Terms/Updates/FAQs/SEO tags/
 sitemap/robots/error pages/og-images, this is why: they were removed on purpose, not an
@@ -120,7 +124,6 @@ tools/
   video-to-gif/index.html
     vendor/       self-hosted gif.js + its worker script (not shared -- see Open items)
   video-merge/index.html
-electron/main.js       Electron entry point; npm start / npm run dist to run/package it
 ```
 
 (This list is a snapshot from early in the project and is missing tools added since, e.g.
@@ -2257,11 +2260,13 @@ manually for tidiness.
 ## Renamed to Mindy's Media Tools; batch mode added to 12 tools (2026-08-24)
 
 **Rename**: every "Haven Toolbox" occurrence (page `<title>`s, the header wordmark in
-`Haven.renderHeader`, `package.json`'s `productName`) is now "Mindy's Media Tools". Same
-scope as the earlier loopback→haven renames: internal identifiers (`window.Haven`, every
-`Haven.*` call, `tools/image-adjust/`, `id: 'image-adjust'`, npm's own `"name":
-"haven-toolbox"`, the Electron `appId`) are deliberately untouched, since none of that is
-user-facing brand text. If this site is renamed again, grep for the exact phrase the same way.
+`Haven.renderHeader`) is now "Mindy's Media Tools". Same scope as the earlier loopback→haven
+renames: internal identifiers (`window.Haven`, every `Haven.*` call, `tools/image-adjust/`,
+`id: 'image-adjust'`) are deliberately untouched, since none of that is user-facing brand
+text. If this site is renamed again, grep for the exact phrase the same way. (This originally
+also touched `package.json`'s `productName` and the Electron `appId`, but `package.json` and
+the whole Electron wrapper were deleted the same day: see "Haven is now a local, single-user
+tool" near the top of this file.)
 
 **Batch mode**: added to the 12 tools where a single set of current settings applies
 uniformly to any number of files with no per-file interaction needed: Image Adjust,
