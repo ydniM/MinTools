@@ -52,3 +52,10 @@ Brainstorming skill → spec → writing-plans skill → plan → subagent-drive
 ## Where the session started
 
 This session began with `main` at `923a37d` (a prior session's cleanup: deduping batch-tool file-list logic into `Haven.wireFileList()` and finishing the `warnBeforeUnload` rollout). Video Compress is the only feature added this session.
+
+## Later this session: directory move and `.claude` config merge
+
+- The Claude Code working directory was changed to `C:\Users\Mindy\Documents\Miscellaneous\Web` (up two levels from the tool repo). The project repo itself is still at `...\Web\Sites\Mindy's Media Tools` and was not moved.
+- Two `.claude` folders existed: one at `...\Web\.claude` (permissions from the `Web\Extensions` work: the Pluck image-downloader extension and Redact) and one at `...\Web\Sites\.claude` (permissions from the `Web\Sites` sites: ChompTool, ydnim.com, Haven/Mindy's Media Tools). Both held only a `settings.local.json` with a `permissions.allow` list.
+- Per request, the two allow-lists were merged (union, deduped) into `...\Web\Sites\.claude\settings.local.json` (112 entries; 2 exact duplicates dropped), and `...\Web\.claude` was deleted. So there is now one `.claude` folder, in `Web\Sites`.
+- Scope note for later: `Web\Sites\.claude` applies to the `Web\Sites` subtree. `Web\Extensions` is a sibling of `Web\Sites`, not under it, so those merged extension permissions now live in the Sites config but do not automatically apply while working inside `Web\Extensions`. If extension work resumes there, re-grant as needed or keep a `.claude` there again. Both `.claude` folders are outside the git repo (the repo root is `Web\Sites\Mindy's Media Tools`), so none of this is tracked in git.
