@@ -2254,6 +2254,64 @@ GitHub repo's own settings (Settings → Secrets and variables → Actions) sinc
 removed via git. It's harmless with the workflow gone, but the user may want to delete it
 manually for tidiness.
 
+## Renamed to Mindy's Media Tools; batch mode added to 12 tools (2026-08-24)
+
+**Rename**: every "Haven Toolbox" occurrence (page `<title>`s, the header wordmark in
+`Haven.renderHeader`, `package.json`'s `productName`) is now "Mindy's Media Tools". Same
+scope as the earlier loopback→haven renames: internal identifiers (`window.Haven`, every
+`Haven.*` call, `tools/image-adjust/`, `id: 'image-adjust'`, npm's own `"name":
+"haven-toolbox"`, the Electron `appId`) are deliberately untouched, since none of that is
+user-facing brand text. If this site is renamed again, grep for the exact phrase the same way.
+
+**Batch mode**: added to the 12 tools where a single set of current settings applies
+uniformly to any number of files with no per-file interaction needed: Image Adjust,
+Image Compress, Image Convert, Image Metadata, Audio Convert, Audio Speed, Video Adjust,
+Video Speed, Video Strip, Video Volume, Document Compress, Document OCR. Deliberately left
+alone: tools built around a per-file interactive action that can't be meaningfully shared
+across files (Image/Video Transform's crop-drag, Image Redact's brush strokes, Image/Video/
+Document Watermark's position picker, Video Subtitles' caption text, Video Extract/Trim/GIF's
+timestamp scrubbing), and tools that are inherently many-files-to-one already (Image/Audio/
+Video/Document Merge, Document Convert's image→PDF direction).
+
+- **Shared helper**: `Haven.downloadSequentially(files)` in shell.js takes `[{name, blob},
+  ...]` and triggers one `<a download>` click per entry, 400ms apart (Chrome/Edge silently
+  blocks some downloads if several fire in the same tick, treating it like popup spam).
+- **Per-tool shape**: each batched tool gained a file-list UI (add/remove/select, mirroring
+  the `.file-list`/`.file-row`/`.thumb-btn` markup Image/Audio/Video/Document Merge already
+  established) sitting above the tool's existing settings, plus a "Download all" button next
+  to the existing single-file download button. The single-file flow is untouched: the file
+  list's active selection just feeds whichever file is currently loaded into the existing
+  preview/export machinery.
+- **Per-file processing is independent, never reusing the live-preview canvas/element**:
+  image tools build a fresh offscreen canvas per file; audio tools decode a fresh
+  `AudioBuffer` per file (Audio Speed still reuses the module's shared `audioCtx`, which is
+  normal `AudioContext` usage, but never the single active file's cached buffers); the video
+  tools reuse the existing `sourceVideo` element sequentially, fully awaiting one file's
+  entire real-time export (`Haven.recordCanvasFromVideo` or Video Volume's own
+  `recordWithGain`) before loading the next file's `src`, since export time is inherently
+  bound to each clip's own duration.
+- **Document OCR needed a real structural change, not just a wrapping loop**: the single-file
+  flow used to `Tesseract.createWorker()` fresh and `terminate()` it every run. Batch reuses
+  ONE worker across every file in the list (creating/tearing down a WASM worker per file is
+  multi-second overhead each time), terminating it once after the whole batch finishes.
+- **Image Adjust was built by a subagent that (unintentionally, on this environment's own
+  initiative) ran in an isolated git worktree** branched from the commit before the rename
+  landed, so its own copy of the batch helper was a local duplicate (its worktree's shell.js
+  didn't have `Haven.downloadSequentially` yet). Ported into the real tree by hand: copied the
+  file over, deleted the local duplicate, pointed the batch handler at the real
+  `Haven.downloadSequentially`, fixed the stale pre-rename `<title>`, and re-verified live
+  against the actual shell.js. If a future subagent's summary mentions "this worktree's
+  shell.js doesn't have X yet," that's the tell that its edits need this same manual merge
+  rather than being trusted as already-live in the real tree.
+- **Verified per tool**, not just read: synthetic files built directly in the browser (canvas
+  images via `toBlob`, tones rendered through `OfflineAudioContext` + `Haven.encodeWav`, short
+  video clips via `canvas.captureStream()` + `MediaRecorder`, tiny PDFs via `PDFLib`), loaded
+  through a real `DataTransfer`-backed file input `change` event. Checked per tool: correct
+  file-list count and the 2-file `downloadAllBtn` enable threshold, correct output filenames,
+  that a non-default setting actually lands in every file's output (confirmed with pixel
+  sampling or exact sample-count math where the math was checkable, not just filename
+  inspection), remove-one-file and "Clear all" both behaving correctly, and a clean console.
+
 ## How this person likes to work
 
 - Wants root causes explained, not just patches — when something's broken (e.g. the PNG
