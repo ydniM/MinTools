@@ -166,6 +166,22 @@ window.Haven = (function () {
     return idx > 0 ? filename.slice(0, idx) : filename;
   }
 
+  // Triggers one browser download per {name, blob} entry, a short delay
+  // apart. Firing N <a download> clicks in the same tick gets some of them
+  // silently blocked as a popup-spam heuristic in Chrome/Edge; spacing them
+  // out avoids that. Used by every tool's batch ("Process all") mode.
+  async function downloadSequentially(files) {
+    for (const { name, blob } of files) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
+
   // root = './' on index.html, '../' (or deeper) on other pages. activeId
   // (a TOOLS id) marks that tool as the current page in the dropdown below.
   function renderHeader(el, { root, activeId }) {
@@ -203,7 +219,7 @@ window.Haven = (function () {
 
     el.innerHTML = `
       <div class="wordmark">
-        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> Haven Toolbox<span class="site-name-cursor">_</span></span></a>
+        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> Mindy&rsquo;s Media Tools<span class="site-name-cursor">_</span></span></a>
       </div>
       <details class="tools-menu" id="toolsMenu">
         <summary class="tools-menu-btn" aria-label="All tools">
@@ -669,5 +685,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, renderHeader, renderToolSections, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

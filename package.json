@@ -14,7 +14,7 @@
   },
   "build": {
     "appId": "com.mindy.haventoolbox",
-    "productName": "Haven Toolbox",
+    "productName": "Mindy's Media Tools",
     "directories": {
       "output": "dist"
     },

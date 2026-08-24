@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>View &amp; Remove Photo EXIF Data Online Free | Haven Toolbox</title>
+<title>View &amp; Remove Photo EXIF Data Online Free | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
@@ -33,23 +33,31 @@
   <section class="toolbar">
     <h1 class="tool-title">Image Metadata</h1>
 
+    <div>
+      <h2>Images <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
     <div class="field">
       <p class="hint-text" id="fileSummary">No image loaded yet.</p>
-    </div>
-    <div class="actions">
-      <button class="btn" id="chooseNewBtn" style="display:none;">Choose new image</button>
     </div>
 
     <div class="actions">
       <button class="btn primary" id="downloadBtn" disabled>Download without metadata</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
   </section>
 
   <section class="preview-area">
-    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a JPEG here, or press Enter to choose a file">
-      <div class="drop-title">Drop your JPEG here</div>
-      <div class="hint">Or click to choose a file. It never leaves this tab</div>
-      <input type="file" id="fileInput" accept="image/jpeg">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop JPEGs here, or press Enter to choose files">
+      <div class="drop-title">Drop your JPEGs here</div>
+      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <input type="file" id="fileInput" accept="image/jpeg" multiple>
     </div>
     <div style="width:100%;">
       <table id="metaTable"><tbody id="metaBody"></tbody></table>
@@ -73,15 +81,21 @@
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('fileInput');
   const fileSummary = document.getElementById('fileSummary');
-  const chooseNewBtn = document.getElementById('chooseNewBtn');
   const downloadBtn = document.getElementById('downloadBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const batchStatus = document.getElementById('batchStatus');
   const metaTable = document.getElementById('metaTable');
   const metaBody = document.getElementById('metaBody');
   const metaEmpty = document.getElementById('metaEmpty');
   const gpsCallout = document.getElementById('gpsCallout');
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
 
-  let currentFile = null;
-  let currentImg = null;
+  let files = []; // { id, file, url, name, size, img }
+  let nextId = 1;
+  let activeIndex = -1;
 
   // ---------- EXIF parsing ----------
   // Hand-rolled reader for the JPEG APP1/Exif segment: walks JPEG markers to
@@ -227,53 +241,175 @@
   }
 
   // ---------- file loading ----------
-  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
-  chooseNewBtn.addEventListener('click', () => fileInput.click());
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
 
-  async function loadFile(file){
-    if (!file || (file.type !== 'image/jpeg' && !/\.(jpe?g)$/i.test(file.name))) return;
-    currentFile = file;
-    fileSummary.textContent = 'Reading ' + file.name + '…';
+  function isJpeg(file){
+    return file.type === 'image/jpeg' || /\.(jpe?g)$/i.test(file.name);
+  }
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg);
+    const rejected = [];
+    const valid = picked.filter(f => {
+      if (isJpeg(f)) return true;
+      rejected.push(f.name);
+      return false;
+    });
+    if (rejected.length){
+      alert(`Skipped ${rejected.length} file${rejected.length === 1 ? '' : 's'} that ${rejected.length === 1 ? "isn't" : "aren't"} a JPEG: ${rejected.join(', ')}`);
+    }
+    if (!valid.length) return;
+
+    valid.forEach(file => {
+      const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
+      files.push(item);
+      const img = new Image();
+      img.onload = () => {
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1) selectFile(files.indexOf(item));
+        else if (files[activeIndex] === item) downloadBtn.disabled = false;
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        removeItem(item);
+        alert(`Couldn't load ${file.name}. Try a different file.`);
+      };
+      img.src = item.url;
+    });
+    renderFileList();
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row${idx === activeIndex ? ' active' : ''}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name">${item.name}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    imgCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  fileList.addEventListener('click', e => {
+    const removeBtn = e.target.closest('.thumb-btn');
+    if (removeBtn){
+      const id = parseInt(removeBtn.dataset.id, 10);
+      const idx = files.findIndex(i => i.id === id);
+      if (idx === -1) return;
+      removeItem(files[idx]);
+      return;
+    }
+    const row = e.target.closest('.file-row');
+    if (!row) return;
+    selectFile(Array.from(fileList.children).indexOf(row));
+  });
+
+  function removeItem(item){
+    const idx = files.indexOf(item);
+    if (idx === -1) return;
+    URL.revokeObjectURL(item.url);
+    files.splice(idx, 1);
+    if (!files.length){
+      activeIndex = -1;
+      showEmptyState();
+    } else if (idx === activeIndex){
+      selectFile(Math.min(idx, files.length - 1));
+    } else if (idx < activeIndex){
+      activeIndex--;
+      renderFileList();
+    } else {
+      renderFileList();
+    }
+  }
+
+  clearAllBtn.addEventListener('click', () => {
+    if (!confirm(`Remove all ${files.length} image${files.length === 1 ? '' : 's'} from this list?`)) return;
+    files.forEach(i => URL.revokeObjectURL(i.url));
+    files = [];
+    activeIndex = -1;
+    showEmptyState();
+  });
+
+  function showEmptyState(){
+    dropzone.style.display = 'flex';
+    fileSummary.textContent = 'No image loaded yet.';
+    downloadBtn.disabled = true;
+    renderMetadata(null);
+    metaEmpty.classList.remove('active');
+    renderFileList();
+  }
+
+  function selectFile(idx){
+    activeIndex = idx;
+    const item = files[idx];
+    if (!item) return;
     dropzone.style.display = 'none';
-    chooseNewBtn.style.display = 'inline-flex';
+    fileSummary.textContent = 'Reading ' + item.name + '…';
+    downloadBtn.disabled = !item.img;
+    renderFileList();
+    readAndRenderMeta(item);
+  }
 
+  async function readAndRenderMeta(item){
     try {
-      const buf = await file.arrayBuffer();
+      const buf = await item.file.arrayBuffer();
       const meta = parseExif(buf);
+      if (files[activeIndex] !== item) return; // selection moved on while reading
       renderMetadata(meta);
-      fileSummary.textContent = file.name + ' — ' + Haven.formatBytes(file.size);
+      fileSummary.textContent = item.name + ' — ' + Haven.formatBytes(item.size);
     } catch (err) {
+      if (files[activeIndex] !== item) return;
       console.error(err);
       fileSummary.textContent = "Couldn't read metadata from this file. It may not be a standard JPEG.";
       renderMetadata(null);
     }
-
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => { currentImg = img; URL.revokeObjectURL(url); downloadBtn.disabled = false; };
-    img.onerror = () => {
-      console.error(`Couldn't decode image: ${file.name}`);
-      URL.revokeObjectURL(url);
-      alert("Couldn't load that image. Try a different file.");
-    };
-    img.src = url;
-
   }
 
-  downloadBtn.addEventListener('click', () => {
-    if (!currentImg) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = currentImg.naturalWidth;
-    canvas.height = currentImg.naturalHeight;
-    canvas.getContext('2d').drawImage(currentImg, 0, 0);
-    canvas.toBlob(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = Haven.baseName(currentFile.name) + ' (no metadata).jpg';
-      a.click();
-      URL.revokeObjectURL(url);
-    }, 'image/jpeg', 0.95);
+  // ---------- strip metadata: fresh offscreen canvas per file, no shared state ----------
+  function stripMetadata(img){
+    return new Promise(resolve => {
+      const off = document.createElement('canvas');
+      off.width = img.naturalWidth;
+      off.height = img.naturalHeight;
+      off.getContext('2d').drawImage(img, 0, 0);
+      off.toBlob(resolve, 'image/jpeg', 0.95);
+    });
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const item = files[activeIndex];
+    if (!item || !item.img) return;
+    const blob = await stripMetadata(item.img);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Haven.baseName(item.name) + ' (no metadata).jpg';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      const item = files[i];
+      batchStatus.textContent = `Stripping ${i + 1} of ${files.length}…`;
+      if (!item.img) continue;
+      const blob = await stripMetadata(item.img);
+      results.push({ name: Haven.baseName(item.name) + ' (no metadata).jpg', blob });
+    }
+    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+    await Haven.downloadSequentially(results);
+    batchStatus.style.display = 'none';
+    downloadAllBtn.disabled = files.length < 2;
   });
 })();
 </script>
