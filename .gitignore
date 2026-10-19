@@ -1,7 +1,0 @@
-.claude/settings.local.json
-
-# Local test images for manually exercising the tools -- not site content.
-test-images/
-
-# Scratch git worktrees spun up by subagents, not project content.
-.claude/worktrees/
