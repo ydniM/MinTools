@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Document OCR | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+<style>
+  #ocrOutput{
+    width:100%;
+    min-height:240px;
+    resize:vertical;
+    font-family:var(--font-mono);
+    font-size:var(--font-size-small);
+    line-height:var(--line-height);
+    color:var(--text-color);
+    background:var(--panel-bg-solid);
+    border:var(--border-default);
+    border-radius:var(--radius);
+    padding:10px 12px;
+  }
+  #ocrPreview{display:none;width:100%;text-align:center;line-height:0;}
+  #ocrPreview.active{display:block;}
+  #ocrPreview img, #ocrPreview canvas{max-width:100%;max-height:360px;width:auto;height:auto;display:inline-block;border:var(--border-default);border-radius:var(--radius);background:#fff;}
+  #outputField{width:100%;}
+  .progress-track{width:100%;height:10px;border:var(--border-default);border-radius:var(--radius);background:var(--panel-bg-solid);overflow:hidden;margin-top:10px;display:none;}
+  .progress-track.active{display:block;}
+  .progress-fill{height:100%;width:0%;background:var(--gradient-rainbow);transition:width 0.2s ease;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document OCR</h1>
+
+    <div>
+      <h2>Files <span id="fileCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add files</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="runBtn" disabled>Extract text</button>
+      <button class="btn" id="runAllBtn" disabled>Extract all</button>
+    </div>
+
+    <div class="progress-track" id="progressTrack" aria-hidden="true"><div class="progress-fill" id="progressFill"></div></div>
+    <p class="hint-text" id="progressLabel" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images or PDFs here, or press Enter to choose files">
+      <div class="drop-title">Drop images or PDFs here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="image/*,application/pdf" multiple>
+    </div>
+    <div id="ocrPreview" aria-label="Preview of the selected file"></div>
+    <div class="field" id="outputField" style="display:none;">
+      <label for="ocrOutput">Extracted text</label>
+      <textarea id="ocrOutput" readonly placeholder="Extracted text will appear here."></textarea>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="copyBtn" disabled>Copy to clipboard</button>
+        <button class="btn" id="downloadTxtBtn" disabled>Download .txt</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
+</script>
+<script src="vendor/tesseract.min.js"></script>
+<script src="../../vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
+
+  const ocrPreview = document.getElementById('ocrPreview');
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const runBtn = document.getElementById('runBtn');
+  const runAllBtn = document.getElementById('runAllBtn');
+  const outputField = document.getElementById('outputField');
+  const ocrOutput = document.getElementById('ocrOutput');
+  const copyBtn = document.getElementById('copyBtn');
+  const downloadTxtBtn = document.getElementById('downloadTxtBtn');
+  const progressTrack = document.getElementById('progressTrack');
+  const progressFill = document.getElementById('progressFill');
+  const progressLabel = document.getElementById('progressLabel');
+
+  let files = []; // { id, file, name, size, kind }
+  let nextId = 1;
+  let activeIndex = -1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => {
+      const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+      return isPdf || f.type.startsWith('image/');
+    });
+    if (!picked.length) return;
+    downloaded = false;
+    picked.forEach(file => {
+      const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+      files.push({ id: nextId++, file, name: file.name, size: file.size, kind: isPdf ? 'pdf' : 'image' });
+    });
+    renderFileList();
+    if (activeIndex === -1) selectFile(0);
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    fileCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    runAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; files = []; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'file'
+  });
+
+  function showEmptyState(){
+    dropzone.style.display = 'flex';
+    outputField.style.display = 'none';
+    previewToken++;
+    ocrPreview.innerHTML = '';
+    ocrPreview.classList.remove('active');
+    ocrOutput.value = '';
+    runBtn.disabled = true;
+    copyBtn.disabled = true;
+    downloadTxtBtn.disabled = true;
+    renderFileList();
+  }
+
+  // Shows the selected image, or page 1 of the selected PDF, above the
+  // text box so there's something to look at before running OCR.
+  let previewToken = 0;
+  async function showPreview(item){
+    const token = ++previewToken;
+    ocrPreview.innerHTML = '';
+    ocrPreview.classList.add('active');
+    try {
+      let el;
+      if (item.kind === 'pdf'){
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
+        const page = await pdf.getPage(1);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(2, 720 / base.height) });
+        el = document.createElement('canvas');
+        el.width = viewport.width;
+        el.height = viewport.height;
+        await page.render({ canvasContext: el.getContext('2d'), viewport }).promise;
+        el.setAttribute('aria-label', 'Page 1 of ' + item.name);
+      } else {
+        el = new Image();
+        el.alt = item.name;
+        const url = URL.createObjectURL(item.file);
+        await new Promise((res, rej) => { el.onload = res; el.onerror = rej; el.src = url; });
+        URL.revokeObjectURL(url);
+      }
+      if (token === previewToken) ocrPreview.appendChild(el);
+    } catch (err){
+      console.error(err);
+      if (token === previewToken) ocrPreview.classList.remove('active');
+    }
+  }
+
+  function selectFile(idx){
+    activeIndex = idx;
+    dropzone.style.display = 'none';
+    runBtn.disabled = false;
+    outputField.style.display = 'block';
+    if (files[idx]) showPreview(files[idx]);
+    ocrOutput.value = '';
+    copyBtn.disabled = true;
+    downloadTxtBtn.disabled = true;
+    renderFileList();
+  }
+
+  function setProgress(fraction, label){
+    progressTrack.classList.add('active');
+    progressLabel.style.display = 'block';
+    progressFill.style.width = Math.round(fraction * 100) + '%';
+    progressLabel.textContent = label;
+  }
+
+  async function imageToCanvasList(file){
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    return [canvas];
+  }
+
+  async function pdfToCanvasList(file){
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const canvases = [];
+    for (let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({ scale: 2 });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+      canvases.push(canvas);
+    }
+    return canvases;
+  }
+
+  // Browsers block workers and data fetches from file:// pages, so the OCR
+  // engine and its English data are stored as plain scripts in vendor/ and
+  // loaded on first use. The worker then runs from an in-memory blob, and the
+  // language data is handed to it directly instead of being fetched.
+  function loadScriptOnce(src){
+    loadScriptOnce.cache = loadScriptOnce.cache || {};
+    if (!loadScriptOnce.cache[src]){
+      loadScriptOnce.cache[src] = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => { delete loadScriptOnce.cache[src]; reject(new Error('Could not load ' + src)); };
+        document.head.appendChild(el);
+      });
+    }
+    return loadScriptOnce.cache[src];
+  }
+
+  let ocrWorkerUrl = null;
+  let ocrEngData = null;
+  async function loadOcrEngine(onProgress){
+    if (ocrWorkerUrl && ocrEngData) return;
+    onProgress(0.02, 'Loading the text reader…');
+    await Promise.all([
+      loadScriptOnce('vendor/tesseract-worker-bundle.js'),
+      loadScriptOnce('vendor/eng-traineddata.js')
+    ]);
+    ocrWorkerUrl = URL.createObjectURL(new Blob([window.MMT_OCR_WORKER_SOURCE], { type: 'application/javascript' }));
+    const bin = atob(window.MMT_OCR_ENG_BASE64);
+    ocrEngData = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) ocrEngData[i] = bin.charCodeAt(i);
+    delete window.MMT_OCR_WORKER_SOURCE;
+    delete window.MMT_OCR_ENG_BASE64;
+  }
+
+  async function createOcrWorker(onProgress){
+    await loadOcrEngine(onProgress);
+    return Tesseract.createWorker([{ code: 'eng', data: ocrEngData }], 1, {
+      workerPath: ocrWorkerUrl,
+      workerBlobURL: false,
+      cacheMethod: 'none',
+      logger: m => {
+        if (m.status === 'recognizing text' && typeof m.progress === 'number'){
+          onProgress(m.progress, 'Reading text… ' + Math.round(m.progress * 100) + '%');
+        } else if (m.status){
+          onProgress(0.05, m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…');
+        }
+      }
+    });
+  }
+
+  async function recognizeFile(worker, file, kind, onPageProgress){
+    const canvases = kind === 'pdf' ? await pdfToCanvasList(file) : await imageToCanvasList(file);
+    const pageTexts = [];
+    for (let i = 0; i < canvases.length; i++){
+      if (onPageProgress) onPageProgress(i, canvases.length);
+      const { data } = await worker.recognize(canvases[i]);
+      pageTexts.push(data.text.trim());
+    }
+    return canvases.length > 1
+      ? pageTexts.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n\n')
+      : pageTexts[0];
+  }
+
+  runBtn.addEventListener('click', async () => {
+    if (activeIndex === -1) return;
+    const item = files[activeIndex];
+    runBtn.disabled = true;
+    outputField.style.display = 'block';
+    ocrOutput.value = '';
+    copyBtn.disabled = true;
+    downloadTxtBtn.disabled = true;
+    setProgress(0, 'Preparing…');
+
+    let worker = null;
+    try {
+      worker = await createOcrWorker(setProgress);
+      ocrOutput.value = await recognizeFile(worker, item.file, item.kind, (i, total) => {
+        if (total > 1) setProgress(i / total, `Reading page ${i + 1} of ${total}…`);
+      });
+      copyBtn.disabled = !ocrOutput.value;
+      downloadTxtBtn.disabled = !ocrOutput.value;
+      setProgress(1, 'Done.');
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't extract text from this file. It may be corrupted, password-protected, or in an unsupported format.");
+      progressLabel.textContent = 'Failed.';
+    } finally {
+      if (worker) await worker.terminate();
+      runBtn.disabled = false;
+    }
+  });
+
+  // Batch: one Tesseract worker reused across every file (creating/tearing
+  // down a fresh WASM worker per file is multi-second overhead each time),
+  // strictly sequential since a worker can only recognize one canvas at a
+  // time anyway.
+  runAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    runAllBtn.disabled = true;
+    runBtn.disabled = true;
+    setProgress(0, 'Preparing…');
+
+    let worker = null;
+    const results = [];
+    try {
+      worker = await createOcrWorker(() => {});
+      for (let f = 0; f < files.length; f++){
+        const item = files[f];
+        try {
+          const text = await recognizeFile(worker, item.file, item.kind, (i, total) => {
+            const label = total > 1
+              ? `File ${f + 1} of ${files.length}: page ${i + 1} of ${total}…`
+              : `File ${f + 1} of ${files.length}…`;
+            setProgress((f + i / total) / files.length, label);
+          });
+          results.push({ name: Haven.baseName(item.name) + ' (extracted text).txt', blob: new Blob([text], { type: 'text/plain' }) });
+        } catch (err) {
+          console.error(`Couldn't OCR ${item.name}:`, err);
+        }
+      }
+      if (!results.length){
+        alert("Couldn't extract text from any of those files.");
+      } else {
+        setProgress(1, `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`);
+        await Haven.downloadSequentially(results);
+        setProgress(1, 'Done.');
+        downloaded = true;
+      }
+    } finally {
+      if (worker) await worker.terminate();
+      runAllBtn.disabled = files.length < 2;
+      runBtn.disabled = activeIndex === -1;
+    }
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(ocrOutput.value);
+      const original = copyBtn.textContent;
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => { copyBtn.textContent = original; }, 1500);
+    } catch (err) {
+      console.error(err);
+      ocrOutput.select();
+    }
+  });
+
+  downloadTxtBtn.addEventListener('click', () => {
+    if (activeIndex === -1) return;
+    const blob = new Blob([ocrOutput.value], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Haven.baseName(files[activeIndex].name) + ' (extracted text).txt';
+    a.click();
+    URL.revokeObjectURL(url);
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

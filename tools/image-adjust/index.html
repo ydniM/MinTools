@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Image Adjust | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Adjust</h1>
+
+    <div>
+      <h2>Images <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend>Adjust</legend>
+      <div class="field" id="brightnessField" style="margin-top:10px;">
+        <label>Brightness <span id="brightnessOut">0%</span></label>
+        <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="contrastField" style="margin-top:10px;">
+        <label>Contrast <span id="contrastOut">0%</span></label>
+        <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="field" id="saturationField" style="margin-top:10px;">
+        <label>Saturation <span id="saturationOut">0%</span></label>
+        <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0" disabled>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="autoAdjustBtn" disabled>Auto adjust</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Filters</legend>
+      <div class="modes" id="filterModes">
+        <button class="mode-btn active" data-filter="none" disabled>None</button>
+        <button class="mode-btn" data-filter="grayscale" disabled>Grayscale</button>
+        <button class="mode-btn" data-filter="sepia" disabled>Sepia</button>
+        <button class="mode-btn" data-filter="invert" disabled>Invert</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <div class="history-row">
+        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+        </button>
+        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+        </button>
+      </div>
+      <button class="btn" id="resetBtn" disabled>Reset image</button>
+      <button class="btn" id="removeActiveBtn" disabled>Remove this image</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
+    </div>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
+      <div class="drop-title">Drop your images here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="image/*" multiple>
+    </div>
+    <div id="canvasWrap" class="wide"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-adjust' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-adjust' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const batchStatus = document.getElementById('batchStatus');
+
+  const sliders = [
+    { input: document.getElementById('brightnessSlider'), out: document.getElementById('brightnessOut') },
+    { input: document.getElementById('contrastSlider'), out: document.getElementById('contrastOut') },
+    { input: document.getElementById('saturationSlider'), out: document.getElementById('saturationOut') }
+  ];
+  const [brightnessSlider, contrastSlider, saturationSlider] = sliders.map(s => s.input);
+  const [brightnessOut, contrastOut] = sliders.map(s => s.out);
+
+  const backBtn = document.getElementById('backBtn');
+  const forwardBtn = document.getElementById('forwardBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const removeActiveBtn = document.getElementById('removeActiveBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const autoAdjustBtn = document.getElementById('autoAdjustBtn');
+  const filterModeBtns = [...document.querySelectorAll('#filterModes .mode-btn')];
+
+  // Loaded images for batch mode: { id, file, url, name, size, img }.
+  // activeIndex is whichever one is currently drawn on the shared canvas.
+  let files = [];
+  let nextId = 1;
+  let activeIndex = -1;
+
+  // grayscale/sepia/invert are one-shot toggles, not a continuous drag like
+  // the sliders: CSS_FILTERS maps each to the ctx.filter function
+  // appended after brightness/contrast/saturate.
+  const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
+  let filterMode = 'none';
+
+  function setFilterMode(mode){
+    filterMode = mode;
+    filterModeBtns.forEach(b => b.classList.toggle('active', b.dataset.filter === mode));
+  }
+
+  let hasImage = false;
+  let originalName = 'image';
+
+  // The fixed baseline every slider's value is measured against: NOT
+  // re-synced on every commit, only when the visible canvas actually
+  // changes to a different checkpoint (undo/redo/reset/a new image loads).
+  // Sliders hold absolute values relative to this baseline, so nudging one
+  // slider after releasing another re-renders BOTH from the same
+  // untouched baseline instead of compounding the first onto the second.
+  const sourceCanvas = document.createElement('canvas');
+  const sourceCtx = sourceCanvas.getContext('2d');
+
+  function syncSourceFromCanvas(){
+    sourceCanvas.width = canvas.width;
+    sourceCanvas.height = canvas.height;
+    sourceCtx.drawImage(canvas, 0, 0);
+  }
+
+  // Tracks the slider values as of the last commit, so a 'change' event
+  // that didn't actually move any value (e.g. clicking a slider without
+  // dragging it) doesn't push a redundant no-op history entry. Reset
+  // alongside the sliders themselves: both describe "neutral" together.
+  const NEUTRAL_VALUES = { brightness: 0, contrast: 0, saturation: 0, filter: 'none' };
+  let lastCommitted = { ...NEUTRAL_VALUES };
+
+  function resetSliders(){
+    sliders.forEach(({ input, out }) => { input.value = 0; out.textContent = '0%'; });
+    setFilterMode('none');
+    lastCommitted = { ...NEUTRAL_VALUES };
+  }
+
+  function currentValues(){
+    return {
+      brightness: parseInt(brightnessSlider.value, 10),
+      contrast: parseInt(contrastSlider.value, 10),
+      saturation: parseInt(saturationSlider.value, 10),
+      filter: filterMode
+    };
+  }
+
+  function valuesEqual(a, b){
+    return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation && a.filter === b.filter;
+  }
+
+  const canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
+    backBtn, forwardBtn,
+    onRestore(){
+      syncSourceFromCanvas();
+      resetSliders();
+      syncActionButtons();
+    }
+  });
+
+  // Warns before leaving the page with an edit made but not yet
+  // downloaded. commit() is wrapped once here so every existing call
+  // site marks work dirty again for free, without needing its own flag
+  // update.
+  let downloaded = false;
+  const historyCommit = canvasHistory.commit;
+  canvasHistory.commit = (...args) => { downloaded = false; return historyCommit(...args); };
+  Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
+
+  // Reset/Download only make sense once an edit exists to reset or
+  // download: gated on canUndo() (true once history has advanced past
+  // the seeded original), not just on an image being loaded.
+  function syncActionButtons(){
+    const can = canvasHistory.canUndo();
+    resetBtn.disabled = !can;
+    downloadBtn.disabled = !can;
+  }
+
+  // ---------- live preview ----------
+  function currentFilter(){
+    const [b, c, s] = sliders.map(({ input }) => 100 + parseInt(input.value, 10));
+    return `brightness(${b}%) contrast(${c}%) saturate(${s}%)${CSS_FILTERS[filterMode]}`;
+  }
+
+  function renderPreview(){
+    if (!hasImage) return;
+    ctx.save();
+    ctx.filter = currentFilter();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(sourceCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  // Commits the current live preview into history as one discrete
+  // undo-able step. Sliders are left exactly where the user put them.
+  // They represent absolute values against the fixed sourceCanvas
+  // baseline above, not a delta that needs zeroing after each commit.
+  function commitAdjustment(){
+    const current = currentValues();
+    if (valuesEqual(current, lastCommitted)) return;
+    canvasHistory.commit();
+    lastCommitted = current;
+    syncActionButtons();
+  }
+
+  function updateSliderOutput(input, out){
+    const v = parseInt(input.value, 10);
+    out.textContent = (v > 0 ? '+' : '') + v + '%';
+  }
+
+  sliders.forEach(({ input, out }) => {
+    // 'input' fires on every drag tick for a live preview; 'change' fires
+    // once when the user releases the slider (or completes a keyboard
+    // nudge), which is when the adjustment actually commits: no separate
+    // Apply button, undo/redo/reset handle everything from here.
+    input.addEventListener('input', () => {
+      updateSliderOutput(input, out);
+      renderPreview();
+    });
+    input.addEventListener('change', commitAdjustment);
+  });
+
+  // A filter has no drag phase like a slider, so a click both previews and
+  // commits it immediately. It stays selected afterward (same as the
+  // sliders staying at their own committed values): both are absolute
+  // state measured against the fixed sourceCanvas baseline, so leaving a
+  // filter "on" is what lets a later slider tweak combine with it rather
+  // than silently dropping it.
+  filterModeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!hasImage) return;
+      setFilterMode(btn.dataset.filter);
+      renderPreview();
+      commitAdjustment();
+    });
+  });
+
+  // ---------- auto adjust ----------
+  function sourcePixels(){
+    return sourceCtx.getImageData(0, 0, sourceCanvas.width, sourceCanvas.height).data;
+  }
+
+  // Classic auto-levels: build a luminance histogram off the fixed
+  // baseline (sourceCanvas, not the live-previewed canvas), clip the
+  // darkest/lightest 0.5% as outliers, then compute brightness/contrast
+  // values that nudge the image toward using more of 0-255. Heuristic,
+  // not an exact stretch-to-full-range solve: real auto-enhance tools
+  // are tuned by eye the same way, not derived from a closed-form formula.
+  function computeAutoLevels(){
+    const data = sourcePixels();
+    const hist = new Array(256).fill(0);
+    let sum = 0, count = 0;
+    for (let i = 0; i < data.length; i += 4){
+      const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      hist[lum]++;
+      sum += lum;
+      count++;
+    }
+    const avg = sum / count;
+    const loCut = count * 0.005, hiCut = count * 0.995;
+    let running = 0, lo = 0, hi = 255;
+    for (let v = 0; v < 256; v++){
+      running += hist[v];
+      if (running >= loCut){ lo = v; break; }
+    }
+    running = 0;
+    for (let v = 0; v < 256; v++){
+      running += hist[v];
+      if (running >= hiCut){ hi = v; break; }
+    }
+    if (hi <= lo){ lo = 0; hi = 255; }
+
+    const range = hi - lo;
+    const desiredRange = 255 * 0.92;
+    const contrast = Math.max(-100, Math.min(100, Math.round((desiredRange / Math.max(range, 1) - 1) * 100)));
+    const brightness = Math.max(-100, Math.min(100, Math.round((128 - avg) * 0.5)));
+    return { brightness, contrast };
+  }
+
+  autoAdjustBtn.addEventListener('click', () => {
+    if (!hasImage) return;
+    const { brightness, contrast } = computeAutoLevels();
+    brightnessSlider.value = brightness;
+    contrastSlider.value = contrast;
+    updateSliderOutput(brightnessSlider, brightnessOut);
+    updateSliderOutput(contrastSlider, contrastOut);
+    renderPreview();
+    commitAdjustment();
+  });
+
+  // ---------- file loading (batch) ----------
+  // Sliders/filter are shared, global state, not reset per file: switching
+  // the active image re-renders it through whatever adjustment is
+  // currently dialed in, so "Download all" applies the SAME current
+  // settings to every loaded image. Only the very first image ever loaded
+  // resets sliders to neutral; adding more, or switching between existing
+  // ones, leaves them exactly where they are.
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
+    if (!picked.length) return;
+    const isFirstEver = files.length === 0;
+    // Select the first file in list order, not whichever finished loading
+    // first. Failed files are removed, so files[0] is either ready or pending.
+    function selectFirstIfReady(){
+      if (activeIndex !== -1 || !files[0] || !files[0].img) return;
+      if (isFirstEver) resetSliders();
+      selectFile(0);
+    }
+    picked.forEach(file => {
+      const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
+      files.push(item);
+      const img = new Image();
+      img.onload = () => {
+        item.img = img;
+        renderFileList();
+        selectFirstIfReady();
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        URL.revokeObjectURL(item.url);
+        files = files.filter(f => f !== item);
+        renderFileList();
+        selectFirstIfReady();
+        alert(`Couldn't load ${file.name}. Try a different file or format.`);
+      };
+      img.src = item.url;
+    });
+    renderFileList();
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    imgCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      URL.revokeObjectURL(item.url);
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => {
+      files.forEach(i => URL.revokeObjectURL(i.url));
+      files = [];
+      canvasHistory.clear();
+      resetSliders();
+    },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'image'
+  });
+
+  function showEmptyState(){
+    hasImage = false;
+    canvasWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    [resetBtn, removeActiveBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
+    sliders.forEach(({ input }) => input.disabled = true);
+    filterModeBtns.forEach(b => b.disabled = true);
+    renderFileList();
+  }
+
+  // Switches which loaded image is shown/edited. The canvas always redraws
+  // from that file's own untouched original (never a previous file's
+  // edited pixels), then re-applies whatever the CURRENT slider/filter
+  // settings are. If those settings are non-neutral, that render is
+  // immediately committed as this image's first real edit (so Download
+  // and Undo both make sense right away), matching how a fresh single-file
+  // load used to always start neutral with nothing to commit.
+  function selectFile(idx){
+    activeIndex = idx;
+    const item = files[idx];
+    if (!item || !item.img) return;
+    originalName = Haven.baseName(item.name);
+    canvas.width = item.img.naturalWidth;
+    canvas.height = item.img.naturalHeight;
+    ctx.drawImage(item.img, 0, 0);
+    canvas.setAttribute('aria-label', `Image preview, ${item.img.naturalWidth} by ${item.img.naturalHeight} pixels`);
+
+    syncSourceFromCanvas();
+    canvasHistory.init();
+    hasImage = true;
+
+    dropzone.style.display = 'none';
+    canvasWrap.classList.add('active');
+    removeActiveBtn.disabled = false;
+    autoAdjustBtn.disabled = false;
+    sliders.forEach(({ input }) => input.disabled = false);
+    filterModeBtns.forEach(b => b.disabled = false);
+
+    renderPreview();
+    const current = currentValues();
+    if (!valuesEqual(current, NEUTRAL_VALUES)) canvasHistory.commit();
+    lastCommitted = current;
+
+    syncActionButtons();
+    renderFileList();
+  }
+
+  resetBtn.addEventListener('click', () => {
+    canvasHistory.resetToFirst();
+  });
+
+  removeActiveBtn.addEventListener('click', () => {
+    if (activeIndex === -1) return;
+    const idx = activeIndex;
+    URL.revokeObjectURL(files[idx].url);
+    files.splice(idx, 1);
+    if (!files.length){
+      activeIndex = -1;
+      showEmptyState();
+    } else {
+      selectFile(Math.min(idx, files.length - 1));
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    canvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (adjusted).png';
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'image/png');
+    downloaded = true;
+  });
+
+  // ---------- batch download ----------
+  // Renders each loaded image on its own throwaway offscreen canvas
+  // (never the shared live-preview canvas), through whatever the CURRENT
+  // filter string is at the moment "Download all" is clicked, so every
+  // file gets the exact same adjustment applied fresh to its own original
+  // pixels, independent of any other file's state or undo history.
+  function encodeImage(img, filterString){
+    const off = document.createElement('canvas');
+    off.width = img.naturalWidth;
+    off.height = img.naturalHeight;
+    const octx = off.getContext('2d');
+    octx.filter = filterString;
+    octx.drawImage(img, 0, 0);
+    return new Promise(res => off.toBlob(res, 'image/png'));
+  }
+
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    const filterString = currentFilter();
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      batchStatus.textContent = `Processing ${i + 1} of ${files.length}…`;
+      const item = files[i];
+      if (!item.img) continue;
+      const blob = await encodeImage(item.img, filterString);
+      results.push({ name: Haven.baseName(item.name) + ' (adjusted).png', blob });
+    }
+    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+    await Haven.downloadSequentially(results);
+    batchStatus.style.display = 'none';
+    downloadAllBtn.disabled = files.length < 2;
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

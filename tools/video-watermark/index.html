@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Video Watermark | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Watermark</h1>
+
+    <fieldset id="modeFieldset" disabled>
+      <legend>Text / Image</legend>
+      <div class="modes" id="wmModes">
+        <button class="mode-btn active" data-mode="text">Text</button>
+        <button class="mode-btn" data-mode="image">Image</button>
+      </div>
+      <div class="field" id="wmTextField" style="margin-top:10px;">
+        <label>Watermark text</label>
+        <input type="text" id="wmTextInput" placeholder="e.g. yourname.com">
+      </div>
+      <div class="field" id="wmFontSizeField" style="margin-top:10px;">
+        <label>Font size <span id="wmFontSizeOut">32px</span></label>
+        <input type="range" id="wmFontSizeSlider" min="12" max="120" step="1" value="32">
+      </div>
+      <div class="field" id="wmColorField" style="margin-top:10px;">
+        <label>Color</label>
+        <input type="color" id="wmColorInput" value="#FBF8FF">
+      </div>
+      <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
+        <label>Watermark image</label>
+        <button class="btn" id="chooseLogoBtn">Choose image</button>
+        <input type="file" id="wmLogoInput" accept="image/*" style="display:none;">
+        <p class="hint-text" id="wmLogoName" style="display:none;"></p>
+      </div>
+      <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
+        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <input type="range" id="wmScaleSlider" min="5" max="80" step="1" value="25">
+      </div>
+    </fieldset>
+
+    <fieldset id="placementFieldset" disabled>
+      <legend>Placement</legend>
+      <div class="field" style="margin-top:10px;">
+        <label>Opacity <span id="wmOpacityOut">100%</span></label>
+        <input type="range" id="wmOpacitySlider" min="10" max="100" step="1" value="100">
+      </div>
+      <div class="position-grid" id="wmPositionGrid" style="margin-top:10px;">
+        <button class="btn" data-anchor="top-left" title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" title="Top center" aria-label="Place watermark at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" title="Top right" aria-label="Place watermark at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" title="Middle left" aria-label="Place watermark at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn active" data-anchor="center" title="Center" aria-label="Place watermark at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" title="Middle right" aria-label="Place watermark at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" title="Bottom left" aria-label="Place watermark at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" title="Bottom center" aria-label="Place watermark at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" title="Bottom right" aria-label="Place watermark at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="exportBtn" disabled>Stamp &amp; download</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <canvas id="previewCanvas"></canvas>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-watermark' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-watermark' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const previewCanvas = document.getElementById('previewCanvas');
+  const pctx = previewCanvas.getContext('2d');
+  const videoControls = document.getElementById('videoControls');
+  const scrubber = document.getElementById('scrubber');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const modeFieldset = document.getElementById('modeFieldset');
+  const modeButtons = document.querySelectorAll('#wmModes .mode-btn');
+  const wmTextField = document.getElementById('wmTextField');
+  const wmTextInput = document.getElementById('wmTextInput');
+  const wmFontSizeField = document.getElementById('wmFontSizeField');
+  const wmFontSizeSlider = document.getElementById('wmFontSizeSlider');
+  const wmFontSizeOut = document.getElementById('wmFontSizeOut');
+  const wmColorField = document.getElementById('wmColorField');
+  const wmColorInput = document.getElementById('wmColorInput');
+  const wmLogoField = document.getElementById('wmLogoField');
+  const chooseLogoBtn = document.getElementById('chooseLogoBtn');
+  const wmLogoInput = document.getElementById('wmLogoInput');
+  const wmLogoName = document.getElementById('wmLogoName');
+  const wmScaleField = document.getElementById('wmScaleField');
+  const wmScaleSlider = document.getElementById('wmScaleSlider');
+  const wmScaleOut = document.getElementById('wmScaleOut');
+
+  const placementFieldset = document.getElementById('placementFieldset');
+  const wmOpacitySlider = document.getElementById('wmOpacitySlider');
+  const wmOpacityOut = document.getElementById('wmOpacityOut');
+  const positionButtons = document.querySelectorAll('#wmPositionGrid .btn');
+
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const exportBtn = document.getElementById('exportBtn');
+
+  let mode = 'text';
+  let currentAnchor = 'center';
+  let logoImg = null;
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let exporting = false;
+
+  // ---------- mode switching ----------
+  modeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      modeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      mode = btn.dataset.mode;
+      const isText = mode === 'text';
+      wmTextField.style.display = isText ? 'flex' : 'none';
+      wmFontSizeField.style.display = isText ? 'flex' : 'none';
+      wmColorField.style.display = isText ? 'flex' : 'none';
+      wmLogoField.style.display = isText ? 'none' : 'flex';
+      wmScaleField.style.display = isText ? 'none' : 'flex';
+      renderPreview();
+    });
+  });
+
+  wmTextInput.addEventListener('input', renderPreview);
+  wmFontSizeSlider.addEventListener('input', () => {
+    wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px';
+    renderPreview();
+  });
+  wmColorInput.addEventListener('input', renderPreview);
+  wmScaleSlider.addEventListener('input', () => {
+    wmScaleOut.textContent = wmScaleSlider.value + '%';
+    renderPreview();
+  });
+  wmOpacitySlider.addEventListener('input', () => {
+    wmOpacityOut.textContent = wmOpacitySlider.value + '%';
+    renderPreview();
+  });
+
+  positionButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      positionButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentAnchor = btn.dataset.anchor;
+      renderPreview();
+    });
+  });
+
+  chooseLogoBtn.addEventListener('click', () => wmLogoInput.click());
+  wmLogoInput.addEventListener('change', () => {
+    const file = wmLogoInput.files && wmLogoInput.files[0];
+    if (!file || !file.type.startsWith('image/')) return;
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      logoImg = img;
+      wmLogoName.textContent = file.name + ' selected';
+      wmLogoName.style.display = 'block';
+      URL.revokeObjectURL(url);
+      renderPreview();
+    };
+    img.src = url;
+  });
+
+  // Same anchor-math shape as image Watermark's anchorBox.
+  function anchorBox(anchor, boxW, boxH, pad, canvas){
+    const x = anchor.includes('left') ? pad
+      : anchor.includes('right') ? canvas.width - boxW - pad
+      : (canvas.width - boxW) / 2;
+    const y = anchor.includes('top') ? pad
+      : anchor.includes('bottom') ? canvas.height - boxH - pad
+      : (canvas.height - boxH) / 2;
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  // Stamps the currently-configured watermark onto whatever canvas/ctx is
+  // passed in: used identically by the live preview and by every frame
+  // during export, so "preview matches download" the same way Audio
+  // Editor's buildGraph() guarantees it for audio.
+  function stampWatermark(canvas, ctx){
+    const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
+    const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+
+    if (mode === 'text'){
+      const text = wmTextInput.value.trim();
+      if (text){
+        const fontSize = parseInt(wmFontSizeSlider.value, 10);
+        ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
+        ctx.fillStyle = wmColorInput.value;
+        ctx.textBaseline = 'top';
+        const boxW = ctx.measureText(text).width;
+        const { x, y } = anchorBox(currentAnchor, boxW, fontSize, pad, canvas);
+        ctx.fillText(text, x, y);
+      }
+    } else if (logoImg){
+      const scale = parseInt(wmScaleSlider.value, 10) / 100;
+      const boxW = canvas.width * scale;
+      const boxH = boxW * (logoImg.naturalHeight / logoImg.naturalWidth);
+      const { x, y } = anchorBox(currentAnchor, boxW, boxH, pad, canvas);
+      ctx.drawImage(logoImg, x, y, boxW, boxH);
+    }
+
+    ctx.restore();
+  }
+
+  function renderPreview(){
+    // Same exporting guard as every video tool sharing wireVideoControls.
+    // Export drives sourceVideo's own seek/play internally, which would
+    // otherwise also fire this callback redundantly alongside export's own
+    // per-frame draw.
+    if (!hasVideo || exporting) return;
+    pctx.clearRect(0, 0, previewCanvas.width, previewCanvas.height);
+    pctx.drawImage(sourceVideo, 0, 0, previewCanvas.width, previewCanvas.height);
+    stampWatermark(previewCanvas, pctx);
+  }
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber,
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider'),
+    onFrame: renderPreview
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      previewCanvas.width = sourceVideo.videoWidth;
+      previewCanvas.height = sourceVideo.videoHeight;
+      sourceVideo.currentTime = 0;
+
+      dropzone.style.display = 'none';
+      previewCanvas.classList.add('active');
+      videoControls.classList.add('active');
+      scrubber.value = 0;
+      modeFieldset.disabled = false;
+      placementFieldset.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = '';
+    };
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    previewCanvas.classList.remove('active');
+    videoControls.classList.remove('active');
+    dropzone.style.display = 'flex';
+    modeFieldset.disabled = true;
+    placementFieldset.disabled = true;
+    [chooseAnotherBtn, exportBtn].forEach(el => el.disabled = true);
+    exportStatus.textContent = '';
+    fileInput.value = '';
+  });
+
+  // ---------- export ----------
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    exportStatus.textContent = 'Rendering… this takes about as long as the clip itself.';
+
+    exporting = true;
+    try {
+      const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, previewCanvas, pctx, {
+        drawFrame: (video, canvas, ctx) => {
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          stampWatermark(canvas, ctx);
+        }
+      });
+      exporting = false;
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (watermarked).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      exportStatus.textContent = 'Done.';
+      renderPreview();
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't export that video. Try a different file.";
+    } finally {
+      exporting = false;
+      exportBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

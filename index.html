@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png?v=1">
+<link rel="icon" href="favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="shell.css?v=13">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main>
+  <div id="tool-grid"></div>
+</main>
+
+<script src="shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: './' });
+  Haven.renderToolSections(document.getElementById('tool-grid'), { root: './' });
+</script>
+
+</body>
+</html>

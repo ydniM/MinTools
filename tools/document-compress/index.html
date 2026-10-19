@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Document Compress | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document Compress</h1>
+
+    <div>
+      <h2>Files <span id="fileCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add PDFs</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset id="qualityFieldset" disabled>
+      <legend>Quality</legend>
+      <div class="field">
+        <label>Quality <span id="qualityOut">60%</span></label>
+        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="60">
+      </div>
+      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file. Every page is turned into a picture, so text in the result can't be selected or searched. The same quality setting applies to every PDF in the list.</p>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Compress &amp; download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Compress all</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop PDF files here, or press Enter to choose files">
+      <div class="drop-title">Drop your PDFs here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="application/pdf" multiple>
+    </div>
+    <div class="result-panel" id="resultPanel">
+      <div class="stat-row"><span>Pages</span><span class="stat-value" id="pageCountOut">—</span></div>
+      <div class="stat-row"><span>Original size</span><span class="stat-value" id="originalSizeOut">—</span></div>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
+</script>
+<script src="../../vendor/pdf-lib.min.js"></script>
+<script src="../../vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const resultPanel = document.getElementById('resultPanel');
+  const pageCountOut = document.getElementById('pageCountOut');
+  const originalSizeOut = document.getElementById('originalSizeOut');
+  const qualityFieldset = document.getElementById('qualityFieldset');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const exportStatus = document.getElementById('exportStatus');
+  const batchStatus = document.getElementById('batchStatus');
+
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  let files = []; // { id, file, name, size, bytes, pageCount }
+  let nextId = 1;
+  let activeIndex = -1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
+    if (!picked.length) return;
+    downloaded = false;
+    dropzone.style.display = 'none';
+    picked.forEach(file => {
+      const item = { id: nextId++, file, name: file.name, size: file.size, bytes: null, pageCount: null };
+      files.push(item);
+      loadItem(item);
+    });
+    renderFileList();
+  }
+
+  async function loadItem(item){
+    try {
+      const buf = await item.file.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      item.bytes = bytes;
+      item.pageCount = doc.numPages;
+      renderFileList();
+      if (activeIndex === -1 && files[0] && files[0].pageCount != null) selectFile(0);
+    } catch (err) {
+      console.error(`Couldn't open PDF: ${item.name}`, err);
+      const removedIdx = files.indexOf(item);
+      files = files.filter(f => f !== item);
+      if (removedIdx !== -1 && removedIdx < activeIndex) activeIndex--;
+      if (!files.length) showEmptyState();
+      else {
+        renderFileList();
+        if (activeIndex === -1 && files[0].pageCount != null) selectFile(0);
+      }
+      alert(`Couldn't open ${item.name}. It may be password-protected or corrupted.`);
+    }
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M6 2h9l5 5v15H6z"/><path d="M15 2v5h5"/></svg></span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.pageCount != null ? item.pageCount + (item.pageCount === 1 ? ' page' : ' pages') : 'reading…'}</span></span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    fileCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2 || files.some(f => f.pageCount == null);
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; files = []; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'file'
+  });
+
+  function showEmptyState(){
+    dropzone.style.display = 'flex';
+    resultPanel.classList.remove('active');
+    qualityFieldset.disabled = true;
+    downloadBtn.disabled = true;
+    exportStatus.textContent = '';
+    renderFileList();
+  }
+
+  function selectFile(idx){
+    const item = files[idx];
+    if (!item || item.pageCount == null) return;
+    activeIndex = idx;
+    dropzone.style.display = 'none';
+    resultPanel.classList.add('active');
+    pageCountOut.textContent = item.pageCount;
+    originalSizeOut.textContent = Haven.formatBytes(item.size);
+    qualityFieldset.disabled = false;
+    downloadBtn.disabled = false;
+    exportStatus.textContent = '';
+    renderFileList();
+  }
+
+  // Quality (10-100%) maps to both the render scale (how many pixels per PDF
+  // point) and the JPEG encode quality: one slider driving two knobs is a
+  // simpler control than exposing resolution and quality separately.
+  function qualityToParams(q){
+    const t = q / 100;
+    return { scale: 1 + t * 1.5, jpegQuality: 0.35 + t * 0.6 };
+  }
+
+  // ---------- compress one PDF, independent of the live selection ----------
+  // Loads its own pdf.js document and builds its own pdf-lib output document
+  // every call, so a run against one file never shares state with another.
+  // Used by both the single Download button and "Compress all" (sequentially,
+  // one file fully finished before the next starts, since the pdf.js worker
+  // is a shared resource).
+  async function compressPdf(item, quality, onPageProgress){
+    const { scale, jpegQuality } = qualityToParams(quality);
+    const doc = await pdfjsLib.getDocument({ data: item.bytes.slice() }).promise;
+    const pageCount = doc.numPages;
+    const out = await PDFLib.PDFDocument.create();
+    for (let i = 1; i <= pageCount; i++){
+      onPageProgress(i, pageCount);
+      const page = await doc.getPage(i);
+      const baseViewport = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+
+      const jpegBytes = await new Promise(resolve => {
+        canvas.toBlob(blob => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(new Uint8Array(reader.result));
+          reader.readAsArrayBuffer(blob);
+        }, 'image/jpeg', jpegQuality);
+      });
+
+      const embedded = await out.embedJpg(jpegBytes);
+      const outPage = out.addPage([baseViewport.width, baseViewport.height]);
+      outPage.drawImage(embedded, { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height });
+    }
+    const outBytes = await out.save();
+    return { blob: new Blob([outBytes], { type: 'application/pdf' }), outBytes };
+  }
+
+  function triggerDownload(name, blob){
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const item = files[activeIndex];
+    if (!item || item.pageCount == null) return;
+    downloadBtn.disabled = true;
+    downloadAllBtn.disabled = true;
+    const quality = parseInt(qualitySlider.value, 10);
+    try {
+      const { blob, outBytes } = await compressPdf(item, quality, (i, n) => {
+        exportStatus.textContent = `Compressing page ${i} of ${n}…`;
+      });
+      if (outBytes.length >= item.size){
+        exportStatus.textContent = `This came out the same size or larger (${Haven.formatBytes(outBytes.length)}), so we kept your original. Mostly-text PDFs are often already small; try a lower quality.`;
+        return;
+      }
+      triggerDownload(Haven.baseName(item.name) + ' (compressed).pdf', blob);
+      downloaded = true;
+      const pct = Math.round((1 - outBytes.length / item.size) * 100);
+      exportStatus.textContent = `Done. ${Haven.formatBytes(outBytes.length)}, ${pct}% smaller than the original.`;
+    } catch (err) {
+      console.error(err);
+      exportStatus.textContent = "Couldn't compress this PDF. Try again.";
+    } finally {
+      downloadBtn.disabled = activeIndex === -1;
+      downloadAllBtn.disabled = files.length < 2;
+    }
+  });
+
+  downloadAllBtn.addEventListener('click', async () => {
+    const ready = files.filter(f => f.pageCount != null);
+    if (ready.length < 2) return;
+    downloadBtn.disabled = true;
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const quality = parseInt(qualitySlider.value, 10);
+    const results = [];
+    let skipped = 0;
+    let failed = 0;
+    for (let i = 0; i < ready.length; i++){
+      const item = ready[i];
+      try {
+        const { blob, outBytes } = await compressPdf(item, quality, (p, n) => {
+          batchStatus.textContent = `Compressing file ${i + 1} of ${ready.length} (page ${p} of ${n})…`;
+        });
+        if (outBytes.length >= item.size) { skipped++; continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (compressed).pdf', blob });
+      } catch (err) {
+        console.error(`Couldn't compress ${item.name}:`, err);
+        failed++;
+      }
+    }
+    const notes = [];
+    if (skipped) notes.push(`${skipped} kept as original, already small`);
+    if (failed) notes.push(`${failed} couldn't be compressed`);
+    const noteText = notes.length ? ` (${notes.join(', ')})` : '';
+    if (results.length){
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + noteText;
+      await Haven.downloadSequentially(results);
+      batchStatus.textContent = 'Done.' + noteText;
+      downloaded = true;
+    } else {
+      batchStatus.textContent = 'Nothing to download' + noteText + '.';
+    }
+    downloadBtn.disabled = activeIndex === -1;
+    downloadAllBtn.disabled = files.length < 2;
+  });
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Video Extract | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+<style>
+  #resultWrap{display:none;margin-top:16px;}
+  #resultWrap.active{display:block;}
+  #resultCanvas{max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Extract</h1>
+
+    <fieldset id="formatFieldset" disabled>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="png">PNG</button>
+        <button class="mode-btn" data-format="jpeg">JPG</button>
+      </div>
+      <div class="field" id="qualityField" style="margin-top:10px;display:none;">
+        <label>Quality <span id="qualityOut">90%</span></label>
+        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="90">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="captureBtn" disabled>Capture this frame</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <div id="resultWrap">
+      <p class="hint-text">Captured frame:</p>
+      <canvas id="resultCanvas"></canvas>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'extract-frame' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'extract-frame' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const resultWrap = document.getElementById('resultWrap');
+  const resultCanvas = document.getElementById('resultCanvas');
+  const rctx = resultCanvas.getContext('2d');
+
+  const formatFieldset = document.getElementById('formatFieldset');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const qualityField = document.getElementById('qualityField');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const captureBtn = document.getElementById('captureBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let format = 'png';
+  let hasVideo = false;
+  let hasCapture = false;
+  let originalName = 'video';
+  let videoUrl = null;
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      format = btn.dataset.format;
+      qualityField.style.display = format === 'jpeg' ? 'flex' : 'none';
+    });
+  });
+
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      dropzone.style.display = 'none';
+      sourceVideo.classList.add('active');
+      videoControls.classList.add('active');
+      formatFieldset.disabled = false;
+      captureBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    };
+  }
+
+  captureBtn.addEventListener('click', () => {
+    if (!hasVideo) return;
+    resultCanvas.width = sourceVideo.videoWidth;
+    resultCanvas.height = sourceVideo.videoHeight;
+    rctx.drawImage(sourceVideo, 0, 0, resultCanvas.width, resultCanvas.height);
+    resultCanvas.setAttribute('aria-label', `Captured frame, ${resultCanvas.width} by ${resultCanvas.height} pixels`);
+    hasCapture = true;
+    resultWrap.classList.add('active');
+    downloadBtn.disabled = false;
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    hasCapture = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    resultWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    formatFieldset.disabled = true;
+    [captureBtn, chooseAnotherBtn, downloadBtn].forEach(el => el.disabled = true);
+    fileInput.value = '';
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!hasCapture) return;
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const quality = format === 'jpeg' ? parseInt(qualitySlider.value, 10) / 100 : undefined;
+    resultCanvas.toBlob(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (frame).' + (format === 'jpeg' ? 'jpg' : 'png');
+      a.click();
+      URL.revokeObjectURL(url);
+    }, mime, quality);
+  });
+})();
+</script>
+
+</body>
+</html>

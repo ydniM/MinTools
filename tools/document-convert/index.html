@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Document Convert | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=13">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document Convert</h1>
+
+    <fieldset>
+      <legend>Direction</legend>
+      <div class="modes" id="directionModes">
+        <button class="mode-btn active" data-dir="pdf-to-img">PDF &rarr; Image</button>
+        <button class="mode-btn" data-dir="img-to-pdf">Image &rarr; PDF</button>
+      </div>
+      <div class="field" id="formatField" style="margin-top:10px;">
+        <label>Image format</label>
+        <select id="formatSelect">
+          <option value="image/jpeg">JPG</option>
+          <option value="image/png">PNG</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div id="mergeControls" style="display:none;">
+      <h2>Images <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn primary" id="createPdfBtn" disabled>Create PDF</button>
+      </div>
+    </div>
+
+    <div class="actions" id="clearPdfActions" style="display:none;">
+      <button class="btn" id="chooseNewBtn">Choose new PDF</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF here, or press Enter to choose a file">
+      <div class="drop-title" id="dropTitle">Drop your PDF here</div>
+      <div class="hint" id="dropHint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+    <p class="hint-text" id="pdfSummary" style="display:none;"></p>
+    <div id="pageGrid"></div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=13"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
+</script>
+<script src="../../vendor/pdf-lib.min.js"></script>
+<script src="../../vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const dropTitle = document.getElementById('dropTitle');
+  const dropHint = document.getElementById('dropHint');
+  const fileInput = document.getElementById('fileInput');
+  const pageGrid = document.getElementById('pageGrid');
+  const pdfSummary = document.getElementById('pdfSummary');
+  const clearPdfActions = document.getElementById('clearPdfActions');
+  const chooseNewBtn = document.getElementById('chooseNewBtn');
+  const mergeControls = document.getElementById('mergeControls');
+  const directionButtons = document.querySelectorAll('#directionModes .mode-btn');
+  const formatSelect = document.getElementById('formatSelect');
+  const formatField = document.getElementById('formatField');
+
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const createPdfBtn = document.getElementById('createPdfBtn');
+
+  let direction = 'pdf-to-img';
+  let pdfDoc = null;
+  let pdfName = '';
+  let images = []; // { id, img, url, name }
+  let nextId = 1;
+
+  directionButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      directionButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      direction = btn.dataset.dir;
+      applyDirectionUI();
+    });
+  });
+
+  function applyDirectionUI(){
+    const isPdfToImg = direction === 'pdf-to-img';
+    dropzone.style.display = (isPdfToImg && !pdfDoc) ? 'flex' : (isPdfToImg ? 'none' : 'none');
+    fileInput.accept = isPdfToImg ? 'application/pdf' : 'image/*';
+    fileInput.multiple = !isPdfToImg;
+    dropTitle.textContent = isPdfToImg ? 'Drop your PDF here' : 'Drop your images here';
+    dropHint.textContent = 'Or click to choose ' + (isPdfToImg ? 'a file' : 'files') + '.';
+    mergeControls.style.display = isPdfToImg ? 'none' : 'block';
+    formatField.style.display = isPdfToImg ? 'flex' : 'none';
+    clearPdfActions.style.display = (isPdfToImg && pdfDoc) ? 'flex' : 'none';
+    pdfSummary.style.display = (isPdfToImg && pdfDoc) ? 'block' : 'none';
+    pageGrid.innerHTML = '';
+    if (isPdfToImg) {
+      dropzone.style.display = pdfDoc ? 'none' : 'flex';
+      if (pdfDoc) renderPdfPages();
+    } else {
+      dropzone.style.display = images.length ? 'none' : 'flex';
+      if (images.length) renderImageGrid();
+    }
+  }
+  applyDirectionUI();
+
+  // ---------- PDF -> Image ----------
+  Haven.wireDropzone(dropzone, fileInput, files => {
+    if (direction === 'pdf-to-img') loadPdf(files[0]);
+    else addImages(files);
+  });
+
+  chooseNewBtn.addEventListener('click', () => { pdfDoc = null; pdfName = ''; applyDirectionUI(); });
+
+  async function loadPdf(file){
+    if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    pdfSummary.style.display = 'block';
+    pdfSummary.textContent = 'Reading ' + file.name + '…';
+    try {
+      const buf = await file.arrayBuffer();
+      pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      pdfName = file.name;
+      dropzone.style.display = 'none';
+      clearPdfActions.style.display = 'flex';
+      pdfSummary.textContent = `${file.name} — ${pdfDoc.numPages} page${pdfDoc.numPages === 1 ? '' : 's'}`;
+      await renderPdfPages();
+    } catch (err) {
+      console.error(err);
+      pdfSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+    }
+  }
+
+  async function renderPdfPages(){
+    const count = pdfDoc.numPages;
+    pageGrid.innerHTML = Array.from({ length: count }, (_, i) => `
+      <div class="page-card">
+        <div class="page-thumb-wrap"><canvas data-page="${i + 1}"></canvas></div>
+        <span class="page-num">Page ${i + 1}</span>
+        <button class="btn" data-act="download" data-page="${i + 1}">Download</button>
+      </div>
+    `).join('');
+
+    await Promise.all(Array.from({ length: count }, (_, i) => renderThumb(i + 1)));
+  }
+
+  async function renderThumb(pageNum){
+    const page = await pdfDoc.getPage(pageNum);
+    const baseViewport = page.getViewport({ scale: 1 });
+    const scale = 160 / Math.max(baseViewport.width, baseViewport.height);
+    const viewport = page.getViewport({ scale });
+    const canvas = pageGrid.querySelector(`canvas[data-page="${pageNum}"]`);
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  }
+
+  async function renderFullRes(pageNum){
+    const page = await pdfDoc.getPage(pageNum);
+    const viewport = page.getViewport({ scale: 2 }); // 2x for crisper output than a 1:1 CSS-point render
+    const canvas = document.createElement('canvas');
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    if (formatSelect.value === 'image/jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    return canvas;
+  }
+
+  pageGrid.addEventListener('click', async e => {
+    const btn = e.target.closest('[data-act="download"]');
+    if (!btn || direction !== 'pdf-to-img') return;
+    const pageNum = parseInt(btn.dataset.page, 10);
+    btn.disabled = true;
+    try {
+      const canvas = await renderFullRes(pageNum);
+      const mime = formatSelect.value;
+      const ext = mime === 'image/png' ? 'png' : 'jpg';
+      canvas.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = Haven.baseName(pdfName) + ' (page ' + pageNum + ').' + ext;
+        a.click();
+        URL.revokeObjectURL(url);
+      }, mime, 0.92);
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't export page " + pageNum + '.');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  // ---------- Image -> PDF ----------
+  function addImages(fileListArg){
+    const files = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
+    if (!files.length) return;
+    dropzone.style.display = 'none';
+    const batch = files.map(file => ({ id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name }));
+    images.push(...batch);
+    renderImageGrid();
+    batch.forEach(item => {
+      const img = new Image();
+      img.onload = () => { item.img = img; renderImageGrid(); };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${item.name}`);
+        item.name += ' (failed to load)';
+        renderImageGrid();
+      };
+      img.src = item.url;
+    });
+  }
+
+  function renderImageGrid(){
+    fileList.innerHTML = images.map((item, idx) => `
+      <li class="file-row">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === images.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        </div>
+      </li>
+    `).join('');
+    // Preview: one card per image, in PDF page order, matching the
+    // PDF -> Image direction's page cards.
+    if (direction === 'img-to-pdf') {
+      pageGrid.innerHTML = images.map((item, idx) => `
+        <div class="page-card">
+          <div class="page-thumb-wrap"><img src="${item.url}" alt="${Haven.escapeHtml(item.name)}"></div>
+          <span class="page-num">Page ${idx + 1}</span>
+        </div>
+      `).join('');
+    }
+    imgCount.textContent = '(' + images.length + ')';
+    clearAllBtn.disabled = images.length === 0;
+    createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
+  }
+
+  fileList.addEventListener('click', e => {
+    const btn = e.target.closest('.thumb-btn');
+    if (!btn) return;
+    const id = parseInt(btn.dataset.id, 10);
+    const idx = images.findIndex(i => i.id === id);
+    if (idx === -1) return;
+    if (btn.dataset.act === 'remove'){
+      URL.revokeObjectURL(images[idx].url);
+      images.splice(idx, 1);
+    } else if (btn.dataset.act === 'up' && idx > 0){
+      [images[idx - 1], images[idx]] = [images[idx], images[idx - 1]];
+    } else if (btn.dataset.act === 'down' && idx < images.length - 1){
+      [images[idx + 1], images[idx]] = [images[idx], images[idx + 1]];
+    }
+    renderImageGrid();
+    dropzone.style.display = images.length ? 'none' : 'flex';
+  });
+
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+  clearAllBtn.addEventListener('click', () => {
+    if (!confirm(`Remove all ${images.length} image${images.length === 1 ? '' : 's'} from this list?`)) return;
+    images.forEach(i => URL.revokeObjectURL(i.url));
+    images = [];
+    renderImageGrid();
+    dropzone.style.display = 'flex';
+  });
+
+  createPdfBtn.addEventListener('click', async () => {
+    const ready = images.filter(i => i.img);
+    if (!ready.length) return;
+    createPdfBtn.disabled = true;
+    try {
+      const out = await PDFLib.PDFDocument.create();
+      for (const item of ready) {
+        const canvas = document.createElement('canvas');
+        canvas.width = item.img.naturalWidth;
+        canvas.height = item.img.naturalHeight;
+        canvas.getContext('2d').drawImage(item.img, 0, 0);
+        const pngBytes = Uint8Array.from(atob(canvas.toDataURL('image/png').split(',')[1]), c => c.charCodeAt(0));
+        const embedded = await out.embedPng(pngBytes);
+        const page = out.addPage([embedded.width, embedded.height]);
+        page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
+      }
+      const bytes = await out.save();
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'images.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't build a PDF from these images.");
+    } finally {
+      createPdfBtn.disabled = images.length === 0;
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
