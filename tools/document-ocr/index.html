@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Extract Text from an Image or PDF (OCR), No Upload | Mindy’s Media Tools</title>
+<title>Document OCR | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 <style>
   #ocrOutput{
     width:100%;
@@ -27,6 +25,10 @@
     border-radius:var(--radius);
     padding:10px 12px;
   }
+  #ocrPreview{display:none;width:100%;text-align:center;line-height:0;}
+  #ocrPreview.active{display:block;}
+  #ocrPreview img, #ocrPreview canvas{max-width:100%;max-height:360px;width:auto;height:auto;display:inline-block;border:var(--border-default);border-radius:var(--radius);background:#fff;}
+  #outputField{width:100%;}
   .progress-track{width:100%;height:10px;border:var(--border-default);border-radius:var(--radius);background:var(--panel-bg-solid);overflow:hidden;margin-top:10px;display:none;}
   .progress-track.active{display:block;}
   .progress-fill{height:100%;width:0%;background:var(--gradient-rainbow);transition:width 0.2s ease;}
@@ -61,9 +63,10 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images or PDFs here, or press Enter to choose files">
       <div class="drop-title">Drop images or PDFs here</div>
-      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <div class="hint">Or click to choose files.</div>
       <input type="file" id="fileInput" accept="image/*,application/pdf" multiple>
     </div>
+    <div id="ocrPreview" aria-label="Preview of the selected file"></div>
     <div class="field" id="outputField" style="display:none;">
       <label for="ocrOutput">Extracted text</label>
       <textarea id="ocrOutput" readonly placeholder="Extracted text will appear here."></textarea>
@@ -77,7 +80,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
@@ -88,6 +91,7 @@
 (function(){
   pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
 
+  const ocrPreview = document.getElementById('ocrPreview');
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('fileInput');
   const fileList = document.getElementById('fileList');
@@ -133,9 +137,9 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
-          <span class="name">${item.name}</span>
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
         </div>
-        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
@@ -161,6 +165,9 @@
   function showEmptyState(){
     dropzone.style.display = 'flex';
     outputField.style.display = 'none';
+    previewToken++;
+    ocrPreview.innerHTML = '';
+    ocrPreview.classList.remove('active');
     ocrOutput.value = '';
     runBtn.disabled = true;
     copyBtn.disabled = true;
@@ -168,11 +175,45 @@
     renderFileList();
   }
 
+  // Shows the selected image, or page 1 of the selected PDF, above the
+  // text box so there's something to look at before running OCR.
+  let previewToken = 0;
+  async function showPreview(item){
+    const token = ++previewToken;
+    ocrPreview.innerHTML = '';
+    ocrPreview.classList.add('active');
+    try {
+      let el;
+      if (item.kind === 'pdf'){
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
+        const page = await pdf.getPage(1);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: Math.min(2, 720 / base.height) });
+        el = document.createElement('canvas');
+        el.width = viewport.width;
+        el.height = viewport.height;
+        await page.render({ canvasContext: el.getContext('2d'), viewport }).promise;
+        el.setAttribute('aria-label', 'Page 1 of ' + item.name);
+      } else {
+        el = new Image();
+        el.alt = item.name;
+        const url = URL.createObjectURL(item.file);
+        await new Promise((res, rej) => { el.onload = res; el.onerror = rej; el.src = url; });
+        URL.revokeObjectURL(url);
+      }
+      if (token === previewToken) ocrPreview.appendChild(el);
+    } catch (err){
+      console.error(err);
+      if (token === previewToken) ocrPreview.classList.remove('active');
+    }
+  }
+
   function selectFile(idx){
     activeIndex = idx;
     dropzone.style.display = 'none';
     runBtn.disabled = false;
-    outputField.style.display = 'none';
+    outputField.style.display = 'block';
+    if (files[idx]) showPreview(files[idx]);
     ocrOutput.value = '';
     copyBtn.disabled = true;
     downloadTxtBtn.disabled = true;
@@ -214,12 +255,47 @@
     return canvases;
   }
 
-  function createOcrWorker(onProgress){
-    return Tesseract.createWorker('eng', 1, {
-      workerPath: new URL('vendor/tesseract-worker.min.js', location.href).href,
-      corePath: new URL('vendor/tesseract-core.wasm.js', location.href).href,
-      langPath: new URL('vendor/', location.href).href,
-      gzip: true,
+  // Browsers block workers and data fetches from file:// pages, so the OCR
+  // engine and its English data are stored as plain scripts in vendor/ and
+  // loaded on first use. The worker then runs from an in-memory blob, and the
+  // language data is handed to it directly instead of being fetched.
+  function loadScriptOnce(src){
+    loadScriptOnce.cache = loadScriptOnce.cache || {};
+    if (!loadScriptOnce.cache[src]){
+      loadScriptOnce.cache[src] = new Promise((resolve, reject) => {
+        const el = document.createElement('script');
+        el.src = src;
+        el.onload = resolve;
+        el.onerror = () => { delete loadScriptOnce.cache[src]; reject(new Error('Could not load ' + src)); };
+        document.head.appendChild(el);
+      });
+    }
+    return loadScriptOnce.cache[src];
+  }
+
+  let ocrWorkerUrl = null;
+  let ocrEngData = null;
+  async function loadOcrEngine(onProgress){
+    if (ocrWorkerUrl && ocrEngData) return;
+    onProgress(0.02, 'Loading the text reader…');
+    await Promise.all([
+      loadScriptOnce('vendor/tesseract-worker-bundle.js'),
+      loadScriptOnce('vendor/eng-traineddata.js')
+    ]);
+    ocrWorkerUrl = URL.createObjectURL(new Blob([window.MMT_OCR_WORKER_SOURCE], { type: 'application/javascript' }));
+    const bin = atob(window.MMT_OCR_ENG_BASE64);
+    ocrEngData = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) ocrEngData[i] = bin.charCodeAt(i);
+    delete window.MMT_OCR_WORKER_SOURCE;
+    delete window.MMT_OCR_ENG_BASE64;
+  }
+
+  async function createOcrWorker(onProgress){
+    await loadOcrEngine(onProgress);
+    return Tesseract.createWorker([{ code: 'eng', data: ocrEngData }], 1, {
+      workerPath: ocrWorkerUrl,
+      workerBlobURL: false,
+      cacheMethod: 'none',
       logger: m => {
         if (m.status === 'recognizing text' && typeof m.progress === 'number'){
           onProgress(m.progress, 'Reading text… ' + Math.round(m.progress * 100) + '%');

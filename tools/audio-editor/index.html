@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Trim, Fade & Adjust Audio Online Free, No Upload | Mindy’s Media Tools</title>
+<title>Audio Edit | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 <style>
   /* Single-use so far: stays local per this project's shared-vs-local
      CSS rule (promote if a second audio tool needs a waveform). */
@@ -75,7 +73,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an audio file here, or press Enter to choose a file">
       <div class="drop-title">Drop your audio here</div>
-      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <div class="hint">Or click to choose a file.</div>
       <input type="file" id="fileInput" accept="audio/*">
     </div>
     <div id="waveformWrap">
@@ -88,7 +86,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
@@ -170,6 +168,21 @@
     if (x0 > 0) octx.fillRect(0, 0, x0, H);
     if (x1 < W) octx.fillRect(x1, 0, W - x1, H);
 
+    // Fade-in / fade-out as shaded slopes inside the selection, so moving a
+    // fade slider visibly changes the waveform, not just the number.
+    const sel = trimEnd - trimStart;
+    const fadeIn = Math.min(mapFade(parseInt(fadeInSlider.value, 10)), sel);
+    const fadeOut = Math.min(mapFade(parseInt(fadeOutSlider.value, 10)), sel);
+    octx.fillStyle = 'rgba(0,0,0,0.22)';
+    if (fadeIn > 0){
+      const xi = timeToX(trimStart + fadeIn);
+      octx.beginPath(); octx.moveTo(x0, 0); octx.lineTo(xi, 0); octx.lineTo(x0, H); octx.closePath(); octx.fill();
+    }
+    if (fadeOut > 0){
+      const xo = timeToX(trimEnd - fadeOut);
+      octx.beginPath(); octx.moveTo(xo, 0); octx.lineTo(x1, 0); octx.lineTo(x1, H); octx.closePath(); octx.fill();
+    }
+
     const handleColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim();
     octx.strokeStyle = handleColor;
     octx.lineWidth = 2;
@@ -243,6 +256,7 @@
   function updateFadeOutputs(){
     fadeInOut.textContent = mapFade(parseInt(fadeInSlider.value, 10)).toFixed(1) + 's';
     fadeOutOut.textContent = mapFade(parseInt(fadeOutSlider.value, 10)).toFixed(1) + 's';
+    if (audioBuffer) drawOverlay();
   }
   fadeInSlider.addEventListener('input', updateFadeOutputs);
   fadeOutSlider.addEventListener('input', updateFadeOutputs);

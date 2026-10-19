@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Crop, Resize & Rotate Images Online Free, No Upload | Mindy’s Media Tools</title>
+<title>Image Transform | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 <style>
   #canvas{cursor:crosshair;}
   #canvas:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent);}
@@ -153,7 +151,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an image here, or press Enter to choose a file">
       <div class="drop-title">Drop your image here</div>
-      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <div class="hint">Or click to choose a file.</div>
       <input type="file" id="fileInput" accept="image/*">
     </div>
     <div id="canvasWrap">
@@ -170,7 +168,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });

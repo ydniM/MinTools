@@ -171,8 +171,58 @@ window.Haven = (function () {
   // apart. Firing N <a download> clicks in the same tick gets some of them
   // silently blocked as a popup-spam heuristic in Chrome/Edge; spacing them
   // out avoids that. Used by every tool's batch ("Process all") mode.
+  // Makes text safe to put inside innerHTML templates (file names can
+  // contain characters like & that would otherwise be read as HTML).
+  function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // Two inputs can produce the same output name (song.wav and song.mp3
+  // both converting to song.mp3), so repeats get " (2)", " (3)" added.
+  function uniqueNames(files) {
+    const seen = {};
+    return files.map(({ name, blob }) => {
+      const key = name.toLowerCase();
+      seen[key] = (seen[key] || 0) + 1;
+      if (seen[key] === 1) return { name, blob };
+      const dot = name.lastIndexOf('.');
+      const stem = dot > 0 ? name.slice(0, dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : '';
+      return { name: stem + ' (' + seen[key] + ')' + ext, blob };
+    });
+  }
+
+  // Draws a min/max waveform of an AudioBuffer's first channel, sized to
+  // the canvas's on-screen width. Same look as Audio Edit's waveform.
+  function drawWaveform(canvas, buffer) {
+    const W = Math.max(200, Math.round(canvas.clientWidth || 600));
+    const H = 160;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    if (!buffer) return;
+    const data = buffer.getChannelData(0);
+    const perPx = Math.max(1, Math.floor(data.length / W));
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    for (let x = 0; x < W; x++) {
+      let min = 1, max = -1;
+      const start = x * perPx;
+      const end = Math.min(data.length, start + perPx);
+      for (let i = start; i < end; i++) {
+        const v = data[i];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      if (min > max) { min = 0; max = 0; }
+      const yTop = (1 - (max + 1) / 2) * H;
+      const yBottom = (1 - (min + 1) / 2) * H;
+      ctx.fillRect(x, yTop, 1, Math.max(1, yBottom - yTop));
+    }
+  }
+
   async function downloadSequentially(files) {
-    for (const { name, blob } of files) {
+    for (const { name, blob } of uniqueNames(files)) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -761,5 +811,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, escapeHtml, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

@@ -856,15 +856,20 @@ input[type=checkbox]:checked::after{
   box-shadow:var(--shadow-panel);
   padding:20px;
   display:flex;
-  /* center, not flex-start: this is a grid item that often has extra
-     vertical space next to a small image; this uses it instead of
-     leaving it all below a top-pinned image. */
-  align-items:center;
+  /* Items top-aligned: this grid item grows as tall as the toolbar, and on
+     tools with long toolbars (Transform, Watermark, Adjust) vertical
+     centering pushed the preview below the fold. align-content is left at
+     its default here so the empty-state dropzone (align-self:stretch)
+     still fills the whole panel; the rule below packs rows to the top
+     only once a file is loaded and the dropzone is hidden. */
+  align-items:flex-start;
   justify-content:center;
   gap:28px;
   flex-wrap:wrap;
   position:relative;
 }
+/* Every tool hides its dropzone with dropzone.style.display = 'none'. */
+.preview-area:has(> .dropzone[style*="none"]){align-content:flex-start;}
 .dropzone{
   width:100%;
   flex:1 1 auto;
@@ -976,6 +981,11 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   font-size:var(--font-size-base);
 }
 .file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
+/* Name on top, detail (size, page count, duration) underneath, so the
+   detail never squeezes the name down to a single letter. */
+.file-row .name-stack{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.3;}
+.file-row .name-stack .name{flex:none;}
+.file-row .name-stack .hint-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;}
 /* Needed by every file-list where a row is a selectable "which file am I
    working on" choice (batch-mode tools, Watermark, Audio/Video Merge's own
    preview selection): same active look as .mode-btn.active. Image/Document
@@ -1015,6 +1025,9 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    Convert, both of which render one card per page. Organize-only bits
    (.removed/.selected state, the multi-button action row) stay in that
    tool's own local <style>. */
+/* An empty grid still forms its own flex row next to the dropzone and
+   takes a share of the panel's height, leaving a gap under the dropzone. */
+#pageGrid:empty{display:none;}
 #pageGrid{
   display:grid;
   grid-template-columns:repeat(auto-fill, minmax(120px, 1fr));
@@ -1032,7 +1045,11 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   gap:6px;
 }
 .page-thumb-wrap{width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--panel-bg-solid);border-radius:var(--radius);}
-.page-thumb-wrap canvas{max-width:100%;max-height:100%;box-shadow:var(--shadow-pop-sm);}
+/* Audio Convert / Audio Speed: file name, waveform, and details. */
+.audio-preview{width:100%;display:flex;flex-direction:column;gap:10px;}
+.waveform-box{border:var(--border-default);border-radius:var(--radius);background:var(--panel-bg-solid);box-shadow:var(--shadow-panel);overflow:hidden;line-height:0;}
+.waveform-box canvas{display:block;width:100%;height:160px;border-radius:0;}
+.page-thumb-wrap canvas, .page-thumb-wrap img{max-width:100%;max-height:100%;box-shadow:var(--shadow-pop-sm);}
 .page-num{font-family:var(--font-mono);font-size:var(--font-size-small);}
 
 /* Custom playback bar shared by every video tool whose live preview has to

@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Convert Image Formats Online Free (PNG, JPG, WebP), No Upload | Mindy’s Media Tools</title>
+<title>Image Convert | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 </head>
 <body>
 
@@ -55,7 +53,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
       <div class="drop-title">Drop your images here</div>
-      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <div class="hint">Or click to choose files.</div>
       <input type="file" id="imageInput" accept="image/*" multiple>
     </div>
     <div id="canvasWrap"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
@@ -68,7 +66,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-convert' });
@@ -117,13 +115,14 @@
       img.onload = () => {
         item.img = img;
         renderFileList();
-        if (activeIndex === -1) selectFile(files.indexOf(item));
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
       };
       img.onerror = () => {
         console.error(`Couldn't decode image: ${file.name}`);
         URL.revokeObjectURL(item.url);
         files = files.filter(f => f !== item);
         renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
         alert(`Couldn't load ${file.name}. Try a different file or format.`);
       };
       img.src = item.url;
@@ -136,9 +135,9 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
-          <span class="name">${item.name}</span>
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
         </div>
-        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
     `).join('');
     imgCount.textContent = '(' + files.length + ')';
@@ -207,14 +206,6 @@
   qualitySlider.addEventListener('input', () => {
     qualityOut.textContent = qualitySlider.value + '%';
     reencode();
-  });
-
-  resetBtn.addEventListener('click', () => {
-    files.forEach(i => URL.revokeObjectURL(i.url));
-    files = [];
-    activeIndex = -1;
-    showEmptyState();
-    imageInput.value = '';
   });
 
   downloadBtn.addEventListener('click', () => {

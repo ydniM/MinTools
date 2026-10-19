@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Compress a PDF Online Free, No Upload | Mindy’s Media Tools</title>
+<title>Document Compress | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 </head>
 <body>
 
@@ -37,7 +35,7 @@
         <label>Quality <span id="qualityOut">60%</span></label>
         <input type="range" id="qualitySlider" min="10" max="100" step="5" value="60">
       </div>
-      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file, but text and images both get rasterized in the process (see below). The same quality setting applies to every PDF in the list.</p>
+      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file. Every page is turned into a picture, so text in the result can't be selected or searched. The same quality setting applies to every PDF in the list.</p>
     </fieldset>
 
     <div class="actions">
@@ -51,7 +49,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop PDF files here, or press Enter to choose files">
       <div class="drop-title">Drop your PDFs here</div>
-      <div class="hint">Or click to choose files. They never leave this tab</div>
+      <div class="hint">Or click to choose files.</div>
       <input type="file" id="fileInput" accept="application/pdf" multiple>
     </div>
     <div class="result-panel" id="resultPanel">
@@ -63,7 +61,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
@@ -127,12 +125,17 @@
       item.bytes = bytes;
       item.pageCount = doc.numPages;
       renderFileList();
-      if (activeIndex === -1) selectFile(files.indexOf(item));
+      if (activeIndex === -1 && files[0] && files[0].pageCount != null) selectFile(0);
     } catch (err) {
       console.error(`Couldn't open PDF: ${item.name}`, err);
+      const removedIdx = files.indexOf(item);
       files = files.filter(f => f !== item);
-      if (activeIndex >= files.length) activeIndex = files.length - 1;
-      if (!files.length) showEmptyState(); else renderFileList();
+      if (removedIdx !== -1 && removedIdx < activeIndex) activeIndex--;
+      if (!files.length) showEmptyState();
+      else {
+        renderFileList();
+        if (activeIndex === -1 && files[0].pageCount != null) selectFile(0);
+      }
       alert(`Couldn't open ${item.name}. It may be password-protected or corrupted.`);
     }
   }
@@ -142,10 +145,9 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M6 2h9l5 5v15H6z"/><path d="M15 2v5h5"/></svg></span>
-          <span class="name">${item.name}</span>
-          <span class="hint-text">${item.pageCount != null ? item.pageCount + (item.pageCount === 1 ? ' page' : ' pages') : 'reading…'}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.pageCount != null ? item.pageCount + (item.pageCount === 1 ? ' page' : ' pages') : 'reading…'}</span></span>
         </div>
-        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${item.name}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
@@ -258,12 +260,14 @@
       const { blob, outBytes } = await compressPdf(item, quality, (i, n) => {
         exportStatus.textContent = `Compressing page ${i} of ${n}…`;
       });
+      if (outBytes.length >= item.size){
+        exportStatus.textContent = `This came out the same size or larger (${Haven.formatBytes(outBytes.length)}), so we kept your original. Mostly-text PDFs are often already small; try a lower quality.`;
+        return;
+      }
       triggerDownload(Haven.baseName(item.name) + ' (compressed).pdf', blob);
       downloaded = true;
       const pct = Math.round((1 - outBytes.length / item.size) * 100);
-      exportStatus.textContent = outBytes.length < item.size
-        ? `Done. ${Haven.formatBytes(outBytes.length)}, ${pct}% smaller than the original.`
-        : `Done. ${Haven.formatBytes(outBytes.length)}, larger than the original (this can happen with already-small or mostly-text PDFs at a high quality setting; try a lower quality).`;
+      exportStatus.textContent = `Done. ${Haven.formatBytes(outBytes.length)}, ${pct}% smaller than the original.`;
     } catch (err) {
       console.error(err);
       exportStatus.textContent = "Couldn't compress this PDF. Try again.";
@@ -281,19 +285,35 @@
     batchStatus.style.display = 'block';
     const quality = parseInt(qualitySlider.value, 10);
     const results = [];
+    let skipped = 0;
+    let failed = 0;
     for (let i = 0; i < ready.length; i++){
       const item = ready[i];
-      const { blob } = await compressPdf(item, quality, (p, n) => {
-        batchStatus.textContent = `Compressing file ${i + 1} of ${ready.length} (page ${p} of ${n})…`;
-      });
-      results.push({ name: Haven.baseName(item.name) + ' (compressed).pdf', blob });
+      try {
+        const { blob, outBytes } = await compressPdf(item, quality, (p, n) => {
+          batchStatus.textContent = `Compressing file ${i + 1} of ${ready.length} (page ${p} of ${n})…`;
+        });
+        if (outBytes.length >= item.size) { skipped++; continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (compressed).pdf', blob });
+      } catch (err) {
+        console.error(`Couldn't compress ${item.name}:`, err);
+        failed++;
+      }
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    batchStatus.style.display = 'none';
+    const notes = [];
+    if (skipped) notes.push(`${skipped} kept as original, already small`);
+    if (failed) notes.push(`${failed} couldn't be compressed`);
+    const noteText = notes.length ? ` (${notes.join(', ')})` : '';
+    if (results.length){
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + noteText;
+      await Haven.downloadSequentially(results);
+      batchStatus.textContent = 'Done.' + noteText;
+      downloaded = true;
+    } else {
+      batchStatus.textContent = 'Nothing to download' + noteText + '.';
+    }
     downloadBtn.disabled = activeIndex === -1;
     downloadAllBtn.disabled = files.length < 2;
-    downloaded = true;
   });
 })();
 </script>

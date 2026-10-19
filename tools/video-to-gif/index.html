@@ -4,15 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#FBF8FF">
-<title>Convert Video to GIF Online Free, No Upload | Mindy’s Media Tools</title>
+<title>Video GIF | Mindy’s Media Tools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="preload" href="../../fonts/ibmplexmono-400.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="../../fonts/ibmplexmono-600.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../../shell.css?v=10">
+<link rel="stylesheet" href="../../shell.css?v=13">
 <style>
   #resultWrap{display:none;margin-top:16px;}
   #resultWrap.active{display:block;}
@@ -62,7 +60,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
       <div class="drop-title">Drop your video here</div>
-      <div class="hint">Or click to choose a file. It never leaves this tab</div>
+      <div class="hint">Or click to choose a file.</div>
       <input type="file" id="fileInput" accept="video/*">
     </div>
     <video id="sourceVideo"></video>
@@ -85,12 +83,13 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=11"></script>
+<script src="../../shell.js?v=13"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-to-gif' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-to-gif' });
 </script>
 <script src="vendor/gif.js"></script>
+<script src="vendor/gif-worker-source.js"></script>
 <script>
 (function(){
   const dropzone = document.getElementById('dropzone');
@@ -201,6 +200,17 @@
   // the clip in realtime: gif.js just wants a sequence of already-decoded
   // frames, so each frame is grabbed by seeking directly to its timestamp
   // and reading the paused frame, which can run faster than realtime.
+  // Browsers refuse to start a worker from a file:// path, so the worker's
+  // code is loaded as a plain script (vendor/gif-worker-source.js) and
+  // started from an in-memory blob instead. Works served or off disk.
+  let gifWorkerBlobUrl = null;
+  function gifWorkerUrl(){
+    if (!gifWorkerBlobUrl){
+      gifWorkerBlobUrl = URL.createObjectURL(new Blob([window.MMT_GIF_WORKER_SOURCE], { type: 'application/javascript' }));
+    }
+    return gifWorkerBlobUrl;
+  }
+
   createBtn.addEventListener('click', async () => {
     if (!hasVideo) return;
     createBtn.disabled = true;
@@ -223,7 +233,7 @@
         quality: 10,
         width: outW,
         height: outH,
-        workerScript: 'vendor/gif.worker.js'
+        workerScript: gifWorkerUrl()
       });
 
       const frameCanvas = document.createElement('canvas');
