@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Document Organize | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  /* Organize-only additions on top of shell.css's shared #pageGrid/.page-card. */
+  .page-card{transition:var(--transition-hover);}
+  .page-card.removed{opacity:0.35;}
+  .page-card.selected{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
+  .page-card-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;}
+  .page-select{display:flex;align-items:center;gap:4px;font-size:var(--font-size-small);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Document Organize</h1>
+
+    <div class="field">
+      <p class="hint-text" id="fileSummary">No PDF loaded yet.</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn" id="chooseNewBtn" style="display:none;">Choose new PDF</button>
+    </div>
+
+    <fieldset>
+      <legend>Selection</legend>
+      <p class="hint-text">Check pages below to extract them as their own file, separate from the main download.</p>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="selectAllBtn" disabled>Select all</button>
+        <button class="btn" id="selectNoneBtn" disabled>Select none</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Download PDF</button>
+      <button class="btn" id="extractBtn" disabled>Extract selected pages</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF here, or press Enter to choose a file">
+      <div class="drop-title">Drop your PDF here</div>
+      <div class="hint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="application/pdf">
+    </div>
+    <div id="pageGrid"></div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-organize' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-organize' });
+</script>
+<script src="../../vendor/pdf-lib.min.js"></script>
+<script src="../../vendor/pdf.min.js"></script>
+<script>
+(function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
+
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const pageGrid = document.getElementById('pageGrid');
+  const fileSummary = document.getElementById('fileSummary');
+  const chooseNewBtn = document.getElementById('chooseNewBtn');
+  const selectAllBtn = document.getElementById('selectAllBtn');
+  const selectNoneBtn = document.getElementById('selectNoneBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const extractBtn = document.getElementById('extractBtn');
+
+  let originalBytes = null;
+  let originalName = '';
+  let pdfDoc = null;      // pdf.js document, for rendering thumbnails
+  // pages: working order, each { srcIndex, rotationAdd (0/90/180/270), removed, selected, id }
+  let pages = [];
+  let downloaded = false;
+
+  Haven.warnBeforeUnload(() => pages.length > 0 && pages.some(p => p.removed || p.rotationAdd) && !downloaded);
+
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  chooseNewBtn.addEventListener('click', () => fileInput.click());
+
+  async function loadFile(file){
+    if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    fileSummary.textContent = 'Reading ' + file.name + '…';
+    try {
+      const buf = await file.arrayBuffer();
+      originalBytes = new Uint8Array(buf);
+      originalName = file.name;
+
+      const loadingTask = pdfjsLib.getDocument({ data: originalBytes.slice() });
+      pdfDoc = await loadingTask.promise;
+
+      pages = [];
+      for (let i = 0; i < pdfDoc.numPages; i++){
+        pages.push({ id: i, srcIndex: i, rotationAdd: 0, removed: false, selected: false });
+      }
+
+      dropzone.style.display = 'none';
+      chooseNewBtn.style.display = 'inline-flex';
+      downloaded = false;
+      await renderGrid();
+      updateSummary();
+    } catch (err) {
+      console.error(err);
+      fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+    }
+  }
+
+  async function renderPageThumb(canvas, srcIndex, rotationAdd){
+    const page = await pdfDoc.getPage(srcIndex + 1);
+    const baseViewport = page.getViewport({ scale: 1, rotation: (page.rotate + rotationAdd) % 360 });
+    const scale = 160 / Math.max(baseViewport.width, baseViewport.height);
+    const viewport = page.getViewport({ scale, rotation: (page.rotate + rotationAdd) % 360 });
+    canvas.width = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+  }
+
+  async function renderGrid(){
+    pageGrid.innerHTML = pages.map((p, idx) => `
+      <div class="page-card${p.removed ? ' removed' : ''}${p.selected ? ' selected' : ''}" data-id="${p.id}">
+        <div class="page-thumb-wrap"><canvas data-thumb="${p.id}"></canvas></div>
+        <span class="page-num">Page ${idx + 1}</span>
+        <label class="page-select"><input type="checkbox" data-act="select" data-id="${p.id}" ${p.selected ? 'checked' : ''}> Select</label>
+        <div class="page-card-actions">
+          <button class="thumb-btn" data-act="up" data-id="${p.id}" ${idx === 0 ? 'disabled' : ''} title="Move earlier" aria-label="Move page ${idx + 1} earlier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${p.id}" ${idx === pages.length - 1 ? 'disabled' : ''} title="Move later" aria-label="Move page ${idx + 1} later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+          <button class="thumb-btn" data-act="rotate" data-id="${p.id}" title="Rotate 90°" aria-label="Rotate page ${idx + 1} 90 degrees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M21 3v6h-6"/></svg></button>
+          <button class="thumb-btn" data-act="toggle-remove" data-id="${p.id}" title="${p.removed ? 'Restore' : 'Remove'}" aria-label="${p.removed ? 'Restore' : 'Remove'} page ${idx + 1}">${p.removed ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v6h6"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button>
+        </div>
+      </div>
+    `).join('');
+
+    await Promise.all(pages.map(p => {
+      const canvas = pageGrid.querySelector(`canvas[data-thumb="${p.id}"]`);
+      return renderPageThumb(canvas, p.srcIndex, p.rotationAdd).catch(err => console.error('thumb render failed', err));
+    }));
+  }
+
+  function updateSummary(){
+    const kept = pages.filter(p => !p.removed);
+    const selectedCount = pages.filter(p => p.selected).length;
+    fileSummary.textContent = pages.length
+      ? `${originalName} — ${kept.length} of ${pages.length} page${pages.length === 1 ? '' : 's'} kept`
+      : 'No PDF loaded yet.';
+    selectAllBtn.disabled = pages.length === 0;
+    selectNoneBtn.disabled = selectedCount === 0;
+    downloadBtn.disabled = kept.length === 0;
+    extractBtn.disabled = selectedCount === 0;
+  }
+
+  pageGrid.addEventListener('click', async e => {
+    const btn = e.target.closest('.thumb-btn');
+    if (!btn) return;
+    const id = parseInt(btn.dataset.id, 10);
+    const idx = pages.findIndex(p => p.id === id);
+    if (idx === -1) return;
+    const act = btn.dataset.act;
+    downloaded = false;
+    if (act === 'up' && idx > 0){
+      [pages[idx - 1], pages[idx]] = [pages[idx], pages[idx - 1]];
+      await renderGrid();
+    } else if (act === 'down' && idx < pages.length - 1){
+      [pages[idx + 1], pages[idx]] = [pages[idx], pages[idx + 1]];
+      await renderGrid();
+    } else if (act === 'rotate'){
+      pages[idx].rotationAdd = (pages[idx].rotationAdd + 90) % 360;
+      await renderGrid();
+    } else if (act === 'toggle-remove'){
+      pages[idx].removed = !pages[idx].removed;
+      await renderGrid();
+    }
+    updateSummary();
+  });
+
+  pageGrid.addEventListener('change', e => {
+    const cb = e.target.closest('input[data-act="select"]');
+    if (!cb) return;
+    const id = parseInt(cb.dataset.id, 10);
+    const p = pages.find(pg => pg.id === id);
+    if (!p) return;
+    p.selected = cb.checked;
+    cb.closest('.page-card').classList.toggle('selected', p.selected);
+    updateSummary();
+  });
+
+  selectAllBtn.addEventListener('click', async () => {
+    pages.forEach(p => p.selected = true);
+    await renderGrid();
+    updateSummary();
+  });
+  selectNoneBtn.addEventListener('click', async () => {
+    pages.forEach(p => p.selected = false);
+    await renderGrid();
+    updateSummary();
+  });
+
+  async function buildPdf(pageSubset){
+    const src = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
+    const out = await PDFLib.PDFDocument.create();
+    const copied = await out.copyPages(src, pageSubset.map(p => p.srcIndex));
+    copied.forEach((page, i) => {
+      const add = pageSubset[i].rotationAdd;
+      if (add) page.setRotation(PDFLib.degrees((page.getRotation().angle + add) % 360));
+      out.addPage(page);
+    });
+    return out.save();
+  }
+
+  function download(bytes, suffix){
+    const blob = new Blob([bytes], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Haven.baseName(originalName) + ' (' + suffix + ').pdf';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const kept = pages.filter(p => !p.removed);
+    if (!kept.length) return;
+    downloadBtn.disabled = true;
+    try {
+      const bytes = await buildPdf(kept);
+      download(bytes, 'organized');
+      downloaded = true;
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't rebuild this PDF. Try again.");
+    } finally {
+      updateSummary();
+    }
+  });
+
+  extractBtn.addEventListener('click', async () => {
+    const selected = pages.filter(p => p.selected);
+    if (!selected.length) return;
+    extractBtn.disabled = true;
+    try {
+      const bytes = await buildPdf(selected);
+      download(bytes, 'extracted');
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't extract these pages. Try again.");
+    } finally {
+      updateSummary();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>

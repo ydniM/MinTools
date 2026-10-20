@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Video GIF | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  #resultWrap{display:none;margin-top:16px;}
+  #resultWrap.active{display:block;}
+  #resultImg{max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video GIF</h1>
+
+    <fieldset id="trimFieldset" disabled>
+      <legend>Clip</legend>
+      <p class="hint-text">Scrub the video to a moment, then set it as the start or end point.</p>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="setStartBtn">Set start</button>
+        <button class="btn" id="setEndBtn">Set end</button>
+      </div>
+      <p class="time-readout" id="timeReadout">0:00.0 – 0:00.0</p>
+    </fieldset>
+
+    <fieldset id="optionsFieldset" disabled>
+      <legend>Options</legend>
+      <div class="field" style="margin-top:10px;">
+        <label>Frame rate <span id="fpsOut">10 fps</span></label>
+        <input type="range" id="fpsSlider" min="4" max="20" step="1" value="10">
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Size <span id="scaleOut">100%</span></label>
+        <input type="range" id="scaleSlider" min="25" max="100" step="5" value="100">
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+      <button class="btn primary" id="createBtn" disabled>Create GIF</button>
+    </div>
+    <div class="progress-track" id="progressTrack" style="display:none;margin-top:10px;">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a video here, or press Enter to choose a file">
+      <div class="drop-title">Drop your video here</div>
+      <div class="hint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="video/*">
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <div id="resultWrap">
+      <p class="hint-text">Result:</p>
+      <img id="resultImg" alt="Generated GIF preview">
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn primary" id="downloadBtn">Download GIF</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-to-gif' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-to-gif' });
+</script>
+<script src="vendor/gif.js"></script>
+<script src="vendor/gif-worker-source.js"></script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const resultWrap = document.getElementById('resultWrap');
+  const resultImg = document.getElementById('resultImg');
+  const timeReadout = document.getElementById('timeReadout');
+  const exportStatus = document.getElementById('exportStatus');
+  const progressTrack = document.getElementById('progressTrack');
+  const progressFill = document.getElementById('progressFill');
+
+  const trimFieldset = document.getElementById('trimFieldset');
+  const setStartBtn = document.getElementById('setStartBtn');
+  const setEndBtn = document.getElementById('setEndBtn');
+  const optionsFieldset = document.getElementById('optionsFieldset');
+  const fpsSlider = document.getElementById('fpsSlider');
+  const fpsOut = document.getElementById('fpsOut');
+  const scaleSlider = document.getElementById('scaleSlider');
+  const scaleOut = document.getElementById('scaleOut');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const createBtn = document.getElementById('createBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let trimStart = 0;
+  let trimEnd = 0;
+  let resultBlob = null;
+
+  const formatTime = Haven.formatClipTime;
+  function updateReadout(){
+    timeReadout.textContent = `${formatTime(trimStart)} – ${formatTime(trimEnd)} (${formatTime(Math.max(0, trimEnd - trimStart))} selected)`;
+  }
+
+  fpsSlider.addEventListener('input', () => { fpsOut.textContent = fpsSlider.value + ' fps'; });
+  scaleSlider.addEventListener('input', () => { scaleOut.textContent = scaleSlider.value + '%'; });
+
+  setStartBtn.addEventListener('click', () => {
+    if (!hasVideo) return;
+    trimStart = Math.min(sourceVideo.currentTime, trimEnd - 0.1);
+    updateReadout();
+  });
+  setEndBtn.addEventListener('click', () => {
+    if (!hasVideo) return;
+    trimEnd = Math.max(sourceVideo.currentTime, trimStart + 0.1);
+    updateReadout();
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function loadFile(file){
+    if (!file || !file.type.startsWith('video/')) return;
+    originalName = Haven.baseName(file.name);
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(file);
+    sourceVideo.src = videoUrl;
+
+    sourceVideo.onloadedmetadata = () => {
+      hasVideo = true;
+      trimStart = 0;
+      trimEnd = Math.min(sourceVideo.duration, 5); // GIFs get big fast: default to a short clip
+      updateReadout();
+      dropzone.style.display = 'none';
+      sourceVideo.classList.add('active');
+      videoControls.classList.add('active');
+      resultWrap.classList.remove('active');
+      trimFieldset.disabled = false;
+      optionsFieldset.disabled = false;
+      chooseAnotherBtn.disabled = false;
+      createBtn.disabled = false;
+      exportStatus.textContent = '';
+    };
+  }
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    resultWrap.classList.remove('active');
+    dropzone.style.display = 'flex';
+    trimFieldset.disabled = true;
+    optionsFieldset.disabled = true;
+    [chooseAnotherBtn, createBtn].forEach(el => el.disabled = true);
+    exportStatus.textContent = '';
+    progressTrack.style.display = 'none';
+    fileInput.value = '';
+  });
+
+  // ---------- GIF creation ----------
+  // Unlike the MediaRecorder-based video tools, this doesn't need to play
+  // the clip in realtime: gif.js just wants a sequence of already-decoded
+  // frames, so each frame is grabbed by seeking directly to its timestamp
+  // and reading the paused frame, which can run faster than realtime.
+  // Browsers refuse to start a worker from a file:// path, so the worker's
+  // code is loaded as a plain script (vendor/gif-worker-source.js) and
+  // started from an in-memory blob instead. Works served or off disk.
+  let gifWorkerBlobUrl = null;
+  function gifWorkerUrl(){
+    if (!gifWorkerBlobUrl){
+      gifWorkerBlobUrl = URL.createObjectURL(new Blob([window.MMT_GIF_WORKER_SOURCE], { type: 'application/javascript' }));
+    }
+    return gifWorkerBlobUrl;
+  }
+
+  createBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    createBtn.disabled = true;
+    chooseAnotherBtn.disabled = true;
+    resultWrap.classList.remove('active');
+    progressTrack.style.display = 'block';
+    progressFill.style.width = '0%';
+    exportStatus.textContent = 'Capturing frames…';
+
+    try {
+      const fps = parseInt(fpsSlider.value, 10);
+      const scale = parseInt(scaleSlider.value, 10) / 100;
+      const outW = Math.round(sourceVideo.videoWidth * scale);
+      const outH = Math.round(sourceVideo.videoHeight * scale);
+      const frameDelay = Math.round(1000 / fps);
+      const frameCount = Math.max(1, Math.round((trimEnd - trimStart) * fps));
+
+      const gif = new GIF({
+        workers: 2,
+        quality: 10,
+        width: outW,
+        height: outH,
+        workerScript: gifWorkerUrl()
+      });
+
+      const frameCanvas = document.createElement('canvas');
+      frameCanvas.width = outW;
+      frameCanvas.height = outH;
+      const fctx = frameCanvas.getContext('2d');
+
+      for (let i = 0; i < frameCount; i++){
+        const t = trimStart + i / fps;
+        sourceVideo.currentTime = Math.min(t, trimEnd);
+        await new Promise(res => { sourceVideo.onseeked = res; });
+        fctx.drawImage(sourceVideo, 0, 0, outW, outH);
+        gif.addFrame(fctx, { copy: true, delay: frameDelay });
+        progressFill.style.width = Math.round(((i + 1) / frameCount) * 50) + '%';
+      }
+
+      exportStatus.textContent = 'Encoding GIF…';
+      gif.on('progress', p => {
+        progressFill.style.width = Math.round(50 + p * 50) + '%';
+      });
+      const blob = await new Promise(resolve => {
+        gif.on('finished', resolve);
+        gif.render();
+      });
+
+      resultBlob = blob;
+      resultImg.src = URL.createObjectURL(blob);
+      resultWrap.classList.add('active');
+      exportStatus.textContent = `Done. ${Haven.formatBytes(blob.size)}.`;
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't create a GIF from that video. Try a different file.";
+    } finally {
+      progressTrack.style.display = 'none';
+      createBtn.disabled = false;
+      chooseAnotherBtn.disabled = false;
+    }
+  });
+
+  downloadBtn.addEventListener('click', () => {
+    if (!resultBlob) return;
+    const url = URL.createObjectURL(resultBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = originalName + '.gif';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+})();
+</script>
+
+</body>
+</html>

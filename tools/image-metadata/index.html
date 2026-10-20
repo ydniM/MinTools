@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Image Metadata | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  #metaTable{display:none;width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:var(--font-size-small);}
+  #metaTable.active{display:table;}
+  #metaTable td{padding:6px 10px;border-bottom:var(--border-default);vertical-align:top;}
+  #metaTable td:first-child{color:var(--accent);font-weight:600;white-space:nowrap;}
+  /* Hidden until one of its parts is showing, so the empty wrapper doesn't
+     take space next to the dropzone and leave a gap under it. */
+  #metaWrap:not(:has(.active)){display:none;}
+  #metaEmpty{display:none;}
+  #metaEmpty.active{display:block;}
+  #gpsCallout{display:none;margin-top:14px;padding:10px 12px;border:var(--border-default);border-radius:var(--radius);background:rgba(var(--pink-live-rgb),0.16);border-color:var(--pink-soft);}
+  #gpsCallout.active{display:block;}
+  #gpsCallout a{color:var(--link-color);}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Metadata</h1>
+
+    <div>
+      <h2>JPEGs <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add JPEGs</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <p class="hint-text" id="fileSummary">No image loaded yet.</p>
+    </div>
+
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Download without metadata</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
+    </div>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop JPEGs here, or press Enter to choose files">
+      <div class="drop-title">Drop your JPEGs here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="image/jpeg" multiple>
+    </div>
+    <div id="metaWrap" style="width:100%;">
+      <table id="metaTable"><tbody id="metaBody"></tbody></table>
+      <p class="hint-text" id="metaEmpty">This image has no EXIF metadata.</p>
+      <div id="gpsCallout">
+        <strong>This photo has a GPS location stored in it.</strong> Anyone who receives the original file, not just this preview, can see where it was taken. Use “Download without metadata” below to remove it.
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-metadata' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-metadata' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const fileSummary = document.getElementById('fileSummary');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const batchStatus = document.getElementById('batchStatus');
+  const metaTable = document.getElementById('metaTable');
+  const metaBody = document.getElementById('metaBody');
+  const metaEmpty = document.getElementById('metaEmpty');
+  const gpsCallout = document.getElementById('gpsCallout');
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  let files = []; // { id, file, url, name, size, img }
+  let nextId = 1;
+  let activeIndex = -1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  // ---------- EXIF parsing ----------
+  // Hand-rolled reader for the JPEG APP1/Exif segment: walks JPEG markers to
+  // find APP1, then reads the TIFF structure inside it (a byte-order header,
+  // then a chain of IFDs: tag/type/count/value-or-offset entries). Bounded,
+  // well-documented format (unlike PDF compression's open-ended scope), so
+  // it's a reasonable one to hand-write rather than pull in a dependency for.
+  const TYPE_SIZES = { 1:1, 2:1, 3:2, 4:4, 5:8, 7:1, 9:4, 10:8 }; // BYTE,ASCII,SHORT,LONG,RATIONAL,UNDEFINED,SLONG,SRATIONAL
+
+  function readIFD(view, offset, tiffStart, little){
+    const count = view.getUint16(offset, little);
+    const entries = [];
+    for (let i = 0; i < count; i++){
+      const eOff = offset + 2 + i * 12;
+      const tag = view.getUint16(eOff, little);
+      const type = view.getUint16(eOff + 2, little);
+      const num = view.getUint32(eOff + 4, little);
+      const size = (TYPE_SIZES[type] || 1) * num;
+      const valueOffset = size > 4 ? tiffStart + view.getUint32(eOff + 8, little) : eOff + 8;
+      entries.push({ tag, type, num, valueOffset });
+    }
+    const nextOffset = view.getUint32(offset + 2 + count * 12, little);
+    return { entries, nextOffset };
+  }
+
+  function readValue(view, entry, tiffStart, little){
+    const { type, num, valueOffset } = entry;
+    if (type === 2){ // ASCII
+      let s = '';
+      for (let i = 0; i < num - 1; i++) s += String.fromCharCode(view.getUint8(valueOffset + i));
+      return s;
+    }
+    if (type === 3){ // SHORT
+      const vals = [];
+      for (let i = 0; i < num; i++) vals.push(view.getUint16(valueOffset + i * 2, little));
+      return num === 1 ? vals[0] : vals;
+    }
+    if (type === 4){ // LONG
+      const vals = [];
+      for (let i = 0; i < num; i++) vals.push(view.getUint32(valueOffset + i * 4, little));
+      return num === 1 ? vals[0] : vals;
+    }
+    if (type === 5 || type === 10){ // RATIONAL / SRATIONAL
+      const vals = [];
+      for (let i = 0; i < num; i++){
+        const n = type === 5 ? view.getUint32(valueOffset + i * 8, little) : view.getInt32(valueOffset + i * 8, little);
+        const d = type === 5 ? view.getUint32(valueOffset + i * 8 + 4, little) : view.getInt32(valueOffset + i * 8 + 4, little);
+        vals.push(d !== 0 ? n / d : 0);
+      }
+      return num === 1 ? vals[0] : vals;
+    }
+    return null;
+  }
+
+  function dmsToDecimal(dms, ref){
+    if (!Array.isArray(dms) || dms.length !== 3) return null;
+    let dec = dms[0] + dms[1] / 60 + dms[2] / 3600;
+    if (ref === 'S' || ref === 'W') dec = -dec;
+    return dec;
+  }
+
+  const TAG_NAMES = {
+    0x010F: 'Make', 0x0110: 'Camera model', 0x0112: 'Orientation',
+    0x0131: 'Software', 0x0132: 'Date modified',
+    0x9003: 'Date taken', 0x829A: 'Exposure time', 0x829D: 'F-stop',
+    0x8827: 'ISO', 0x920A: 'Focal length', 0xA434: 'Lens model'
+  };
+
+  function parseExif(arrayBuf){
+    const view = new DataView(arrayBuf);
+    if (view.getUint16(0) !== 0xFFD8) return null; // not a JPEG
+
+    let offset = 2;
+    let app1Start = null;
+    while (offset < view.byteLength - 4){
+      const marker = view.getUint16(offset);
+      if ((marker & 0xFF00) !== 0xFF00) break; // not a marker, stop
+      if (marker === 0xFFE1){
+        const segLength = view.getUint16(offset + 2);
+        const tag = String.fromCharCode(
+          view.getUint8(offset + 4), view.getUint8(offset + 5), view.getUint8(offset + 6),
+          view.getUint8(offset + 7)
+        );
+        if (tag === 'Exif'){ app1Start = offset + 4 + 6; break; } // skip "Exif\0\0"
+        offset += 2 + segLength;
+      } else if (marker === 0xFFD8 || (marker >= 0xFFD0 && marker <= 0xFFD9)){
+        offset += 2;
+      } else {
+        const segLength = view.getUint16(offset + 2);
+        offset += 2 + segLength;
+      }
+    }
+    if (app1Start === null) return null;
+
+    const tiffStart = app1Start;
+    const little = view.getUint16(tiffStart) === 0x4949;
+    const firstIFDOffset = view.getUint32(tiffStart + 4, little);
+
+    const result = {};
+    const ifd0 = readIFD(view, tiffStart + firstIFDOffset, tiffStart, little);
+    let exifIFDOffset = null, gpsIFDOffset = null;
+    ifd0.entries.forEach(e => {
+      if (e.tag === 0x8769){ exifIFDOffset = readValue(view, e, tiffStart, little); return; }
+      if (e.tag === 0x8825){ gpsIFDOffset = readValue(view, e, tiffStart, little); return; }
+      if (TAG_NAMES[e.tag]) result[TAG_NAMES[e.tag]] = readValue(view, e, tiffStart, little);
+    });
+    if (exifIFDOffset != null){
+      const sub = readIFD(view, tiffStart + exifIFDOffset, tiffStart, little);
+      sub.entries.forEach(e => { if (TAG_NAMES[e.tag]) result[TAG_NAMES[e.tag]] = readValue(view, e, tiffStart, little); });
+    }
+    if (gpsIFDOffset != null){
+      const gps = readIFD(view, tiffStart + gpsIFDOffset, tiffStart, little);
+      const g = {};
+      gps.entries.forEach(e => { g[e.tag] = readValue(view, e, tiffStart, little); });
+      const lat = dmsToDecimal(g[0x0002], g[0x0001]);
+      const lon = dmsToDecimal(g[0x0004], g[0x0003]);
+      if (lat != null && lon != null) result['GPS location'] = { lat, lon };
+    }
+    return result;
+  }
+
+  function formatValue(key, val){
+    if (key === 'GPS location') return `${val.lat.toFixed(6)}, ${val.lon.toFixed(6)}`;
+    if (key === 'Exposure time' && typeof val === 'number') return val < 1 ? `1/${Math.round(1 / val)}s` : `${val}s`;
+    if (key === 'F-stop' && typeof val === 'number') return `f/${val.toFixed(1)}`;
+    if (key === 'Focal length' && typeof val === 'number') return `${val}mm`;
+    if (key === 'Orientation' && typeof val === 'number') return String(val);
+    return String(val);
+  }
+
+  function renderMetadata(meta){
+    const keys = meta ? Object.keys(meta) : [];
+    if (!keys.length){
+      metaTable.classList.remove('active');
+      metaEmpty.classList.add('active');
+      gpsCallout.classList.remove('active');
+      return;
+    }
+    metaEmpty.classList.remove('active');
+    metaTable.classList.add('active');
+    metaBody.innerHTML = keys.map(k => `<tr><td>${k}</td><td>${formatValue(k, meta[k])}</td></tr>`).join('');
+    gpsCallout.classList.toggle('active', 'GPS location' in meta);
+  }
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function isJpeg(file){
+    return file.type === 'image/jpeg' || /\.(jpe?g)$/i.test(file.name);
+  }
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg);
+    const rejected = [];
+    const valid = picked.filter(f => {
+      if (isJpeg(f)) return true;
+      rejected.push(f.name);
+      return false;
+    });
+    if (rejected.length){
+      alert(`Skipped ${rejected.length} file${rejected.length === 1 ? '' : 's'} that ${rejected.length === 1 ? "isn't" : "aren't"} a JPEG: ${rejected.join(', ')}`);
+    }
+    if (!valid.length) return;
+
+    downloaded = false;
+    valid.forEach(file => {
+      const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
+      files.push(item);
+      const img = new Image();
+      img.onload = () => {
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+        else if (files[activeIndex] === item) downloadBtn.disabled = false;
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        URL.revokeObjectURL(item.url);
+        files = files.filter(f => f !== item);
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+        alert(`Couldn't load ${file.name}. Try a different file.`);
+      };
+      img.src = item.url;
+    });
+    renderFileList();
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    imgCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      URL.revokeObjectURL(item.url);
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => {
+      downloaded = false;
+      files.forEach(i => URL.revokeObjectURL(i.url));
+      files = [];
+    },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'image'
+  });
+
+  function showEmptyState(){
+    dropzone.style.display = 'flex';
+    fileSummary.textContent = 'No image loaded yet.';
+    downloadBtn.disabled = true;
+    renderMetadata(null);
+    metaEmpty.classList.remove('active');
+    renderFileList();
+  }
+
+  function selectFile(idx){
+    activeIndex = idx;
+    const item = files[idx];
+    if (!item) return;
+    dropzone.style.display = 'none';
+    fileSummary.textContent = 'Reading ' + item.name + '…';
+    downloadBtn.disabled = !item.img;
+    renderFileList();
+    readAndRenderMeta(item);
+  }
+
+  async function readAndRenderMeta(item){
+    try {
+      const buf = await item.file.arrayBuffer();
+      const meta = parseExif(buf);
+      if (files[activeIndex] !== item) return; // selection moved on while reading
+      renderMetadata(meta);
+      fileSummary.textContent = item.name + ' — ' + Haven.formatBytes(item.size);
+    } catch (err) {
+      if (files[activeIndex] !== item) return;
+      console.error(err);
+      fileSummary.textContent = "Couldn't read metadata from this file. It may not be a standard JPEG.";
+      renderMetadata(null);
+    }
+  }
+
+  // ---------- strip metadata: fresh offscreen canvas per file, no shared state ----------
+  function stripMetadata(img){
+    return new Promise(resolve => {
+      const off = document.createElement('canvas');
+      off.width = img.naturalWidth;
+      off.height = img.naturalHeight;
+      off.getContext('2d').drawImage(img, 0, 0);
+      off.toBlob(resolve, 'image/jpeg', 0.95);
+    });
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const item = files[activeIndex];
+    if (!item || !item.img) return;
+    const blob = await stripMetadata(item.img);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = Haven.baseName(item.name) + ' (no metadata).jpg';
+    a.click();
+    URL.revokeObjectURL(url);
+    downloaded = true;
+  });
+
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      const item = files[i];
+      batchStatus.textContent = `Stripping ${i + 1} of ${files.length}…`;
+      if (!item.img) continue;
+      const blob = await stripMetadata(item.img);
+      results.push({ name: Haven.baseName(item.name) + ' (no metadata).jpg', blob });
+    }
+    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+    await Haven.downloadSequentially(results);
+    batchStatus.style.display = 'none';
+    downloadAllBtn.disabled = files.length < 2;
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

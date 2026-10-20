@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Image Compress | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Image Compress</h1>
+
+    <div>
+      <h2>Images <span id="imgCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add images</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <div>
+      <h2>Format</h2>
+      <div class="field" style="margin-top:10px;">
+        <select id="formatSelect">
+          <option value="image/jpeg">JPEG</option>
+          <option value="image/webp">WebP</option>
+          <option value="image/png">PNG</option>
+        </select>
+      </div>
+      <div class="field" style="margin-top:10px;">
+        <label>Quality <span id="qualityOut">75%</span></label>
+        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="75">
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
+    </div>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
+      <div class="drop-title">Drop your images here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="imageInput" accept="image/*" multiple>
+    </div>
+    <div id="canvasWrap">
+      <canvas id="canvas" role="img" aria-label="Image preview"></canvas>
+    </div>
+    <div class="result-panel" id="resultPanel">
+      <div class="stat-row"><span>Original</span><span class="stat-value" id="origSizeOut">—</span></div>
+      <div class="stat-row"><span>Compressed</span><span class="stat-value good" id="newSizeOut">—</span></div>
+      <div class="stat-row"><span>Change</span><span class="stat-value good" id="reductionOut">—</span></div>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-compress' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-compress' });
+</script>
+<script>
+// ---------------------------------------------------------------
+// Dependency-free indexed-PNG encoder (median-cut quantization +
+// hand-rolled PNG chunk assembly + native CompressionStream for
+// zlib-format deflate). This is what makes real PNG size reduction
+// possible client-side: the browser's own canvas.toBlob('image/png')
+// only ever writes full 32-bit truecolor PNGs with no palette mode.
+// ---------------------------------------------------------------
+const PngEncoder = (function(){
+  function makeCrcTable(){
+    const table = new Uint32Array(256);
+    for (let n = 0; n < 256; n++){
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      table[n] = c >>> 0;
+    }
+    return table;
+  }
+  const CRC_TABLE = makeCrcTable();
+  function crc32(bytes){
+    let c = 0xFFFFFFFF;
+    for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function u32(n){
+    const b = new Uint8Array(4);
+    b[0]=(n>>>24)&0xFF; b[1]=(n>>>16)&0xFF; b[2]=(n>>>8)&0xFF; b[3]=n&0xFF;
+    return b;
+  }
+  function concatBytes(arrays){
+    let len = 0; for (const a of arrays) len += a.length;
+    const out = new Uint8Array(len);
+    let off = 0; for (const a of arrays){ out.set(a, off); off += a.length; }
+    return out;
+  }
+  function makeChunk(type, data){
+    const typeBytes = new Uint8Array(type.split('').map(c => c.charCodeAt(0)));
+    const body = concatBytes([typeBytes, data]);
+    return concatBytes([u32(data.length), body, u32(crc32(body))]);
+  }
+
+  function medianCutQuantize(pixels, maxColors){
+    const n = pixels.length / 4;
+    const sampleStride = n > 200000 ? Math.ceil(n / 200000) : 1;
+    let colors = [];
+    for (let i = 0; i < n; i += sampleStride){
+      const o = i * 4;
+      colors.push([pixels[o], pixels[o+1], pixels[o+2], pixels[o+3]]);
+    }
+    function boxFor(colorList){
+      let rMin=255,rMax=0,gMin=255,gMax=0,bMin=255,bMax=0,aMin=255,aMax=0;
+      for (const c of colorList){
+        if (c[0]<rMin)rMin=c[0]; if (c[0]>rMax)rMax=c[0];
+        if (c[1]<gMin)gMin=c[1]; if (c[1]>gMax)gMax=c[1];
+        if (c[2]<bMin)bMin=c[2]; if (c[2]>bMax)bMax=c[2];
+        if (c[3]<aMin)aMin=c[3]; if (c[3]>aMax)aMax=c[3];
+      }
+      return {colorList, ranges:[rMax-rMin, gMax-gMin, bMax-bMin, aMax-aMin]};
+    }
+    let boxes = [boxFor(colors)];
+    while (boxes.length < maxColors){
+      let bestIdx=-1, bestRange=-1, bestChannel=0;
+      boxes.forEach((box, idx) => {
+        if (box.colorList.length < 2) return;
+        box.ranges.forEach((r, ch) => { if (r > bestRange){ bestRange=r; bestIdx=idx; bestChannel=ch; } });
+      });
+      if (bestIdx === -1 || bestRange === 0) break;
+      const box = boxes[bestIdx];
+      box.colorList.sort((a,b) => a[bestChannel]-b[bestChannel]);
+      const mid = Math.floor(box.colorList.length/2);
+      boxes.splice(bestIdx, 1, boxFor(box.colorList.slice(0,mid)), boxFor(box.colorList.slice(mid)));
+    }
+    const palette = boxes.map(box => {
+      let rSum=0,gSum=0,bSum=0,aSum=0;
+      for (const c of box.colorList){ rSum+=c[0]; gSum+=c[1]; bSum+=c[2]; aSum+=c[3]; }
+      const cnt = box.colorList.length;
+      return [Math.round(rSum/cnt), Math.round(gSum/cnt), Math.round(bSum/cnt), Math.round(aSum/cnt)];
+    });
+    // Memoized nearest-palette lookup: large photos have huge numbers of
+    // near-duplicate colors, so caching on a coarsely-rounded key avoids
+    // repeating the search millions of times.
+    const cache = new Map();
+    const indices = new Uint8Array(n);
+    for (let i = 0; i < n; i++){
+      const o = i*4;
+      const r=pixels[o], g=pixels[o+1], b=pixels[o+2], a=pixels[o+3];
+      const key = ((r>>2)<<18) | ((g>>2)<<12) | ((b>>2)<<6) | (a>>2);
+      let best = cache.get(key);
+      if (best === undefined){
+        best = 0; let bestDist = Infinity;
+        for (let p = 0; p < palette.length; p++){
+          const pc = palette[p];
+          const dr=r-pc[0], dg=g-pc[1], db=b-pc[2], da=a-pc[3];
+          const dist = dr*dr+dg*dg+db*db+da*da;
+          if (dist < bestDist){ bestDist=dist; best=p; }
+        }
+        cache.set(key, best);
+      }
+      indices[i] = best;
+    }
+    return { palette, indices };
+  }
+
+  function buildRawIndexedScanlines(indices, width, height){
+    const raw = new Uint8Array(height * (width + 1));
+    for (let y = 0; y < height; y++){
+      const rowStart = y * (width + 1);
+      raw[rowStart] = 0;
+      raw.set(indices.subarray(y*width, y*width+width), rowStart+1);
+    }
+    return raw;
+  }
+
+  async function deflateZlib(bytes){
+    const cs = new CompressionStream('deflate'); // zlib-wrapped (RFC1950), what PNG's IDAT needs
+    const writer = cs.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const chunks = [];
+    const reader = cs.readable.getReader();
+    while (true){
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+    }
+    let total = 0; chunks.forEach(c => total += c.length);
+    const out = new Uint8Array(total);
+    let offset = 0; chunks.forEach(c => { out.set(c, offset); offset += c.length; });
+    return out;
+  }
+
+  async function encode(pixels, width, height, maxColors){
+    const { palette, indices } = medianCutQuantize(pixels, maxColors);
+    const raw = buildRawIndexedScanlines(indices, width, height);
+    const idatData = await deflateZlib(raw);
+
+    const sig = Uint8Array.from([137,80,78,71,13,10,26,10]);
+    const ihdrBody = concatBytes([u32(width), u32(height), Uint8Array.from([8,3,0,0,0])]); // 8-bit indexed
+    const ihdr = makeChunk('IHDR', ihdrBody);
+    const plteBody = new Uint8Array(palette.length*3);
+    const trnsBody = new Uint8Array(palette.length);
+    palette.forEach((c,i) => { plteBody[i*3]=c[0]; plteBody[i*3+1]=c[1]; plteBody[i*3+2]=c[2]; trnsBody[i]=c[3]; });
+    const plte = makeChunk('PLTE', plteBody);
+    const trns = makeChunk('tRNS', trnsBody);
+    const idat = makeChunk('IDAT', idatData);
+    const iend = makeChunk('IEND', new Uint8Array(0));
+    const fileBytes = concatBytes([sig, ihdr, plte, trns, idat, iend]);
+    return new Blob([fileBytes], { type: 'image/png' });
+  }
+
+  return { encode };
+})();
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const imageInput = document.getElementById('imageInput');
+  const canvasWrap = document.getElementById('canvasWrap');
+  const canvas = document.getElementById('canvas');
+  const ctx = canvas.getContext('2d');
+  const resultPanel = document.getElementById('resultPanel');
+  const formatSelect = document.getElementById('formatSelect');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const batchStatus = document.getElementById('batchStatus');
+  const origSizeOut = document.getElementById('origSizeOut');
+  const newSizeOut = document.getElementById('newSizeOut');
+  const reductionOut = document.getElementById('reductionOut');
+  const fileList = document.getElementById('fileList');
+  const imgCount = document.getElementById('imgCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  let files = []; // { id, file, url, name, size, img }
+  let nextId = 1;
+  let activeIndex = -1;
+  let originalBytes = 0;
+  let originalName = 'image';
+  let currentBlob = null;
+  let requestToken = 0;
+  let debounceTimer = null;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  Haven.wireDropzone(dropzone, imageInput, addFiles);
+  addMoreBtn.addEventListener('click', () => imageInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
+    if (!picked.length) return;
+    downloaded = false;
+    picked.forEach(file => {
+      const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
+      files.push(item);
+      const img = new Image();
+      img.onload = () => {
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        URL.revokeObjectURL(item.url);
+        files = files.filter(f => f !== item);
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+        alert(`Couldn't load ${file.name}. Try a different file or format.`);
+      };
+      img.src = item.url;
+    });
+    renderFileList();
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <img class="thumb" src="${item.url}" alt="">
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    imgCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      URL.revokeObjectURL(item.url);
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => {
+      downloaded = false;
+      files.forEach(i => URL.revokeObjectURL(i.url));
+      files = [];
+    },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'image'
+  });
+
+  function showEmptyState(){
+    currentBlob = null;
+    canvasWrap.classList.remove('active');
+    resultPanel.classList.remove('active');
+    dropzone.style.display = 'flex';
+    downloadBtn.disabled = true;
+    renderFileList();
+  }
+
+  function selectFile(idx){
+    activeIndex = idx;
+    const item = files[idx];
+    if (!item || !item.img) return;
+    originalBytes = item.size;
+    originalName = Haven.baseName(item.name);
+    canvas.width = item.img.naturalWidth;
+    canvas.height = item.img.naturalHeight;
+    ctx.drawImage(item.img, 0, 0);
+    canvas.setAttribute('aria-label', `Image preview, ${item.img.naturalWidth} by ${item.img.naturalHeight} pixels`);
+    dropzone.style.display = 'none';
+    canvasWrap.classList.add('active');
+    resultPanel.classList.add('active');
+    downloadBtn.disabled = false;
+    origSizeOut.textContent = Haven.formatBytes(originalBytes);
+    renderFileList();
+    reencode();
+  }
+
+  async function reencode(){
+    if (activeIndex === -1) return;
+    const format = formatSelect.value;
+    const q = parseInt(qualitySlider.value, 10) / 100;
+    const myToken = ++requestToken;
+
+    if (format === 'image/png'){
+      if (q >= 0.99){
+        canvas.toBlob(blob => { if (myToken === requestToken) handleBlob(blob); }, 'image/png');
+      } else {
+        newSizeOut.textContent = 'compressing…';
+        reductionOut.textContent = '—';
+        const cnum = Math.max(2, Math.round(q * 256));
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const blob = await PngEncoder.encode(imgData.data, canvas.width, canvas.height, cnum);
+        if (myToken === requestToken) handleBlob(blob);
+      }
+    } else {
+      const source = format === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
+      source.toBlob(blob => { if (myToken === requestToken) handleBlob(blob); }, format, q);
+    }
+  }
+
+  function handleBlob(blob){
+    currentBlob = blob;
+    newSizeOut.textContent = Haven.formatBytes(blob.size);
+    const pct = originalBytes ? Math.round((1 - blob.size / originalBytes) * 100) : 0;
+    // Say plainly whether the file got smaller or larger, and only show
+    // the green "good" style when it actually got smaller.
+    const smaller = blob.size < originalBytes;
+    reductionOut.textContent = pct === 0 ? 'Same size' : Math.abs(pct) + '% ' + (smaller ? 'smaller' : 'larger');
+    reductionOut.classList.toggle('good', smaller);
+    newSizeOut.classList.toggle('good', smaller);
+  }
+
+  formatSelect.addEventListener('change', reencode);
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+    // Debounced: PNG re-quantization is real work, no need to run it on
+    // every intermediate value while the slider is being dragged.
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(reencode, 200);
+  });
+
+  // ---------- encode one image to a blob, independent of the live preview ----------
+  // Used by "Download all" so batch export doesn't disturb (or wait on)
+  // whatever's currently shown in the preview canvas.
+  async function encodeImage(img, format, q){
+    const off = document.createElement('canvas');
+    off.width = img.naturalWidth;
+    off.height = img.naturalHeight;
+    const octx = off.getContext('2d');
+    octx.drawImage(img, 0, 0);
+    if (format === 'image/png'){
+      if (q >= 0.99) return await new Promise(res => off.toBlob(res, 'image/png'));
+      const cnum = Math.max(2, Math.round(q * 256));
+      const imgData = octx.getImageData(0, 0, off.width, off.height);
+      return await PngEncoder.encode(imgData.data, off.width, off.height, cnum);
+    }
+    const source = format === 'image/jpeg' ? Haven.flattenOnWhite(off, off.width, off.height) : off;
+    return await new Promise(res => source.toBlob(res, format, q));
+  }
+
+  downloadBtn.addEventListener('click', () => {
+    if (!currentBlob) return;
+    const ext = formatSelect.value === 'image/webp' ? 'webp' : (formatSelect.value === 'image/png' ? 'png' : 'jpg');
+    const url = URL.createObjectURL(currentBlob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = originalName + ' (compressed).' + ext;
+    a.click();
+    URL.revokeObjectURL(url);
+    downloaded = true;
+  });
+
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    const format = formatSelect.value;
+    const q = parseInt(qualitySlider.value, 10) / 100;
+    const ext = format === 'image/webp' ? 'webp' : (format === 'image/png' ? 'png' : 'jpg');
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      batchStatus.textContent = `Compressing ${i + 1} of ${files.length}…`;
+      const item = files[i];
+      if (!item.img) continue;
+      const blob = await encodeImage(item.img, format, q);
+      results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob });
+    }
+    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+    await Haven.downloadSequentially(results);
+    batchStatus.style.display = 'none';
+    downloadAllBtn.disabled = files.length < 2;
+    downloaded = true;
+  });
+})();
+</script>
+
+</body>
+</html>

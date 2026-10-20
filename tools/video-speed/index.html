@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Video Speed | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Video Speed</h1>
+
+    <div>
+      <h2>Files <span id="fileCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add videos</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset id="speedFieldset" disabled>
+      <legend>Speed</legend>
+      <div class="modes" id="speedModes">
+        <button class="mode-btn" data-speed="0.25">0.25&times;</button>
+        <button class="mode-btn" data-speed="0.5">0.5&times;</button>
+        <button class="mode-btn" data-speed="0.75">0.75&times;</button>
+        <button class="mode-btn active" data-speed="1">1&times; (normal)</button>
+        <button class="mode-btn" data-speed="1.5">1.5&times;</button>
+        <button class="mode-btn" data-speed="2">2&times;</button>
+        <button class="mode-btn" data-speed="4">4&times;</button>
+      </div>
+      <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn primary" id="exportBtn" disabled>Change speed &amp; download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Change speed &amp; download all</button>
+    </div>
+    <p class="hint-text" id="exportStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop videos here, or press Enter to choose files">
+      <div class="drop-title">Drop your videos here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="video/*" multiple>
+    </div>
+    <video id="sourceVideo"></video>
+    <div class="video-controls" id="videoControls">
+      <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
+      <input type="range" id="scrubber" min="0" max="1000" step="1" value="0" aria-label="Seek">
+      <span class="video-time" id="videoTime">0:00 / 0:00</span>
+      <button class="control-btn" id="muteBtn" aria-label="Mute"></button>
+      <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" step="1" value="100" aria-label="Volume">
+    </div>
+    <canvas id="renderCanvas" style="display:none;"></canvas>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-speed' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-speed' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const sourceVideo = document.getElementById('sourceVideo');
+  const videoControls = document.getElementById('videoControls');
+  const renderCanvas = document.getElementById('renderCanvas');
+  const rctx = renderCanvas.getContext('2d');
+  const durationOut = document.getElementById('durationOut');
+  const exportStatus = document.getElementById('exportStatus');
+
+  const speedFieldset = document.getElementById('speedFieldset');
+  const speedButtons = document.querySelectorAll('#speedModes .mode-btn');
+  const exportBtn = document.getElementById('exportBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  let files = []; // { id, file, name, size }
+  let nextId = 1;
+  let activeIndex = -1;
+  let hasVideo = false;
+  let originalName = 'video';
+  let videoUrl = null;
+  let speed = 1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  const formatTime = Haven.formatClipTime;
+
+  function updateDurationOut(){
+    if (!hasVideo) { durationOut.textContent = ''; return; }
+    durationOut.textContent = `Original: ${formatTime(sourceVideo.duration)} — at ${speed}×: ${formatTime(sourceVideo.duration / speed)}`;
+  }
+
+  speedButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      speedButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      speed = parseFloat(btn.dataset.speed);
+      updateDurationOut();
+    });
+  });
+
+  // ---------- playback controls ----------
+  Haven.wireVideoControls(sourceVideo, {
+    playPauseBtn: document.getElementById('playPauseBtn'),
+    scrubber: document.getElementById('scrubber'),
+    timeLabel: document.getElementById('videoTime'),
+    muteBtn: document.getElementById('muteBtn'),
+    volumeSlider: document.getElementById('volumeSlider')
+  });
+
+  // ---------- file list ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type.startsWith('video/'));
+    if (!picked.length) return;
+    downloaded = false;
+    picked.forEach(file => {
+      files.push({ id: nextId++, file, name: file.name, size: file.size });
+    });
+    renderFileList();
+    if (activeIndex === -1) selectFile(0);
+  }
+
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
+          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    fileCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; files = []; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'video'
+  });
+
+  function showEmptyState(){
+    hasVideo = false;
+    sourceVideo.pause();
+    sourceVideo.classList.remove('active');
+    videoControls.classList.remove('active');
+    sourceVideo.removeAttribute('src');
+    sourceVideo.load();
+    if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
+    dropzone.style.display = 'flex';
+    speedFieldset.disabled = true;
+    exportBtn.disabled = true;
+    exportStatus.textContent = '';
+    durationOut.textContent = '';
+    fileInput.value = '';
+    renderFileList();
+  }
+
+  function loadIntoPreview(file){
+    return new Promise((resolve, reject) => {
+      originalName = Haven.baseName(file.name);
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+      videoUrl = URL.createObjectURL(file);
+      sourceVideo.onerror = () => reject(new Error(`Couldn't load ${file.name}`));
+      sourceVideo.src = videoUrl;
+      sourceVideo.onloadedmetadata = () => { hasVideo = true; resolve(); };
+    });
+  }
+
+  async function selectFile(idx){
+    activeIndex = idx;
+    renderFileList();
+    try {
+      await loadIntoPreview(files[idx].file);
+    } catch (err){
+      console.error(err);
+      alert(`Couldn't load ${files[idx].name}. Try a different file.`);
+      return;
+    }
+    updateDurationOut();
+    dropzone.style.display = 'none';
+    sourceVideo.classList.add('active');
+    videoControls.classList.add('active');
+    speedFieldset.disabled = false;
+    exportBtn.disabled = false;
+    exportStatus.textContent = '';
+  }
+
+  // ---------- export ----------
+  async function exportCurrent(){
+    renderCanvas.width = sourceVideo.videoWidth;
+    renderCanvas.height = sourceVideo.videoHeight;
+    sourceVideo.playbackRate = speed;
+    try {
+      return await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
+        startTime: 0,
+        endTime: sourceVideo.duration,
+        drawFrame: (video, canvas, ctx) => ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      });
+    } finally {
+      sourceVideo.playbackRate = 1;
+    }
+  }
+
+  exportBtn.addEventListener('click', async () => {
+    if (!hasVideo) return;
+    exportBtn.disabled = true;
+    exportStatus.textContent = `Rendering at ${speed}×… this takes about as long as the exported clip.`;
+    try {
+      const { blob, ext } = await exportCurrent();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (' + speed + 'x).' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      downloaded = true;
+      exportStatus.textContent = 'Done.';
+    } catch (err){
+      console.error(err);
+      exportStatus.textContent = "Couldn't export that video. Try a different file.";
+    } finally {
+      exportBtn.disabled = false;
+    }
+  });
+
+  // Batch: applies the CURRENT speed to every loaded file. Strictly
+  // sequential (each export drives the shared sourceVideo through real-time
+  // playback at the chosen rate, so wall-clock time per file is duration/speed).
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    downloadAllBtn.disabled = true;
+    exportBtn.disabled = true;
+    const startIndex = activeIndex;
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      const item = files[i];
+      exportStatus.textContent = `File ${i + 1} of ${files.length}: loading…`;
+      try {
+        await loadIntoPreview(item.file);
+        exportStatus.textContent = `File ${i + 1} of ${files.length}: rendering at ${speed}×…`;
+        const { blob, ext } = await exportCurrent();
+        results.push({ name: Haven.baseName(item.name) + ' (' + speed + 'x).' + ext, blob });
+      } catch (err){
+        console.error(`Couldn't export ${item.name}:`, err);
+      }
+    }
+    if (startIndex !== -1) await selectFile(startIndex);
+    if (!results.length){
+      exportStatus.textContent = "Couldn't export any of those videos.";
+    } else {
+      exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      exportStatus.textContent = 'Done.';
+      downloaded = true;
+    }
+    downloadAllBtn.disabled = files.length < 2;
+    exportBtn.disabled = activeIndex === -1;
+  });
+})();
+</script>
+
+</body>
+</html>

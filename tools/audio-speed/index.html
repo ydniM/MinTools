@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Audio Speed | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Audio Speed</h1>
+
+    <div>
+      <h2>Files <span id="fileCount">(0)</span></h2>
+      <ul class="file-list" id="fileList"></ul>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="addMoreBtn">+ Add audio</button>
+        <button class="btn" id="clearAllBtn" disabled>Clear all</button>
+      </div>
+    </div>
+
+    <fieldset id="speedFieldset" disabled>
+      <legend>Speed</legend>
+      <div class="field">
+        <label>Speed <span id="speedOut">1.00&times;</span></label>
+        <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1">
+      </div>
+      <label class="lock-row" style="margin-top:10px;">
+        <input type="checkbox" id="reverseCheckbox">
+        Play in reverse
+      </label>
+      <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
+    </fieldset>
+
+    <fieldset id="formatFieldset" disabled>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn active" data-format="wav">WAV</button>
+        <button class="mode-btn" data-format="mp3">MP3</button>
+      </div>
+      <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
+        <label>Quality</label>
+        <select id="bitrateSelect">
+          <option value="96">96 kbps</option>
+          <option value="128" selected>128 kbps</option>
+          <option value="192">192 kbps</option>
+          <option value="256">256 kbps</option>
+          <option value="320">320 kbps</option>
+        </select>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="playBtn" disabled>Play preview</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
+    </div>
+    <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop audio files here, or press Enter to choose files">
+      <div class="drop-title">Drop your audio here</div>
+      <div class="hint">Or click to choose files.</div>
+      <input type="file" id="fileInput" accept="audio/*" multiple>
+    </div>
+    <div id="fileInfo" class="audio-preview" style="display:none;">
+      <p><strong id="fileName"></strong></p>
+      <div class="waveform-box"><canvas id="waveformCanvas" aria-hidden="true"></canvas></div>
+      <p class="hint-text" id="fileMeta"></p>
+    </div>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
+</script>
+<script src="../../vendor/lame.min.js"></script>
+<script>
+(function(){
+  const fileInfo = document.getElementById('fileInfo');
+  const fileName = document.getElementById('fileName');
+  const fileMeta = document.getElementById('fileMeta');
+  const waveformCanvas = document.getElementById('waveformCanvas');
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const durationOut = document.getElementById('durationOut');
+
+  const fileList = document.getElementById('fileList');
+  const fileCount = document.getElementById('fileCount');
+  const addMoreBtn = document.getElementById('addMoreBtn');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+
+  const speedFieldset = document.getElementById('speedFieldset');
+  const speedSlider = document.getElementById('speedSlider');
+  const speedOut = document.getElementById('speedOut');
+  const reverseCheckbox = document.getElementById('reverseCheckbox');
+  const formatFieldset = document.getElementById('formatFieldset');
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const bitrateField = document.getElementById('bitrateField');
+  const bitrateSelect = document.getElementById('bitrateSelect');
+  const playBtn = document.getElementById('playBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const downloadAllBtn = document.getElementById('downloadAllBtn');
+  const batchStatus = document.getElementById('batchStatus');
+
+  let files = []; // { id, file, url, name, size, audioBuffer }
+  let nextId = 1;
+  let activeIndex = -1;
+  let originalName = 'audio';
+  let audioBuffer = null;    // active file's decoded original: never mutated
+  let reversedBuffer = null; // lazily-built reversed copy of the ACTIVE buffer, cached until selection/list changes
+  let audioCtx = null;
+  let speed = 1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
+
+  const formatTime = Haven.formatClipTime;
+
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  // Builds a fresh reversed copy of the given buffer. A standalone function
+  // (not tied to module state) so the batch loop below can reverse each
+  // file's own buffer independently, without touching the single-file
+  // preview's reversedBuffer cache.
+  function buildReversed(ctx, buffer){
+    const rev = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+    for (let ch = 0; ch < buffer.numberOfChannels; ch++){
+      const src = buffer.getChannelData(ch);
+      const dst = rev.getChannelData(ch);
+      for (let i = 0; i < src.length; i++) dst[i] = src[src.length - 1 - i];
+    }
+    return rev;
+  }
+
+  function getReversedBuffer(){
+    if (reversedBuffer) return reversedBuffer;
+    reversedBuffer = buildReversed(ensureAudioCtx(), audioBuffer);
+    return reversedBuffer;
+  }
+
+  function updateDurationOut(){
+    if (activeIndex === -1) { durationOut.textContent = ''; return; }
+    durationOut.textContent = `Original: ${formatTime(audioBuffer.duration)} — at ${speed}×: ${formatTime(audioBuffer.duration / speed)}`;
+  }
+
+  speedSlider.addEventListener('input', () => {
+    speed = parseFloat(speedSlider.value);
+    speedOut.textContent = speed.toFixed(2) + '×';
+    updateDurationOut();
+  });
+
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      bitrateField.style.display = btn.dataset.format === 'mp3' ? 'flex' : 'none';
+    });
+  });
+
+  // ---------- render pipeline (shared by preview + single-file export) ----------
+  // Same "one graph, two destinations" shape as Audio Edit's buildGraph.
+  // A live AudioContext plays it for preview, an OfflineAudioContext
+  // renders it to a real buffer for export, guaranteeing preview matches
+  // the download exactly. buildGraphForBuffer is the reusable core (an
+  // explicit buffer + speed, no module state) so the batch loop below can
+  // drive the same rendering shape per file without going through the
+  // active-file-only reverseCheckbox/audioBuffer/getReversedBuffer path.
+  function buildGraphForBuffer(ctx, buffer, speedVal){
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = speedVal;
+    source.connect(ctx.destination);
+    const duration = buffer.duration / speedVal;
+    return { source, duration };
+  }
+
+  function buildGraph(ctx){
+    const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
+    return buildGraphForBuffer(ctx, buffer, speed);
+  }
+
+  let previewSource = null;
+
+  function stopPreview(){
+    if (previewSource){
+      try { previewSource.stop(); } catch (e) {}
+      previewSource = null;
+    }
+    playBtn.textContent = 'Play preview';
+  }
+
+  playBtn.addEventListener('click', () => {
+    if (previewSource){ stopPreview(); return; }
+    const ctx = ensureAudioCtx();
+    const { source } = buildGraph(ctx);
+    source.start();
+    previewSource = source;
+    playBtn.textContent = 'Stop preview';
+    source.onended = () => { if (previewSource === source) stopPreview(); };
+  });
+
+  // ---------- MP3 encoding ----------
+  // Same recipe as Audio Convert/Merge/Video Strip's encodeMp3.
+  function floatTo16(data){
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++){
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeMp3(buffer, bitrate){
+    const channels = buffer.numberOfChannels;
+    const sampleRate = buffer.sampleRate;
+    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+
+    const chunks = [];
+    const blockSize = 1152;
+    for (let i = 0; i < left.length; i += blockSize){
+      const l = left.subarray(i, i + blockSize);
+      const r = right ? right.subarray(i, i + blockSize) : undefined;
+      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  // ---------- single-file export ----------
+  downloadBtn.addEventListener('click', async () => {
+    if (activeIndex === -1 || !audioBuffer) return;
+    stopPreview();
+    downloadBtn.disabled = true;
+    try {
+      const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
+      const length = Math.ceil(buffer.duration / speed * buffer.sampleRate);
+      const offlineCtx = new OfflineAudioContext(buffer.numberOfChannels, length, buffer.sampleRate);
+      const { source } = buildGraph(offlineCtx);
+      source.start();
+      const rendered = await offlineCtx.startRendering();
+
+      const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
+      const blob = format === 'mp3' ? encodeMp3(rendered, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(rendered);
+      const ext = format === 'mp3' ? 'mp3' : 'wav';
+      const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = originalName + ' (' + (suffix || 'edited') + ').' + ext;
+      a.click();
+      URL.revokeObjectURL(url);
+      downloaded = true;
+    } catch (err){
+      console.error(err);
+      alert("Couldn't export that audio. Try a different file.");
+    } finally {
+      downloadBtn.disabled = false;
+    }
+  });
+
+  // ---------- batch export ----------
+  // Reads the current speed/reverse/format UI values once, then applies
+  // them identically to every loaded file. Each file's own audio is
+  // decoded fresh from its own File object here, independent of the
+  // active-file audioBuffer/reversedBuffer cache above (that cache is
+  // scoped to whichever single file is currently selected/previewed and
+  // must not bleed across files in this loop), and reversed via the
+  // standalone buildReversed helper rather than getReversedBuffer, for the
+  // same reason.
+  downloadAllBtn.addEventListener('click', async () => {
+    if (files.length < 2) return;
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'block';
+    const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
+    const bitrate = parseInt(bitrateSelect.value, 10);
+    const ext = format === 'mp3' ? 'mp3' : 'wav';
+    const reverse = reverseCheckbox.checked;
+    const curSpeed = speed;
+    const suffix = (curSpeed !== 1 ? curSpeed + 'x' : '') + (reverse ? (curSpeed !== 1 ? ' reversed' : 'reversed') : '');
+    const ctx = ensureAudioCtx();
+    const results = [];
+    for (let i = 0; i < files.length; i++){
+      const item = files[i];
+      batchStatus.textContent = `Processing ${i + 1} of ${files.length}…`;
+      try {
+        const arrayBuf = await item.file.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrayBuf);
+        const srcBuffer = reverse ? buildReversed(ctx, decoded) : decoded;
+        const length = Math.ceil(srcBuffer.duration / curSpeed * srcBuffer.sampleRate);
+        const offlineCtx = new OfflineAudioContext(srcBuffer.numberOfChannels, length, srcBuffer.sampleRate);
+        const { source } = buildGraphForBuffer(offlineCtx, srcBuffer, curSpeed);
+        source.start();
+        const rendered = await offlineCtx.startRendering();
+        const blob = format === 'mp3' ? encodeMp3(rendered, bitrate) : Haven.encodeWav(rendered);
+        results.push({ name: Haven.baseName(item.name) + ' (' + (suffix || 'edited') + ').' + ext, blob });
+      } catch (err){
+        console.error(err);
+      }
+    }
+    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+    await Haven.downloadSequentially(results);
+    batchStatus.style.display = 'none';
+    downloadAllBtn.disabled = files.length < 2;
+    downloaded = true;
+  });
+
+  // ---------- file list ----------
+  function renderFileList(){
+    fileList.innerHTML = files.map((item, idx) => `
+      <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
+        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M3 12h2l2-6 3 12 3-9 2 6h4"/></svg></span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.audioBuffer ? Haven.formatBytes(item.size) : 'loading…'}</span></span>
+        </div>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </li>
+    `).join('');
+    fileCount.textContent = '(' + files.length + ')';
+    clearAllBtn.disabled = files.length === 0;
+    downloadAllBtn.disabled = files.length < 2;
+  }
+
+  Haven.wireFileList(fileList, clearAllBtn, {
+    getFiles: () => files,
+    getActiveIndex: () => activeIndex,
+    setActiveIndex: v => { activeIndex = v; },
+    selectFile,
+    removeItem: item => {
+      downloaded = false;
+      URL.revokeObjectURL(item.url);
+      files.splice(files.indexOf(item), 1);
+    },
+    clearAll: () => { downloaded = false; },
+    onEmpty: showEmptyState,
+    renderFileList,
+    noun: 'file'
+  });
+
+  addMoreBtn.addEventListener('click', () => fileInput.click());
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, addFiles);
+
+  function addFiles(fileListArg){
+    const picked = Array.from(fileListArg).filter(f => f.type.startsWith('audio/'));
+    if (!picked.length) return;
+    downloaded = false;
+    dropzone.style.display = 'none';
+    const ctx = ensureAudioCtx();
+    const batch = picked.map(file => ({ id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, audioBuffer: null }));
+    files.push(...batch);
+    renderFileList();
+    batch.forEach(item => {
+      item.file.arrayBuffer()
+        .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
+        .then(buffer => {
+          item.audioBuffer = buffer;
+          renderFileList();
+          if (activeIndex === -1 && files[0] && files[0].audioBuffer) selectFile(0);
+        })
+        .catch(err => {
+          console.error(err);
+          URL.revokeObjectURL(item.url);
+          files = files.filter(f => f !== item);
+          renderFileList();
+          if (activeIndex === -1 && files[0] && files[0].audioBuffer) selectFile(0);
+          alert(`Couldn't read ${item.name}. Try a different file or format.`);
+        });
+    });
+  }
+
+  function selectFile(idx){
+    const item = files[idx];
+    if (!item || !item.audioBuffer) return;
+    stopPreview();
+    activeIndex = idx;
+    originalName = Haven.baseName(item.name);
+    audioBuffer = item.audioBuffer;
+    reversedBuffer = null;
+    dropzone.style.display = 'none';
+    fileInfo.style.display = 'flex';
+    fileName.textContent = item.name;
+    fileMeta.textContent = `${formatTime(audioBuffer.duration)} · ${audioBuffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${audioBuffer.sampleRate} Hz`;
+    Haven.drawWaveform(waveformCanvas, audioBuffer);
+    speedFieldset.disabled = false;
+    formatFieldset.disabled = false;
+    playBtn.disabled = false;
+    downloadBtn.disabled = false;
+    updateDurationOut();
+    renderFileList();
+  }
+
+  // Full reset: empties the file list and resets speed/reverse back to
+  // neutral too (format/bitrate are left as-is). Shared by "Clear all" and
+  // by removing the last remaining file, so both paths land on the same
+  // empty state.
+  function showEmptyState(){
+    stopPreview();
+    files.forEach(item => URL.revokeObjectURL(item.url));
+    files = [];
+    activeIndex = -1;
+    audioBuffer = null;
+    reversedBuffer = null;
+    dropzone.style.display = 'flex';
+    fileInfo.style.display = 'none';
+    speedFieldset.disabled = true;
+    formatFieldset.disabled = true;
+    playBtn.disabled = true;
+    downloadBtn.disabled = true;
+    downloadAllBtn.disabled = true;
+    batchStatus.style.display = 'none';
+    durationOut.textContent = '';
+    speed = 1;
+    speedSlider.value = 1;
+    speedOut.textContent = '1.00×';
+    reverseCheckbox.checked = false;
+    fileInput.value = '';
+    renderFileList();
+  }
+})();
+</script>
+
+</body>
+</html>

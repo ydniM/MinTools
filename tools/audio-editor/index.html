@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#FBF8FF">
+<title>Audio Edit | Mindy’s Media Tools</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
+<link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
+<link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
+<link rel="icon" href="../../favicon.ico?v=1">
+<link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
+<link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  /* Single-use so far: stays local per this project's shared-vs-local
+     CSS rule (promote if a second audio tool needs a waveform). */
+  #waveformWrap{
+    display:none;
+    position:relative;
+    max-width:100%;
+    border:var(--border-default);
+    border-radius:var(--radius);
+    background:var(--panel-bg-solid);
+    box-shadow:var(--shadow-panel);
+    overflow:hidden;
+  }
+  #waveformWrap.active{display:block;}
+  #waveform, #waveformOverlay{display:block;width:100%;height:160px;}
+  #waveformOverlay{position:absolute;top:0;left:0;cursor:pointer;}
+</style>
+</head>
+<body>
+
+<header class="shell-header" id="shell-header"></header>
+
+<main class="tool-main">
+  <section class="toolbar">
+    <h1 class="tool-title">Audio Edit</h1>
+
+    <fieldset id="trimFieldset" disabled>
+      <legend>Trim &amp; fade</legend>
+      <p class="hint-text">Drag the handles on the waveform to set the start and end points.</p>
+      <div class="field" id="fadeInField" style="margin-top:10px;">
+        <label>Fade in <span id="fadeInOut">0.0s</span></label>
+        <input type="range" id="fadeInSlider" min="0" max="50" step="1" value="0">
+      </div>
+      <div class="field" id="fadeOutField" style="margin-top:10px;">
+        <label>Fade out <span id="fadeOutOut">0.0s</span></label>
+        <input type="range" id="fadeOutSlider" min="0" max="50" step="1" value="0">
+      </div>
+    </fieldset>
+
+    <fieldset id="volumeFieldset" disabled>
+      <legend>Volume</legend>
+      <div class="field" id="volumeField" style="margin-top:10px;">
+        <label>Volume <span id="volumeOut">100%</span></label>
+        <input type="range" id="volumeSlider" min="0" max="200" step="1" value="100">
+      </div>
+      <div class="actions" style="margin-top:10px;">
+        <button class="btn" id="normalizeBtn" disabled>Auto normalize</button>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button class="btn" id="playBtn" disabled>Play preview</button>
+      <button class="btn" id="resetBtn" disabled>Reset</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new audio</button>
+      <button class="btn primary" id="downloadBtn" disabled>Download</button>
+    </div>
+  </section>
+
+  <section class="preview-area">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop an audio file here, or press Enter to choose a file">
+      <div class="drop-title">Drop your audio here</div>
+      <div class="hint">Or click to choose a file.</div>
+      <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    <div id="waveformWrap">
+      <canvas id="waveform"></canvas>
+      <canvas id="waveformOverlay"></canvas>
+    </div>
+    <p class="time-readout" id="timeReadout" style="display:none;"></p>
+  </section>
+</main>
+
+<section class="other-tools" id="other-tools"></section>
+
+<script src="../../shell.js?v=15"></script>
+<script>
+  Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
+  Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
+</script>
+<script>
+(function(){
+  const dropzone = document.getElementById('dropzone');
+  const fileInput = document.getElementById('fileInput');
+  const waveformWrap = document.getElementById('waveformWrap');
+  const waveform = document.getElementById('waveform');
+  const waveformOverlay = document.getElementById('waveformOverlay');
+  const octx = waveformOverlay.getContext('2d');
+  const timeReadout = document.getElementById('timeReadout');
+
+  const trimFieldset = document.getElementById('trimFieldset');
+  const volumeFieldset = document.getElementById('volumeFieldset');
+  const fadeInSlider = document.getElementById('fadeInSlider');
+  const fadeInOut = document.getElementById('fadeInOut');
+  const fadeOutSlider = document.getElementById('fadeOutSlider');
+  const fadeOutOut = document.getElementById('fadeOutOut');
+  const volumeSlider = document.getElementById('volumeSlider');
+  const volumeOut = document.getElementById('volumeOut');
+  const normalizeBtn = document.getElementById('normalizeBtn');
+  const playBtn = document.getElementById('playBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
+  const downloadBtn = document.getElementById('downloadBtn');
+
+  let hasAudio = false;
+  let originalName = 'audio';
+  let audioBuffer = null;   // the decoded original: never mutated, everything re-renders from this
+  let audioCtx = null;      // lazily created, reused for decode + live preview
+  let trimStart = 0;
+  let trimEnd = 0;
+
+  // Sliders show a friendly 0-50 scale mapped to 0-5 real seconds (0.1s steps).
+  function mapFade(v){ return v / 10; }
+
+  function ensureAudioCtx(){
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+
+  // ---------- waveform ----------
+  function drawWaveform(){
+    const ctx = waveform.getContext('2d');
+    const W = waveform.width, H = waveform.height;
+    ctx.clearRect(0, 0, W, H);
+    const data = audioBuffer.getChannelData(0);
+    const samplesPerPixel = Math.max(1, Math.floor(data.length / W));
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+    for (let x = 0; x < W; x++){
+      let min = 1, max = -1;
+      const start = x * samplesPerPixel;
+      const end = Math.min(data.length, start + samplesPerPixel);
+      for (let i = start; i < end; i++){
+        const s = data[i];
+        if (s < min) min = s;
+        if (s > max) max = s;
+      }
+      if (min > max){ min = 0; max = 0; }
+      const yMin = (1 - (max + 1) / 2) * H;
+      const yMax = (1 - (min + 1) / 2) * H;
+      ctx.fillRect(x, yMin, 1, Math.max(1, yMax - yMin));
+    }
+  }
+
+  const formatTime = Haven.formatClipTime;
+
+  function timeToX(t){ return (t / audioBuffer.duration) * waveformOverlay.width; }
+  function xToTime(x){ return Math.max(0, Math.min(audioBuffer.duration, (x / waveformOverlay.width) * audioBuffer.duration)); }
+
+  function drawOverlay(playheadTime){
+    const W = waveformOverlay.width, H = waveformOverlay.height;
+    octx.clearRect(0, 0, W, H);
+    const x0 = timeToX(trimStart), x1 = timeToX(trimEnd);
+
+    octx.fillStyle = 'rgba(0,0,0,0.45)';
+    if (x0 > 0) octx.fillRect(0, 0, x0, H);
+    if (x1 < W) octx.fillRect(x1, 0, W - x1, H);
+
+    // Fade-in / fade-out as shaded slopes inside the selection, so moving a
+    // fade slider visibly changes the waveform, not just the number.
+    const sel = trimEnd - trimStart;
+    const fadeIn = Math.min(mapFade(parseInt(fadeInSlider.value, 10)), sel);
+    const fadeOut = Math.min(mapFade(parseInt(fadeOutSlider.value, 10)), sel);
+    octx.fillStyle = 'rgba(0,0,0,0.22)';
+    if (fadeIn > 0){
+      const xi = timeToX(trimStart + fadeIn);
+      octx.beginPath(); octx.moveTo(x0, 0); octx.lineTo(xi, 0); octx.lineTo(x0, H); octx.closePath(); octx.fill();
+    }
+    if (fadeOut > 0){
+      const xo = timeToX(trimEnd - fadeOut);
+      octx.beginPath(); octx.moveTo(xo, 0); octx.lineTo(x1, 0); octx.lineTo(x1, H); octx.closePath(); octx.fill();
+    }
+
+    const handleColor = getComputedStyle(document.documentElement).getPropertyValue('--text-color').trim();
+    octx.strokeStyle = handleColor;
+    octx.lineWidth = 2;
+    [x0, x1].forEach(x => {
+      octx.beginPath();
+      octx.moveTo(x, 0);
+      octx.lineTo(x, H);
+      octx.stroke();
+    });
+
+    if (playheadTime !== undefined){
+      octx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--pink-live').trim();
+      octx.lineWidth = 2;
+      const px = timeToX(playheadTime);
+      octx.beginPath();
+      octx.moveTo(px, 0);
+      octx.lineTo(px, H);
+      octx.stroke();
+    }
+
+    timeReadout.textContent = `${formatTime(trimStart)} – ${formatTime(trimEnd)} (${formatTime(trimEnd - trimStart)} selected)`;
+  }
+
+  // ---------- handle dragging ----------
+  let draggingHandle = null; // 'start' | 'end' | null
+
+  function nearestHandle(x){
+    const x0 = timeToX(trimStart), x1 = timeToX(trimEnd);
+    const dStart = Math.abs(x - x0), dEnd = Math.abs(x - x1);
+    const threshold = 10;
+    if (dStart <= threshold && dStart <= dEnd) return 'start';
+    if (dEnd <= threshold) return 'end';
+    return null;
+  }
+
+  function getOverlayX(e){
+    const rect = waveformOverlay.getBoundingClientRect();
+    const scaleX = waveformOverlay.width / rect.width;
+    const touch = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
+    const clientX = touch ? touch.clientX : e.clientX;
+    return (clientX - rect.left) * scaleX;
+  }
+
+  function onOverlayDown(e){
+    if (!hasAudio) return;
+    const x = getOverlayX(e);
+    draggingHandle = nearestHandle(x);
+    if (draggingHandle) e.preventDefault();
+  }
+
+  function onOverlayMove(e){
+    if (!draggingHandle) return;
+    e.preventDefault();
+    const t = xToTime(getOverlayX(e));
+    const minGap = 0.05;
+    if (draggingHandle === 'start') trimStart = Math.min(t, trimEnd - minGap);
+    else trimEnd = Math.max(t, trimStart + minGap);
+    drawOverlay();
+  }
+
+  function onOverlayUp(){ draggingHandle = null; }
+
+  waveformOverlay.addEventListener('mousedown', onOverlayDown);
+  window.addEventListener('mousemove', onOverlayMove);
+  window.addEventListener('mouseup', onOverlayUp);
+  waveformOverlay.addEventListener('touchstart', onOverlayDown, { passive: false });
+  waveformOverlay.addEventListener('touchmove', onOverlayMove, { passive: false });
+  window.addEventListener('touchend', onOverlayUp);
+
+  // ---------- fade / volume ----------
+  function updateFadeOutputs(){
+    fadeInOut.textContent = mapFade(parseInt(fadeInSlider.value, 10)).toFixed(1) + 's';
+    fadeOutOut.textContent = mapFade(parseInt(fadeOutSlider.value, 10)).toFixed(1) + 's';
+    if (audioBuffer) drawOverlay();
+  }
+  fadeInSlider.addEventListener('input', updateFadeOutputs);
+  fadeOutSlider.addEventListener('input', updateFadeOutputs);
+
+  volumeSlider.addEventListener('input', () => {
+    volumeOut.textContent = volumeSlider.value + '%';
+  });
+
+  normalizeBtn.addEventListener('click', () => {
+    if (!audioBuffer) return;
+    let peak = 0;
+    for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++){
+      const data = audioBuffer.getChannelData(ch);
+      const s0 = Math.floor(trimStart * audioBuffer.sampleRate);
+      const s1 = Math.floor(trimEnd * audioBuffer.sampleRate);
+      for (let i = s0; i < s1; i++){
+        const a = Math.abs(data[i]);
+        if (a > peak) peak = a;
+      }
+    }
+    if (peak <= 0) return;
+    const gain = Math.max(0, Math.min(2, 0.98 / peak));
+    volumeSlider.value = Math.round(gain * 100);
+    volumeOut.textContent = volumeSlider.value + '%';
+  });
+
+  // ---------- render pipeline (shared by preview + export) ----------
+  // Builds the same source->gain graph either way: an OfflineAudioContext
+  // renders it to a real AudioBuffer for download, a live AudioContext plays
+  // it directly for preview. Keeping both paths identical is what guarantees
+  // "preview sounds like the download."
+  function buildGraph(ctx){
+    const duration = trimEnd - trimStart;
+    const source = ctx.createBufferSource();
+    source.buffer = audioBuffer;
+    const gainNode = ctx.createGain();
+    source.connect(gainNode);
+    gainNode.connect(ctx.destination);
+
+    const volume = parseInt(volumeSlider.value, 10) / 100;
+    const fadeIn = mapFade(parseInt(fadeInSlider.value, 10));
+    const fadeOut = mapFade(parseInt(fadeOutSlider.value, 10));
+    const now = ctx.currentTime;
+
+    gainNode.gain.setValueAtTime(fadeIn > 0 ? 0 : volume, now);
+    if (fadeIn > 0) gainNode.gain.linearRampToValueAtTime(volume, now + Math.min(fadeIn, duration));
+    if (fadeOut > 0){
+      const fadeOutStart = Math.max(now, now + duration - fadeOut);
+      gainNode.gain.setValueAtTime(volume, fadeOutStart);
+      gainNode.gain.linearRampToValueAtTime(0, now + duration);
+    }
+
+    return { source, duration };
+  }
+
+  let previewSource = null;
+  let previewRaf = null;
+
+  function stopPreview(){
+    if (previewSource){
+      try { previewSource.stop(); } catch (e) {}
+      previewSource = null;
+    }
+    if (previewRaf){ cancelAnimationFrame(previewRaf); previewRaf = null; }
+    playBtn.textContent = 'Play preview';
+    // Guard against the very first call, before any file has been decoded
+    // yet (loadFile calls stopPreview() defensively before audioBuffer
+    // exists): drawOverlay() divides by audioBuffer.duration.
+    if (audioBuffer) drawOverlay();
+  }
+
+  playBtn.addEventListener('click', () => {
+    if (previewSource){ stopPreview(); return; }
+    const ctx = ensureAudioCtx();
+    const { source, duration } = buildGraph(ctx);
+    const startedAt = ctx.currentTime;
+    source.start(0, trimStart, duration);
+    previewSource = source;
+    playBtn.textContent = 'Stop preview';
+    source.onended = () => { if (previewSource === source) stopPreview(); };
+
+    function tick(){
+      const elapsed = ctx.currentTime - startedAt;
+      if (elapsed >= duration || !previewSource){ return; }
+      drawOverlay(trimStart + elapsed);
+      previewRaf = requestAnimationFrame(tick);
+    }
+    tick();
+  });
+
+  // ---------- WAV export ----------
+  downloadBtn.addEventListener('click', async () => {
+    if (!audioBuffer) return;
+    stopPreview();
+    const duration = trimEnd - trimStart;
+    const offlineCtx = new OfflineAudioContext(audioBuffer.numberOfChannels, Math.ceil(duration * audioBuffer.sampleRate), audioBuffer.sampleRate);
+    const { source } = buildGraph(offlineCtx);
+    source.start(0, trimStart, duration);
+    const rendered = await offlineCtx.startRendering();
+    const blob = Haven.encodeWav(rendered);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = originalName + ' (edited).wav';
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // ---------- file loading ----------
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+
+  function resetControls(){
+    fadeInSlider.value = 0; fadeOutSlider.value = 0;
+    updateFadeOutputs();
+    volumeSlider.value = 100; volumeOut.textContent = '100%';
+    trimStart = 0;
+    trimEnd = audioBuffer ? audioBuffer.duration : 0;
+  }
+
+  async function loadFile(file){
+    if (!file || !file.type.startsWith('audio/')) return;
+    stopPreview();
+    originalName = Haven.baseName(file.name);
+    const ctx = ensureAudioCtx();
+    const arrayBuf = await file.arrayBuffer();
+    try {
+      audioBuffer = await ctx.decodeAudioData(arrayBuf);
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't read that audio file. Try a different file or format.");
+      return;
+    }
+
+    resetControls();
+
+    const rect = dropzone.getBoundingClientRect();
+    const W = Math.max(300, Math.round(rect.width));
+    waveform.width = W; waveform.height = 160;
+    waveformOverlay.width = W; waveformOverlay.height = 160;
+    drawWaveform();
+    drawOverlay();
+
+    hasAudio = true;
+    dropzone.style.display = 'none';
+    waveformWrap.classList.add('active');
+    timeReadout.style.display = 'block';
+    [trimFieldset, volumeFieldset, normalizeBtn, playBtn, resetBtn, chooseAnotherBtn, downloadBtn].forEach(el => el.disabled = false);
+  }
+
+  resetBtn.addEventListener('click', () => {
+    stopPreview();
+    resetControls();
+    drawOverlay();
+  });
+
+  chooseAnotherBtn.addEventListener('click', () => {
+    stopPreview();
+    hasAudio = false;
+    audioBuffer = null;
+    waveformWrap.classList.remove('active');
+    timeReadout.style.display = 'none';
+    dropzone.style.display = 'flex';
+    [trimFieldset, volumeFieldset, normalizeBtn, playBtn, resetBtn, chooseAnotherBtn, downloadBtn].forEach(el => el.disabled = true);
+    fileInput.value = '';
+  });
+})();
+</script>
+
+</body>
+</html>
