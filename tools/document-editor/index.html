@@ -1114,12 +1114,14 @@
         let kind = a.fieldType === 'Tx' ? 'text' : a.fieldType === 'Ch' ? (a.combo ? 'dropdown' : 'list')
           : a.radioButton ? 'radio' : 'checkbox';
         let value = a.fieldValue;
-        if (kind === 'checkbox') value = !!value && value !== 'Off';
-        if (kind === 'radio') value = (value && value !== 'Off') ? value : null;
+        // Check boxes keep the name of the ticked box, not just true or false, because a
+        // set like Yes / No / Maybe is often one field with a box for each answer.
+        if (kind === 'checkbox' || kind === 'radio') value = (value && value !== 'Off') ? String(value) : null;
         if (kind === 'list' && !Array.isArray(value)) value = value ? [value] : [];
         if (kind === 'dropdown' && Array.isArray(value)) value = value[0] || '';
         fields[name] = { kind, value: value == null ? (kind === 'text' || kind === 'dropdown' ? '' : value) : value,
-          widgets: [], touched: false, readOnly: !!a.readOnly, autoSize: autoFontSize(a) };
+          widgets: [], touched: false, readOnly: !!a.readOnly, autoSize: autoFontSize(a),
+          options: a.options || [] };
         fieldCount++;
       }
     });
@@ -1159,8 +1161,10 @@
         el.dataset.export = a.buttonValue || a.exportValue || '';
         el.innerHTML = f.kind === 'radio' && !a.checkBox ? DOT_SVG : CHECK_SVG;
         el.addEventListener('click', () => {
-          if (f.kind === 'checkbox') setFieldValue(a.fieldName, !f.value);
-          else setFieldValue(a.fieldName, f.value === el.dataset.export ? f.value : el.dataset.export);
+          const mine = el.dataset.export;
+          // A check box unticks when clicked again. A radio button stays on.
+          if (f.kind === 'checkbox') setFieldValue(a.fieldName, f.value === mine ? null : mine);
+          else setFieldValue(a.fieldName, mine);
         });
       } else {
         el = document.createElement('select');
@@ -1190,8 +1194,7 @@
 
   function showFieldValue(f, el){
     if (f.kind === 'text'){ if (el.value !== f.value) el.value = f.value || ''; }
-    else if (f.kind === 'checkbox') el.setAttribute('aria-checked', String(!!f.value));
-    else if (f.kind === 'radio') el.setAttribute('aria-checked', String(f.value != null && f.value === el.dataset.export));
+    else if (f.kind === 'checkbox' || f.kind === 'radio') el.setAttribute('aria-checked', String(f.value != null && f.value === el.dataset.export));
     else if (f.kind === 'dropdown') el.value = f.value || '';
     else [...el.options].forEach(o => { o.selected = (f.value || []).includes(o.value); });
   }
@@ -1385,29 +1388,103 @@
     return out;
   }
 
-  function fillFormFields(doc, report){
+  // pdf-lib's own field setters reject plenty of ordinary forms (no stored font setting,
+  // option lists it doesn't expect, boxes that share a name). So buttons are always written
+  // directly, and anything else that a setter rejects is written directly too, with the
+  // PDF asking the reader app to draw it. A value she typed is never dropped.
+  const N = name => PDFLib.PDFName.of(name);
+
+  function findField(form, name){
+    try { return form.getField(name); }
+    catch (err) { return form.getFields().find(fl => fl.getName() === name) || null; }
+  }
+
+  function writeButtons(field, value){
+    const acro = field.acroField;
+    let matched = false;
+    acro.getWidgets().forEach(w => {
+      const on = w.getOnValue();
+      const isOn = value != null && !!on && on.decodeText() === value;
+      if (isOn) matched = true;
+      w.setAppearanceState(isOn ? on : N('Off'));
+    });
+    if (value != null && !matched) throw new Error('No box in this field is named ' + value);
+    acro.dict.set(N('V'), value != null ? N(value) : N('Off'));
+  }
+
+  // lock is 'flatten' (bake the fields into the page) or 'readonly' (the fallback).
+  function fillFormFields(doc, report, lock){
     const touched = Object.entries(fields).filter(([, f]) => f.touched);
     if (!touched.length && !flattenCheck.checked) return;
     let form;
-    try { form = doc.getForm(); } catch (err) { console.error(err); report.fieldErrors++; return; }
+    try { form = doc.getForm(); } catch (err) { console.error(err); report.failed.push('the form'); return; }
+    const needsViewer = () => form.acroForm.dict.set(N('NeedAppearances'), PDFLib.PDFBool.True);
+    const written = [];
+
     touched.forEach(([name, f]) => {
+      const field = findField(form, name);
+      if (!field){ console.error('No field named', name); report.failed.push(name); return; }
       try {
-        const field = form.getField(name);
-        if (f.kind === 'text'){
-          if (f.autoSize) field.setFontSize(f.autoSize);
-          field.setText(f.value || undefined);
+        if (f.kind === 'checkbox' || f.kind === 'radio'){
+          writeButtons(field, f.value);
+          return;
         }
-        else if (f.kind === 'checkbox') f.value ? field.check() : field.uncheck();
-        else if (f.kind === 'radio'){ if (f.value != null) field.select(f.value); else field.clear(); }
-        else if (f.kind === 'dropdown'){ if (f.value) field.select(f.value); else field.clear(); }
-        else { if (f.value && f.value.length) field.select(f.value); else field.clear(); }
+        if (f.kind === 'text'){
+          // The size is a nicety. A form without a stored font setting refuses it, which
+          // must not stop the text itself from saving.
+          if (f.autoSize){ try { field.setFontSize(f.autoSize); } catch (err) { /* keeps its own size */ } }
+          try { field.setText(f.value || undefined); written.push(field); }
+          catch (err) {
+            console.warn('Writing field directly:', name, err);
+            if (f.value) field.acroField.dict.set(N('V'), PDFLib.PDFHexString.fromText(f.value));
+            else field.acroField.dict.delete(N('V'));
+            needsViewer();
+          }
+          return;
+        }
+        // Dropdowns and lists. pdf-lib saves the label, but a form whose options have a
+        // separate code expects the code, so those are written directly.
+        const wanted = [].concat(f.value || []).filter(Boolean);
+        const labels = wanted.map(v => (f.options.find(o => o.exportValue === v) || {}).displayValue || v);
+        const hasCodes = f.options.some(o => o.exportValue !== o.displayValue);
+        try {
+          if (hasCodes) throw new Error('Options have separate codes');
+          if (!labels.length) field.clear();
+          else field.select(f.kind === 'list' ? labels : labels[0]);
+          written.push(field);
+        } catch (err) {
+          if (!hasCodes) console.warn('Writing field directly:', name, err);
+          const codes = wanted.map(v => PDFLib.PDFHexString.fromText(v));
+          if (!codes.length) field.acroField.dict.delete(N('V'));
+          else field.acroField.dict.set(N('V'), codes.length === 1 ? codes[0] : doc.context.obj(codes));
+          needsViewer();
+        }
       } catch (err) {
         console.error('Field', name, err);
-        report.fieldErrors++;
+        report.failed.push(name);
       }
     });
-    if (flattenCheck.checked){
-      try { form.flatten(); } catch (err) { console.error(err); report.flattenFailed = true; }
+
+    // Redraw each changed field's look. Characters the built-in font can't draw (like
+    // emoji or Chinese) make this fail, so that field is left for the reader app to draw.
+    let helv = null;
+    try { helv = form.getDefaultFont(); } catch (err) { /* uses pdf-lib's default */ }
+    written.forEach(field => {
+      try { field.updateAppearances(helv || undefined); }
+      catch (err) {
+        console.warn('Reader app will draw', field.getName(), err);
+        needsViewer();
+        report.unlockable.push(field.getName());
+      }
+    });
+
+    if (flattenCheck.checked && lock === 'flatten'){
+      try { form.flatten({ updateFieldAppearances: false }); }
+      catch (err) { console.error(err); report.flattenFailed = true; }
+    }
+    if (flattenCheck.checked && lock === 'readonly'){
+      form.getFields().forEach(fl => { try { fl.enableReadOnly(); } catch (err) { /* leave that one */ } });
+      report.readOnly = true;
     }
   }
 
@@ -1416,10 +1493,17 @@
     if (editingId) finishEditing();
     downloadBtn.disabled = true;
     exportStatus.textContent = 'Saving your changes…';
-    const report = { badChars: false, fieldErrors: 0, flattenFailed: false };
+    const report = { badChars: false, failed: [], unlockable: [], flattenFailed: false, readOnly: false };
     try {
-      const doc = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
-      fillFormFields(doc, report);
+      let doc = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
+      fillFormFields(doc, report, 'flatten');
+      // A failed lock can leave the fields half done, so start again from the original
+      // and make the fields read-only instead. They still can't be changed.
+      if (report.flattenFailed){
+        doc = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
+        report.failed = []; report.unlockable = [];
+        fillFormFields(doc, report, 'readonly');
+      }
 
       const docPages = doc.getPages();
       const fontCache = {}, imageCache = {};
@@ -1483,7 +1567,8 @@
         }
       }
 
-      const outBytes = await doc.save();
+      // Field looks were already redrawn above, one at a time, so one bad field can't stop the save.
+      const outBytes = await doc.save({ updateFieldAppearances: false });
       const blob = new Blob([outBytes], { type: 'application/pdf' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -1494,8 +1579,10 @@
       dirty = false;
 
       const notes = [];
-      if (report.fieldErrors) notes.push(`${report.fieldErrors} field${report.fieldErrors === 1 ? '' : 's'} couldn’t be filled in, so they were left as they were.`);
-      if (report.flattenFailed) notes.push('The fields couldn’t be locked, so they stay editable.');
+      const list = names => names.map(n => '“' + n + '”').join(', ');
+      if (report.failed.length) notes.push(`These fields couldn’t be saved: ${list(report.failed)}.`);
+      if (report.unlockable.length && flattenCheck.checked) notes.push(`These fields were saved but couldn’t be locked: ${list(report.unlockable)}.`);
+      if (report.readOnly) notes.push('The fields couldn’t be merged into the page, so they were set to read-only instead. They still can’t be changed.');
       if (report.badChars) notes.push('Some characters aren’t supported by the PDF fonts and were saved as “?”.');
       exportStatus.textContent = notes.length ? 'Done, with a note: ' + notes.join(' ') : 'Done.';
     } catch (err) {

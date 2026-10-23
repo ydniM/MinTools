@@ -195,6 +195,20 @@ the identical thing, not before.
   appearances aren't painted underneath). On export pdf-lib sets only the fields she
   touched, and auto-sized text fields get the preview's size written in, because pdf-lib's
   own auto size made multi-line text huge.
+- pdf-lib's field setters reject many real forms, so a typed value is never dropped:
+  - Its `setFontSize` throws on a field with no `/DA` (her form's Date box). That once made
+    the whole field be skipped. The size is now optional and the text saves regardless.
+  - Check boxes and radio buttons are written directly (`/V` plus each widget's `/AS`),
+    keyed by export value. A Yes / No / "Yes, with assistance" set is often one check box
+    field with a widget per answer: `check()` would tick the wrong one, and the preview
+    used to tick all three.
+  - Dropdowns whose options have separate codes get the code written directly (pdf-lib
+    would save the label). Anything else a setter rejects is written as a raw value with
+    `NeedAppearances` on, so the reader app draws it.
+  - Appearances are redrawn per field, and `save()` runs with `updateFieldAppearances:
+    false`, because one character the standard font can't draw used to fail the whole save.
+  - If locking (flatten) throws, the save restarts from the original and sets every field
+    read-only instead, since a failed flatten can leave the fields half done.
 - On-screen fonts are Arial, Times New Roman and Courier New (metric matches), and each has
   a measured baseline offset so saved text lands where the preview showed it.
 - Signature and Initials are separate tools. Each is made (draw, type, or image), saved with
