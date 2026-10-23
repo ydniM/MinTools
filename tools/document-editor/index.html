@@ -17,7 +17,7 @@
   @media (min-width:801px){
     main.tool-main > .toolbar{
       position:sticky;top:var(--sticky-top,120px);align-self:start;
-      max-height:calc(100vh - var(--sticky-top,120px) - 16px);overflow-y:auto;
+      max-height:calc(100vh - var(--sticky-top,120px) - 16px);overflow-y:auto;overflow-x:hidden;
       scrollbar-width:thin;scrollbar-color:var(--border-color) transparent;
     }
     main.tool-main > .toolbar::-webkit-scrollbar{width:8px;}
@@ -25,11 +25,19 @@
     main.tool-main > .toolbar::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:var(--radius);}
   }
 
-  .tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;}
-  .tool-grid .mode-btn{padding:8px 10px;gap:8px;}
-  .tool-grid .mode-btn.wide{grid-column:1 / -1;}
-  .mark-row{display:flex;gap:8px;margin-top:10px;}
-  .mark-row .mode-btn{flex:1;justify-content:center;}
+  /* minmax(0,1fr), not 1fr: a plain 1fr column can't shrink below its longest word, which
+     pushed the grid wider than the toolbar and made it scroll sideways. */
+  .tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;}
+  .tool-grid .mode-btn{flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:8px 4px;min-width:0;}
+  .tool-grid .mode-btn.wide{grid-column:1 / -1;flex-direction:row;gap:8px;}
+  .mark-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;}
+  .mark-row .mode-btn{justify-content:center;min-width:0;padding:10px 4px;}
+  #fileSummary{overflow-wrap:anywhere;}
+  .sig-saved{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .sig-saved img{
+    display:block;max-width:100%;max-height:80px;margin:0 auto;
+    background:#fff;border:var(--border-default);border-radius:var(--radius);padding:6px;
+  }
 
   #sigPad{
     display:block;width:100%;height:auto;aspect-ratio:5 / 2;
@@ -37,7 +45,7 @@
     background:#fff;touch-action:none;cursor:crosshair;margin-top:10px;
   }
   #sigPreview{
-    display:none;max-width:100%;max-height:70px;margin:10px auto 0;
+    display:none;max-width:100%;max-height:80px;margin:10px auto 0;
     background:#fff;border:var(--border-default);border-radius:var(--radius);padding:4px;
   }
 
@@ -106,7 +114,7 @@
     <fieldset>
       <legend>Tool</legend>
       <div class="tool-grid" id="toolButtons">
-        <button class="mode-btn active" data-tool="select" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg></span>Select</button>
+        <button class="mode-btn active wide" data-tool="select" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg></span>Select</button>
         <button class="mode-btn" data-tool="text" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5h14M12 5v15"/></svg></span>Text</button>
         <button class="mode-btn" data-tool="date" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Date</button>
         <button class="mode-btn" data-tool="mark" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>Mark</button>
@@ -116,6 +124,7 @@
         <button class="mode-btn" data-tool="box" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1"/></svg></span>Box</button>
         <button class="mode-btn" data-tool="whiteout" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1" stroke-dasharray="3 2"/></svg></span>White out</button>
         <button class="mode-btn" data-tool="signature" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c2-8 4-10 5-6s1 6 3 2 3-6 4-3 2 4 6 1"/><path d="M3 21h18"/></svg></span>Signature</button>
+        <button class="mode-btn" data-tool="initials" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l5 12V6"/><path d="M14 18l3-12 3 12M15 14h4"/></svg></span>Initials</button>
       </div>
       <p class="hint-text" id="toolHint" style="margin-top:10px;">Load a PDF to start.</p>
     </fieldset>
@@ -130,29 +139,43 @@
     </fieldset>
 
     <fieldset id="signatureField" style="display:none;">
-      <legend>Signature</legend>
-      <div class="modes" id="sigModes" style="flex-direction:row;">
-        <button class="mode-btn active" data-sig="draw" style="justify-content:center;">Draw</button>
-        <button class="mode-btn" data-sig="type" style="justify-content:center;">Type</button>
-        <button class="mode-btn" data-sig="image" style="justify-content:center;">Image</button>
-      </div>
-      <div id="sigDrawBox">
-        <canvas id="sigPad" width="500" height="200" aria-label="Signature pad: draw your signature here"></canvas>
-      </div>
-      <div class="field" id="sigTypeBox" style="display:none;margin-top:10px;">
-        <label for="sigTypeInput">Your name</label>
-        <input type="text" id="sigTypeInput" placeholder="Type your name" maxlength="60">
-      </div>
-      <div id="sigImageBox" style="display:none;margin-top:10px;">
+      <legend id="sigLegend">Your signature</legend>
+
+      <div class="sig-saved" id="sigSavedBox" style="display:none;">
+        <img id="sigSavedImg" alt="Your saved signature">
+        <p class="hint-text" id="sigSavedHint">Saved. Click a page to place it.</p>
         <div class="actions">
-          <button class="btn" id="sigImageBtn">Choose signature image</button>
+          <button class="btn" id="sigNewBtn">Make a new one</button>
+          <button class="btn" id="sigDeleteBtn">Delete saved signature</button>
         </div>
-        <input type="file" id="sigImageInput" accept="image/*">
-        <label class="lock-row"><input type="checkbox" id="sigKeyWhite" checked> Make a white background clear</label>
       </div>
-      <img id="sigPreview" alt="Current signature">
-      <div class="actions" style="margin-top:10px;">
-        <button class="btn" id="sigClearBtn" disabled>Clear signature</button>
+
+      <div id="sigMakerBox">
+        <div class="mark-row" id="sigModes">
+          <button class="mode-btn active" data-sig="draw">Draw</button>
+          <button class="mode-btn" data-sig="type">Type</button>
+          <button class="mode-btn" data-sig="image">Image</button>
+        </div>
+        <div id="sigDrawBox">
+          <canvas id="sigPad" width="500" height="200" aria-label="Drawing pad: draw here"></canvas>
+        </div>
+        <div class="field" id="sigTypeBox" style="display:none;margin-top:10px;">
+          <label for="sigTypeInput" id="sigTypeLabel">Your name</label>
+          <input type="text" id="sigTypeInput" placeholder="Type your name" maxlength="60">
+        </div>
+        <div id="sigImageBox" style="display:none;margin-top:10px;">
+          <div class="actions">
+            <button class="btn" id="sigImageBtn">Choose an image</button>
+          </div>
+          <input type="file" id="sigImageInput" accept="image/*">
+          <label class="lock-row"><input type="checkbox" id="sigKeyWhite" checked> Make a white background clear</label>
+        </div>
+        <img id="sigPreview" alt="Preview">
+        <div class="actions" style="margin-top:10px;">
+          <button class="btn primary" id="sigSaveBtn" disabled>Save signature</button>
+          <button class="btn" id="sigClearBtn" disabled>Clear</button>
+          <button class="btn" id="sigCancelBtn" style="display:none;">Keep the saved one</button>
+        </div>
       </div>
     </fieldset>
 
@@ -265,7 +288,8 @@
     line:      { hint: 'Drag to draw a straight line. Good for striking text out.', size: 2, color: '#000000', sizeLabel: 'Line width', min: 1, max: 20 },
     box:       { hint: 'Drag to draw a box outline.', size: 2, color: '#FF38BF', sizeLabel: 'Line width', min: 1, max: 20 },
     whiteout:  { hint: 'Drag over anything you want to cover with white.' },
-    signature: { hint: 'Make your signature below, then click a page to place it.', color: '#0A1A5C' }
+    signature: { hint: 'Make your signature below and save it. After that, click a page to place it.', color: '#0A1A5C' },
+    initials:  { hint: 'Make your initials below and save it. After that, click a page to place them.', color: '#0A1A5C' }
   };
 
   let originalBytes = null, originalName = '';
@@ -281,7 +305,8 @@
   let nextId = 1;
   let zoom = 1;
   let dirty = false;
-  let signature = null; // { src, w, h }
+  // Saved signature and initials, each { src, w, h } or null. Kept in localStorage.
+  const savedMarks = { signature: null, initials: null };
 
   Haven.warnBeforeUnload(() => dirty);
 
@@ -330,11 +355,11 @@
     const info = TOOL_INFO[name];
     toolHint.textContent = info.hint;
     markField.style.display = name === 'mark' ? 'block' : 'none';
-    signatureField.style.display = name === 'signature' ? 'block' : 'none';
+    signatureField.style.display = (name === 'signature' || name === 'initials') ? 'block' : 'none';
     pagesEl.classList.toggle('tool-select', name === 'select');
     pagesEl.classList.toggle('tool-draw', ['draw','highlight','line','box','whiteout'].includes(name));
     if (name !== 'select') select(null);
-    if (name === 'signature') updateSignatureUi();
+    if (name === 'signature' || name === 'initials') openSignaturePanel(name);
     syncStyleControls();
   }
   toolButtons.forEach(b => b.addEventListener('click', () => setTool(b.dataset.tool)));
@@ -362,7 +387,9 @@
       size = obj.size; color = obj.color; font = obj.font;
     } else {
       info = infoFor(kind);
-      size = info && info.size; color = info && info.color; font = TOOL_INFO.text.fontName || 'Helvetica';
+      size = info && info.size; color = info && info.color;
+      // Ink color only applies while drawing or typing a new signature, not to a saved one.
+      if ((kind === 'signature' || kind === 'initials') && savedMarks[kind] && !makingNew) info = null; font = TOOL_INFO.text.fontName || 'Helvetica';
     }
     const hasSize = !!(info && info.min && size != null && !(obj && obj.type === 'image'));
     const hasColor = !!(info && info.color && color && !(obj && obj.type === 'image'));
@@ -467,7 +494,7 @@
       el.textContent = obj.text;
     } else if (obj.type === 'image'){
       const img = document.createElement('img');
-      img.src = obj.src; img.alt = 'Signature';
+      img.src = obj.src; img.alt = obj.label === 'initials' ? 'Initials' : 'Signature';
       img.draggable = false;
       el.appendChild(img);
     } else {
@@ -649,11 +676,14 @@
       return obj;
     }
 
-    if (tool === 'signature'){
-      if (!signature){ toolHint.textContent = 'Make a signature below first, then click a page to place it.'; return; }
-      const w = Math.min(160, W * 0.6);
-      const h = w * signature.h / signature.w;
-      const obj = addObject({ type: 'image', page: pageIndex, src: signature.src,
+    if (tool === 'signature' || tool === 'initials'){
+      const mark = savedMarks[tool];
+      if (!mark){ toolHint.textContent = TOOL_INFO[tool].hint; return; }
+      // Signatures start 160pt wide; initials start 28pt tall, about the size of a form's initials box.
+      let w, h;
+      if (tool === 'signature'){ w = Math.min(160, W * 0.6); h = w * mark.h / mark.w; }
+      else { h = 28; w = h * mark.w / mark.h; if (w > 90){ w = 90; h = w * mark.h / mark.w; } }
+      const obj = addObject({ type: 'image', page: pageIndex, src: mark.src, label: tool,
         x: clamp(pt.x - w / 2, 0, W - w), y: clamp(pt.y - h / 2, 0, H - h), w, h });
       setTool('select');
       select(obj.id);
@@ -829,49 +859,129 @@
     }
   });
 
-  // ---------- signature maker ----------
+  // ---------- signature and initials ----------
+  // Both work the same way: make one by drawing, typing, or choosing an image, save it,
+  // and it stays saved (in this browser) until it's deleted or replaced.
   const sigPad = $('sigPad'), sctx = sigPad.getContext('2d');
   const sigModeButtons = document.querySelectorAll('#sigModes .mode-btn');
+  const sigLegend = $('sigLegend');
+  const sigSavedBox = $('sigSavedBox'), sigSavedImg = $('sigSavedImg'), sigSavedHint = $('sigSavedHint');
+  const sigNewBtn = $('sigNewBtn'), sigDeleteBtn = $('sigDeleteBtn');
+  const sigMakerBox = $('sigMakerBox');
   const sigDrawBox = $('sigDrawBox'), sigTypeBox = $('sigTypeBox'), sigImageBox = $('sigImageBox');
-  const sigTypeInput = $('sigTypeInput'), sigImageBtn = $('sigImageBtn'), sigImageInput = $('sigImageInput');
-  const sigKeyWhite = $('sigKeyWhite'), sigPreview = $('sigPreview'), sigClearBtn = $('sigClearBtn');
+  const sigTypeLabel = $('sigTypeLabel'), sigTypeInput = $('sigTypeInput');
+  const sigImageBtn = $('sigImageBtn'), sigImageInput = $('sigImageInput'), sigKeyWhite = $('sigKeyWhite');
+  const sigPreview = $('sigPreview'), sigSaveBtn = $('sigSaveBtn'), sigClearBtn = $('sigClearBtn'), sigCancelBtn = $('sigCancelBtn');
+  const STORE_KEYS = { signature: 'mmt-document-edit-signature', initials: 'mmt-document-edit-initials' };
+  const WORDS = { signature: { the: 'signature', name: 'Your name', ph: 'Type your name', max: 60 },
+                  initials:  { the: 'initials',  name: 'Your initials', ph: 'Type your initials', max: 6 } };
+  let sigKind = 'signature';
   let sigMode = 'draw';
   let sigImage = null;
-  const SIG_KEY = 'mmt-document-edit-signature';
+  let draft = null;       // the one being made, { src, w, h }
+  let makingNew = false;  // true while replacing a saved one
+  let padHasInk = false;
 
-  try {
-    const saved = JSON.parse(localStorage.getItem(SIG_KEY) || 'null');
-    if (saved && saved.src) signature = saved;
-  } catch (err) { /* Storage can be unavailable; the signature just won't be remembered. */ }
-
-  function saveSignature(){
+  Object.keys(STORE_KEYS).forEach(kind => {
     try {
-      if (signature) localStorage.setItem(SIG_KEY, JSON.stringify(signature));
-      else localStorage.removeItem(SIG_KEY);
-    } catch (err) { /* See above. */ }
+      const saved = JSON.parse(localStorage.getItem(STORE_KEYS[kind]) || 'null');
+      if (saved && saved.src) savedMarks[kind] = saved;
+    } catch (err) { /* Storage can be unavailable. Nothing is remembered then. */ }
+  });
+
+  function storeMark(kind){
+    try {
+      if (savedMarks[kind]) localStorage.setItem(STORE_KEYS[kind], JSON.stringify(savedMarks[kind]));
+      else localStorage.removeItem(STORE_KEYS[kind]);
+      return true;
+    } catch (err) {
+      console.error(err);
+      return false;
+    }
+  }
+
+  function resetMaker(){
+    sctx.clearRect(0, 0, sigPad.width, sigPad.height);
+    padHasInk = false;
+    sigTypeInput.value = '';
+    sigImage = null;
+    draft = null;
+  }
+
+  function openSignaturePanel(kind){
+    if (kind !== sigKind){ resetMaker(); makingNew = false; }
+    sigKind = kind;
+    const words = WORDS[kind];
+    sigLegend.textContent = 'Your ' + words.the;
+    sigTypeLabel.textContent = words.name;
+    sigTypeInput.placeholder = words.ph;
+    sigTypeInput.maxLength = words.max;
+    sigSaveBtn.textContent = 'Save ' + words.the;
+    sigDeleteBtn.textContent = 'Delete saved ' + words.the;
+    sigPad.setAttribute('aria-label', 'Drawing pad: draw your ' + words.the + ' here');
+    updateSignatureUi();
   }
 
   function updateSignatureUi(){
+    const saved = savedMarks[sigKind];
+    const words = WORDS[sigKind];
+    const showMaker = !saved || makingNew;
+    sigSavedBox.style.display = showMaker ? 'none' : 'flex';
+    sigMakerBox.style.display = showMaker ? 'block' : 'none';
+    if (saved){
+      sigSavedImg.src = saved.src;
+      sigSavedImg.alt = 'Your saved ' + words.the;
+    }
+    sigSavedHint.textContent = sigKind === 'initials'
+      ? 'Saved. Click a page to place your initials.'
+      : 'Saved. Click a page to place your signature.';
     sigDrawBox.style.display = sigMode === 'draw' ? 'block' : 'none';
     sigTypeBox.style.display = sigMode === 'type' ? 'flex' : 'none';
     sigImageBox.style.display = sigMode === 'image' ? 'block' : 'none';
-    // The pad itself shows the drawing, so the preview is only for typed and image ones.
-    const showPreview = signature && (sigMode !== 'draw' || !padHasInk);
-    sigPreview.style.display = showPreview ? 'block' : 'none';
-    if (signature) sigPreview.src = signature.src;
-    sigClearBtn.disabled = !signature && !padHasInk && !sigTypeInput.value;
-    toolHint.textContent = signature
-      ? 'Click a page to place your signature. You can move and resize it afterward.'
-      : TOOL_INFO.signature.hint;
+    // The pad already shows a drawing, so the preview is for typed and image ones.
+    sigPreview.style.display = draft && sigMode !== 'draw' ? 'block' : 'none';
+    if (draft) sigPreview.src = draft.src;
+    sigSaveBtn.disabled = !draft;
+    sigClearBtn.disabled = !draft && !padHasInk && !sigTypeInput.value;
+    sigCancelBtn.style.display = saved && makingNew ? 'block' : 'none';
+    if (tool === sigKind){
+      toolHint.textContent = showMaker ? TOOL_INFO[sigKind].hint
+        : 'Click a page to place it. You can move and resize it afterward.';
+    }
+    syncStyleControls();
   }
 
   sigModeButtons.forEach(b => b.addEventListener('click', () => {
     sigModeButtons.forEach(x => x.classList.toggle('active', x === b));
     sigMode = b.dataset.sig;
+    // Each way of making one starts fresh, so a half-drawn pad can't be saved by accident.
+    resetMaker();
     updateSignatureUi();
   }));
 
-  // Crops a canvas to its inked pixels and returns a transparent PNG.
+  sigNewBtn.addEventListener('click', () => { makingNew = true; resetMaker(); updateSignatureUi(); });
+  sigCancelBtn.addEventListener('click', () => { makingNew = false; resetMaker(); updateSignatureUi(); });
+  sigDeleteBtn.addEventListener('click', () => {
+    if (!confirm('Delete your saved ' + WORDS[sigKind].the + '? Anything already placed on this PDF stays.')) return;
+    savedMarks[sigKind] = null;
+    storeMark(sigKind);
+    makingNew = false;
+    resetMaker();
+    updateSignatureUi();
+  });
+  sigSaveBtn.addEventListener('click', () => {
+    if (!draft) return;
+    savedMarks[sigKind] = draft;
+    const ok = storeMark(sigKind);
+    makingNew = false;
+    resetMaker();
+    updateSignatureUi();
+    if (!ok) toolHint.textContent = 'Ready to place, but this browser wouldn’t remember it for next time.';
+  });
+  sigClearBtn.addEventListener('click', () => { resetMaker(); updateSignatureUi(); });
+
+  // Crops a canvas to its inked pixels and returns a transparent PNG no wider than 800px,
+  // which keeps saved ones small in storage while staying sharp when printed.
   function trimToSignature(canvas){
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
@@ -889,25 +999,26 @@
     const pad = 4;
     x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
     x1 = Math.min(width - 1, x1 + pad); y1 = Math.min(height - 1, y1 + pad);
+    const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+    const k = Math.min(1, 800 / cw);
     const out = document.createElement('canvas');
-    out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
-    out.getContext('2d').drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+    out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
+    out.getContext('2d').drawImage(canvas, x0, y0, cw, ch, 0, 0, out.width, out.height);
     return { src: out.toDataURL('image/png'), w: out.width, h: out.height };
   }
 
-  let padHasInk = false;
   let padDrawing = false;
   function padPoint(e){
     const r = sigPad.getBoundingClientRect();
     return { x: (e.clientX - r.left) * sigPad.width / r.width, y: (e.clientY - r.top) * sigPad.height / r.height };
   }
   sigPad.addEventListener('pointerdown', e => {
-    if (!padHasInk) sctx.clearRect(0, 0, sigPad.width, sigPad.height);
     padDrawing = true;
     sigPad.setPointerCapture(e.pointerId);
     const q = padPoint(e);
-    sctx.strokeStyle = TOOL_INFO.signature.color;
-    sctx.lineWidth = 4; sctx.lineCap = 'round'; sctx.lineJoin = 'round';
+    sctx.strokeStyle = TOOL_INFO[sigKind].color;
+    sctx.lineWidth = sigKind === 'initials' ? 6 : 4;
+    sctx.lineCap = 'round'; sctx.lineJoin = 'round';
     sctx.beginPath(); sctx.moveTo(q.x, q.y); sctx.lineTo(q.x + 0.1, q.y); sctx.stroke();
     padHasInk = true;
   });
@@ -919,16 +1030,15 @@
   const endPad = () => {
     if (!padDrawing) return;
     padDrawing = false;
-    signature = trimToSignature(sigPad);
-    saveSignature();
+    draft = trimToSignature(sigPad);
     updateSignatureUi();
   };
   sigPad.addEventListener('pointerup', endPad);
   sigPad.addEventListener('pointercancel', endPad);
 
-  sigTypeInput.addEventListener('input', () => {
+  function makeTypedSignature(){
     const text = sigTypeInput.value.trim();
-    if (!text){ signature = null; saveSignature(); updateSignatureUi(); return; }
+    if (!text){ draft = null; updateSignatureUi(); return; }
     const c = document.createElement('canvas');
     const fontSize = 96;
     const font = `${fontSize}px "Segoe Script", "Lucida Handwriting", "Brush Script MT", cursive`;
@@ -938,13 +1048,13 @@
     c.height = Math.ceil(fontSize * 1.8);
     const ctx = c.getContext('2d');
     ctx.font = font;
-    ctx.fillStyle = TOOL_INFO.signature.color;
+    ctx.fillStyle = TOOL_INFO[sigKind].color;
     ctx.textBaseline = 'middle';
     ctx.fillText(text, fontSize / 2, c.height / 2);
-    signature = trimToSignature(c);
-    saveSignature();
+    draft = trimToSignature(c);
     updateSignatureUi();
-  });
+  }
+  sigTypeInput.addEventListener('input', makeTypedSignature);
 
   sigImageBtn.addEventListener('click', () => sigImageInput.click());
   sigImageInput.addEventListener('change', () => {
@@ -960,7 +1070,7 @@
   sigKeyWhite.addEventListener('change', () => { if (sigImage) makeImageSignature(); });
 
   function makeImageSignature(){
-    const maxSide = 1200;
+    const maxSide = 1600;
     const k = Math.min(1, maxSide / Math.max(sigImage.naturalWidth, sigImage.naturalHeight));
     const c = document.createElement('canvas');
     c.width = Math.round(sigImage.naturalWidth * k); c.height = Math.round(sigImage.naturalHeight * k);
@@ -977,20 +1087,15 @@
       }
       ctx.putImageData(id, 0, 0);
     }
-    signature = trimToSignature(c);
-    if (!signature) alert('That image looks blank once the white background is cleared. Try unticking “Make a white background clear.”');
-    saveSignature();
+    draft = trimToSignature(c);
+    if (!draft) alert('That image looks blank once the white background is cleared. Try unticking “Make a white background clear.”');
     updateSignatureUi();
   }
 
-  sigClearBtn.addEventListener('click', () => {
-    sctx.clearRect(0, 0, sigPad.width, sigPad.height);
-    padHasInk = false;
-    sigTypeInput.value = '';
-    sigImage = null;
-    signature = null;
-    saveSignature();
-    updateSignatureUi();
+  // Changing the ink color redraws a typed one right away. A drawing keeps the color
+  // it was drawn in, and new strokes use the new color.
+  colorInput.addEventListener('input', () => {
+    if ((tool === 'signature' || tool === 'initials') && sigMode === 'type' && sigTypeInput.value) makeTypedSignature();
   });
 
   // ---------- form fields ----------

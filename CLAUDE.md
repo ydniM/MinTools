@@ -197,4 +197,8 @@ the identical thing, not before.
   own auto size made multi-line text huge.
 - On-screen fonts are Arial, Times New Roman and Courier New (metric matches), and each has
   a measured baseline offset so saved text lands where the preview showed it.
-- The last signature is kept in localStorage so it's ready next time.
+- Signature and Initials are separate tools. Each is made (draw, type, or image), saved with
+  an explicit Save button, and kept in localStorage until she deletes or replaces it, so she
+  only makes it once. Saved images are capped at 800px wide to stay small in storage.
+- The tool grid uses `minmax(0,1fr)` columns with the icon above the label. Plain `1fr`
+  couldn't shrink below "Highlight", which made the sticky toolbar scroll sideways and clip.
