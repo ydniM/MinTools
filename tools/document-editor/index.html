@@ -12,19 +12,6 @@
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="stylesheet" href="../../shell.css?v=15">
 <style>
-  /* The pages scroll past a long toolbar, so on desktop the toolbar stays in view.
-     --sticky-top is set from the header's real height in the script below. */
-  @media (min-width:801px){
-    main.tool-main > .toolbar{
-      position:sticky;top:var(--sticky-top,120px);align-self:start;
-      max-height:calc(100vh - var(--sticky-top,120px) - 16px);overflow-y:auto;overflow-x:hidden;
-      scrollbar-width:thin;scrollbar-color:var(--border-color) transparent;
-    }
-    main.tool-main > .toolbar::-webkit-scrollbar{width:8px;}
-    main.tool-main > .toolbar::-webkit-scrollbar-track{background:transparent;}
-    main.tool-main > .toolbar::-webkit-scrollbar-thumb{background:var(--border-color);border-radius:var(--radius);}
-  }
-
   /* minmax(0,1fr), not 1fr: a plain 1fr column can't shrink below its longest word, which
      pushed the grid wider than the toolbar and made it scroll sideways. */
   .tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;}
@@ -309,14 +296,6 @@
   const savedMarks = { signature: null, initials: null };
 
   Haven.warnBeforeUnload(() => dirty);
-
-  // ---------- sticky toolbar offset ----------
-  function updateStickyTop(){
-    const h = document.getElementById('shell-header').getBoundingClientRect().height;
-    document.documentElement.style.setProperty('--sticky-top', Math.round(h + 28) + 'px');
-  }
-  updateStickyTop();
-  window.addEventListener('resize', updateStickyTop);
 
   // ---------- history (undo/redo over the added objects) ----------
   let history = [], historyIndex = -1;

@@ -201,4 +201,6 @@ the identical thing, not before.
   an explicit Save button, and kept in localStorage until she deletes or replaces it, so she
   only makes it once. Saved images are capped at 800px wide to stay small in storage.
 - The tool grid uses `minmax(0,1fr)` columns with the icon above the label. Plain `1fr`
-  couldn't shrink below "Highlight", which made the sticky toolbar scroll sideways and clip.
+  couldn't shrink below "Highlight", which made the toolbar scroll sideways and clip.
+- Its toolbar was briefly sticky with its own scrollbar. Mindy rejected that: no tool's
+  toolbar scrolls by itself, so it's a normal toolbar like every other tool's.
