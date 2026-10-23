@@ -202,5 +202,10 @@ the identical thing, not before.
   only makes it once. Saved images are capped at 800px wide to stay small in storage.
 - The tool grid uses `minmax(0,1fr)` columns with the icon above the label. Plain `1fr`
   couldn't shrink below "Highlight", which made the toolbar scroll sideways and clip.
+- Shows one page at a time with a page bar (arrows and "Page 3 of 10"), not a long
+  scrolling stack, so the tools stay in view. At 100% zoom a page fits the panel's width
+  and the window's height. Page Up/Down flip pages, and so do the left/right arrows when
+  nothing is selected. Undo and redo jump to the page they changed. The shown page and
+  its neighbors are rendered, so flipping is instant.
 - Its toolbar was briefly sticky with its own scrollbar. Mindy rejected that: no tool's
   toolbar scrolls by itself, so it's a normal toolbar like every other tool's.

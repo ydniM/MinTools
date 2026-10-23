@@ -36,14 +36,17 @@
     background:#fff;border:var(--border-default);border-radius:var(--radius);padding:4px;
   }
 
-  #pages{display:none;width:100%;overflow-x:auto;flex-direction:column;align-items:center;gap:20px;padding:4px 4px 8px;}
+  #pages{display:none;width:100%;overflow-x:auto;flex-direction:column;align-items:center;padding:4px 4px 8px;}
+  /* Page bar: hidden until a PDF is loaded, like everything else in the preview area. */
+  .page-nav{display:none;width:100%;align-items:center;justify-content:center;gap:12px;}
+  .page-nav.active{display:flex;}
+  .page-nav .btn{padding:8px 14px;display:flex;align-items:center;}
+  .page-nav .shape-icon{width:16px;height:16px;}
+  .page-nav .page-count{font-family:var(--font-mono);font-size:var(--font-size-small);min-width:9ch;text-align:center;font-weight:600;}
   #pages.active{display:flex;}
   .pdf-page{position:relative;flex-shrink:0;background:#fff;box-shadow:var(--shadow-pop);border:var(--border-default);box-sizing:content-box;}
   .pdf-page canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;}
-  .pdf-page .page-label{
-    position:absolute;top:-2px;left:-2px;transform:translateY(-100%);
-    font-family:var(--font-mono);font-size:0.75rem;color:var(--text-color);
-  }
+
   .page-layer{position:absolute;inset:0;cursor:crosshair;touch-action:none;}
   #pages.tool-select .page-layer{cursor:default;}
 
@@ -219,6 +222,11 @@
       <div class="hint">Or click to choose a file.</div>
       <input type="file" id="fileInput" accept="application/pdf">
     </div>
+    <div class="page-nav" id="pageNav">
+      <button class="btn" id="prevPageBtn" disabled title="Previous page (Page Up)" aria-label="Previous page"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span></button>
+      <span class="page-count" id="pageCount" aria-live="polite">Page 1 of 1</span>
+      <button class="btn" id="nextPageBtn" disabled title="Next page (Page Down)" aria-label="Next page"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></button>
+    </div>
     <div id="pages"></div>
   </section>
 </main>
@@ -308,10 +316,17 @@
     updateEditButtons();
   }
   function restore(i){
+    const before = new Map(objects.map(o => [o.id, JSON.stringify(o)]));
     historyIndex = i;
     objects = JSON.parse(history[i]);
+    // Undo or redo may change something on another page, so show that page.
+    const after = new Map(objects.map(o => [o.id, JSON.stringify(o)]));
+    let changedPage = null;
+    for (const [id, json] of after) if (before.get(id) !== json){ changedPage = JSON.parse(json).page; break; }
+    if (changedPage === null) for (const [id, json] of before) if (!after.has(id)){ changedPage = JSON.parse(json).page; break; }
     selectedId = null; editingId = null;
     renderAllObjects();
+    if (changedPage !== null && changedPage !== currentPage) showPage(changedPage);
     dirty = true;
     updateEditButtons();
   }
@@ -824,6 +839,13 @@
     if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){ e.preventDefault(); redoBtn.click(); return; }
     const obj = selectedObj();
     if (e.key === 'Escape'){ if (obj) select(null); else setTool('select'); return; }
+    if (e.key === 'PageDown'){ e.preventDefault(); showPage(currentPage + 1); return; }
+    if (e.key === 'PageUp'){ e.preventDefault(); showPage(currentPage - 1); return; }
+    // With nothing selected, the left and right arrows flip pages. With something
+    // selected, the arrows nudge it instead.
+    if (!obj && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){
+      e.preventDefault(); showPage(currentPage + (e.key === 'ArrowRight' ? 1 : -1)); return;
+    }
     if (!obj) return;
     if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); deleteSelected(); return; }
     if (e.key === 'Enter' && obj.type === 'text'){ e.preventDefault(); startEditing(obj); return; }
@@ -1187,9 +1209,9 @@
 
   // ---------- page rendering ----------
   let renderQueue = Promise.resolve();
-  const observer = new IntersectionObserver(entries => {
-    entries.forEach(en => { if (en.isIntersecting) queueRender(+en.target.dataset.index); });
-  }, { rootMargin: '800px 0px' });
+  let currentPage = 0;
+  const pageNav = $('pageNav'), pageCount = $('pageCount');
+  const prevPageBtn = $('prevPageBtn'), nextPageBtn = $('nextPageBtn');
 
   function queueRender(i){
     const p = pages[i];
@@ -1213,18 +1235,38 @@
         console.error(err);
       } finally {
         p.pending = false;
-        if (p.renderedScale !== p.scale && isNearView(p.el)) queueRender(i);
+        if (p.renderedScale !== p.scale && isNearView(i)) queueRender(i);
       }
     });
   }
-  function isNearView(el){
-    const r = el.getBoundingClientRect();
-    return r.bottom > -800 && r.top < window.innerHeight + 800;
-  }
+  // The shown page, plus the ones on either side so flipping to them is instant.
+  function isNearView(i){ return Math.abs(i - currentPage) <= 1; }
 
+  function showPage(i){
+    if (!pages.length) return;
+    i = clamp(i, 0, pages.length - 1);
+    if (editingId) finishEditing();
+    if (i !== currentPage) select(null);
+    currentPage = i;
+    pages.forEach((p, j) => { p.el.hidden = j !== i; });
+    pageCount.textContent = `Page ${i + 1} of ${pages.length}`;
+    prevPageBtn.disabled = i === 0;
+    nextPageBtn.disabled = i === pages.length - 1;
+    // A page that was hidden had no size to measure its text boxes by.
+    objects.filter(o => o.page === i && o.type === 'text').forEach(measureText);
+    [i, i + 1, i - 1].forEach(j => { if (pages[j]) queueRender(j); });
+  }
+  prevPageBtn.addEventListener('click', () => showPage(currentPage - 1));
+  nextPageBtn.addEventListener('click', () => showPage(currentPage + 1));
+
+  // At 100% zoom a page fits inside both the panel's width and the window's height,
+  // so the whole page shows without scrolling the tools away.
   function fitScale(p){
-    const avail = Math.max(200, pagesEl.clientWidth - 16);
-    return Math.min(avail / p.vp1.width, 1.5) * zoom;
+    const availW = Math.max(200, pagesEl.clientWidth - 16);
+    const header = document.getElementById('shell-header').getBoundingClientRect().height;
+    // Header, the gap under it, the panel's padding, the page bar, and a little room below.
+    const availH = Math.max(300, window.innerHeight - header - 28 - 40 - pageNav.offsetHeight - 28 - 24);
+    return Math.min(availW / p.vp1.width, availH / p.vp1.height, 1.5) * zoom;
   }
 
   function layoutPages(){
@@ -1234,9 +1276,9 @@
       p.el.style.height = (p.vp1.height * p.scale) + 'px';
       buildFieldEls(p);
       renderPageObjects(i);
-      if (isNearView(p.el)) queueRender(i);
+      if (isNearView(i)) queueRender(i);
     });
-    objects.filter(o => o.type === 'text').forEach(measureText);
+    objects.filter(o => o.type === 'text' && o.page === currentPage).forEach(measureText);
   }
 
   let zoomTimer = null;
@@ -1275,8 +1317,8 @@
       pdfDoc = doc;
       originalBytes = bytes;
       originalName = file.name;
-      observer.disconnect();
       pagesEl.innerHTML = '';
+      currentPage = 0;
       pages = []; objects = []; fields = {}; fieldCount = 0;
       selectedId = null; editingId = null; nextId = 1;
       history = []; historyIndex = -1;
@@ -1284,6 +1326,7 @@
 
       dropzone.style.display = 'none';
       pagesEl.classList.add('active');
+      pageNav.classList.add('active');
       chooseNewBtn.style.display = 'inline-flex';
 
       for (let i = 0; i < doc.numPages; i++){
@@ -1292,12 +1335,10 @@
         const el = document.createElement('div');
         el.className = 'pdf-page';
         el.dataset.index = i;
-        const label = document.createElement('div');
-        label.className = 'page-label';
-        label.textContent = 'Page ' + (i + 1);
+        el.hidden = i !== 0;
         const layer = document.createElement('div');
         layer.className = 'page-layer';
-        el.append(label, layer);
+        el.append(layer);
         pagesEl.appendChild(el);
         const p = { el, layer, canvas: null, vp1, scale: 1, renderedScale: 0, widgets: [], pending: false };
         pages.push(p);
@@ -1305,7 +1346,7 @@
         await readFields(p, page, i);
       }
       layoutPages();
-      pages.forEach(p => observer.observe(p.el));
+      showPage(0);
 
       const n = doc.numPages;
       fileSummary.textContent = `${file.name} — ${n} page${n === 1 ? '' : 's'}`;
