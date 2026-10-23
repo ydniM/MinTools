@@ -136,10 +136,11 @@ window.Haven = (function () {
 
     { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
     { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
-    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'lemon', category: 'document' },
-    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'mint', category: 'document' },
-    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'sky', category: 'document' },
-    { id: 'document-watermark', name: 'Document Watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', tint: 'purple', category: 'document' }
+    { id: 'document-editor',   name: 'Document Edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor', tint: 'lemon', category: 'document' },
+    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'mint', category: 'document' },
+    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'sky', category: 'document' },
+    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'purple', category: 'document' },
+    { id: 'document-watermark', name: 'Document Watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', tint: 'pink', category: 'document' }
   ];
 
   // Homepage category order and labels.

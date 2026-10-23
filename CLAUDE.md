@@ -1,6 +1,6 @@
 # Mindy's Media Tools: project context
 
-A static site of free, browser-only media tools: 30 tools in four categories. Nothing is
+A static site of free, browser-only media tools: 31 tools in four categories. Nothing is
 ever uploaded anywhere. Every tool runs entirely in the browser tab. Keep that promise true
 through any change.
 
@@ -8,7 +8,7 @@ through any change.
 - **Audio (4):** Convert, Edit (`audio-editor`), Merge, Speed
 - **Video (12):** Adjust, Compress, Extract (`extract-frame`), GIF (`video-to-gif`), Merge,
   Speed, Strip (audio out), Subtitles, Transform, Trim, Volume, Watermark
-- **Document (6):** Compress, Convert, Merge, OCR, Organize, Watermark
+- **Document (7):** Compress, Convert, Edit (`document-editor`), Merge, OCR, Organize, Watermark
 
 The site was called "loopback," then "Haven" / "Haven Toolbox." That is why the JS namespace
 is `window.Haven`. The old name is internal only. Don't rename it.
@@ -104,7 +104,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=15`, `shell.js?v=15`.
+  content changes. Currently `shell.css?v=15`, `shell.js?v=16`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Batch tools** (13 of them) share one pattern: a `.file-list` with `data-id` rows, a
@@ -178,3 +178,23 @@ the identical thing, not before.
 - Document Compress turns pages into pictures, so text is no longer selectable.
 - Image Metadata reads and strips JPEG only.
 - Video Merge falls back to WebM if an MP4 export comes out without a video track.
+- Document Edit writes text with the standard PDF fonts (Helvetica, Times, Courier), which
+  only cover Western European characters; anything else saves as "?" and the status says
+  so. Fillable fields work for normal (AcroForm) PDFs, not XFA forms.
+
+## Document Edit notes
+
+- Fills form fields, and adds text, today's date, marks, freehand ink, highlights, lines,
+  boxes, white out, and a signature (drawn, typed, or from an image). Everything stays
+  movable and resizable until download.
+- Added objects are stored in scale-1 pdf.js viewport points (y down). Export maps them
+  with `viewport.convertToPdfPoint`, which handles page rotation and crop offsets; text and
+  images get their rotation from the mapped direction of screen "right". Tested on a
+  90-degree rotated page.
+- Fields are real HTML inputs over the page (pdf.js renders with `ENABLE_FORMS`, so field
+  appearances aren't painted underneath). On export pdf-lib sets only the fields she
+  touched, and auto-sized text fields get the preview's size written in, because pdf-lib's
+  own auto size made multi-line text huge.
+- On-screen fonts are Arial, Times New Roman and Courier New (metric matches), and each has
+  a measured baseline offset so saved text lands where the preview showed it.
+- The last signature is kept in localStorage so it's ready next time.
