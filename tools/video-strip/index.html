@@ -260,9 +260,40 @@
   // finishes in seconds regardless of clip length, independent of any
   // file's own duration. Shared by both the single "Extract & download"
   // button and the batch "Download all" loop below.
+  // decodeAudioData resamples to its context's rate, and a default context runs at
+  // the sound card's rate (often 44.1 kHz), which quietly turned 48 kHz recordings
+  // into 44.1 kHz files. So the context is opened at the file's own rate: read from
+  // the MP4 audio entry when there is one, otherwise 48 kHz, the usual rate for video.
+  // Only the moov box is searched (OBS writes it at the end), so the media data can't
+  // produce a false match.
+  function sourceSampleRate(bytes){
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const tag = i => String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+    let pos = 0;
+    while (pos + 8 <= bytes.length){
+      let size = view.getUint32(pos);
+      if (size === 1 && pos + 16 <= bytes.length) size = Number(view.getBigUint64(pos + 8));
+      else if (size === 0) size = bytes.length - pos;
+      if (size < 8) break;
+      if (tag(pos + 4) === 'moov'){
+        const end = Math.min(bytes.length, pos + size);
+        for (let i = pos + 8; i + 30 <= end; i++){
+          if (tag(i) === 'mp4a'){
+            const rate = view.getUint16(i + 28);
+            if (rate >= 8000 && rate <= 96000) return rate;
+          }
+        }
+        break;
+      }
+      pos += size;
+    }
+    return 48000;
+  }
+
   async function extractAudio(file){
     const arrayBuf = await file.arrayBuffer();
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const sampleRate = sourceSampleRate(new Uint8Array(arrayBuf));
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
     const buffer = await audioCtx.decodeAudioData(arrayBuf);
     await audioCtx.close();
     return format === 'mp3' ? encodeMp3(buffer, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(buffer);
@@ -317,7 +348,7 @@
     batchStatus.style.display = failed ? 'block' : 'none';
     downloadAllBtn.disabled = files.length < 2;
     exportBtn.disabled = activeIndex === -1;
-    downloaded = true;
+    if (results.length) downloaded = true;
   });
 })();
 </script>

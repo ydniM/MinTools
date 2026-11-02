@@ -213,7 +213,19 @@
   // a captured copy of the stream instead leaves the element's own audio
   // routing untouched, the same "copy, don't claim" approach
   // recordCanvasFromVideo already uses for plain passthrough elsewhere.
+  //
+  // The seek runs before the audio track is captured, for the same reason as in
+  // recordCanvasFromVideo: a just-loaded video swaps in a fresh audio track as it
+  // seeks, so a track captured earlier is dead, and every file after the first in
+  // "Download all" came out silent.
   async function recordWithGain(video, canvas, ctx, gainValue){
+    const wasMuted = video.muted;
+    video.muted = true;
+    await new Promise(res => {
+      video.addEventListener('seeked', res, { once: true });
+      video.currentTime = 0;
+    });
+
     const mimeType = Haven.pickVideoMimeType();
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const dest = audioCtx.createMediaStreamDestination();
@@ -228,17 +240,14 @@
 
     const outStream = new MediaStream();
     canvas.captureStream(30).getVideoTracks().forEach(t => outStream.addTrack(t));
-    dest.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
+    // Only when there's real audio: an audio track fed by nothing makes the recorder
+    // wait for sound that never comes, and a 6 second clip saved as half a second.
+    if (audioTracks.length) dest.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
 
     const recorder = new MediaRecorder(outStream, { mimeType });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => { recorder.onstop = res; });
-
-    const wasMuted = video.muted;
-    video.muted = true;
-    video.currentTime = 0;
-    await new Promise(res => { video.onseeked = res; });
 
     recorder.start();
     await video.play();

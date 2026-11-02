@@ -274,13 +274,10 @@
 
   // ---------- merge + export ----------
   // No ffmpeg.wasm-scale dependency here either: each clip plays for real
-  // (muted) while its frames are drawn to one shared canvas, scaled to the
+  // (muted) while its frames are drawn to one shared canvas, fitted to the
   // first clip's own dimensions; a separate real-time AudioContext holds
-  // each clip's own decoded audio, scheduled to start at that clip's
-  // cumulative offset on one continuous MediaStreamAudioDestinationNode.
-  // The same "decode once, schedule with start-time offsets" approach
-  // Audio Merge uses, just running in real time (not an OfflineAudioContext)
-  // so it can be combined live with the canvas's video track. Swapping
+  // each clip's own decoded audio, started on one continuous
+  // MediaStreamAudioDestinationNode as that clip's video starts. Swapping
   // which MediaStream feeds a single MediaRecorder mid-recording isn't
   // reliable, which is why audio is scheduled this way instead of trying
   // to hot-swap each clip's own captureStream() audio track.
@@ -288,8 +285,7 @@
   const mp4Candidates = ['video/mp4;codecs=avc1,mp4a', 'video/mp4'];
 
   // Renders every clip to the shared canvas and records it with the given
-  // mimeType, scheduling the pre-decoded audio at the same offsets each
-  // time: pulled out of the export handler so it can be run a second
+  // mimeType, playing the pre-decoded audio alongside: pulled out of the export handler so it can be run a second
   // time (see the MP4 fallback below) without duplicating the render loop.
   async function renderAndRecord(mimeType, outW, outH, schedule){
     const ctx = ensureAudioCtx();
@@ -303,14 +299,15 @@
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => recorder.onstop = res);
 
+    // A silent source stays connected for the whole recording. With nothing playing
+    // (between clips, or through a clip with no audio) the recorded audio otherwise
+    // skipped that time, pulling every later clip's sound early.
+    const silence = ctx.createConstantSource();
+    silence.offset.value = 0;
+    silence.connect(destination);
+    silence.start();
+
     recorder.start();
-    const startCtxTime = ctx.currentTime;
-    schedule.forEach(({ buffer, offset }) => {
-      const source = ctx.createBufferSource();
-      source.buffer = buffer;
-      source.connect(destination);
-      source.start(startCtxTime + offset);
-    });
 
     for (let i = 0; i < clips.length; i++){
       const clip = clips[i];
@@ -319,6 +316,26 @@
       sourceVideo.currentTime = 0;
       await new Promise(res => { sourceVideo.onseeked = res; });
       await sourceVideo.play();
+
+      // Each clip's audio starts on the first frame drawn, from the video's own
+      // position at that moment. Scheduling every clip up front at the summed
+      // durations ignored the time spent loading each clip, so the audio ran
+      // further ahead of the picture with every clip.
+      let source = null;
+      function startAudio(){
+        if (!schedule[i] || source) return;
+        source = ctx.createBufferSource();
+        source.buffer = schedule[i];
+        source.connect(destination);
+        source.start(0, Math.min(sourceVideo.currentTime, schedule[i].duration));
+      }
+
+      // Clips of a different shape are fitted inside the frame with black bars,
+      // not stretched to fill it.
+      const fit = Math.min(outW / clip.width, outH / clip.height);
+      const drawW = clip.width * fit, drawH = clip.height * fit;
+      const drawX = (outW - drawW) / 2, drawY = (outH - drawH) / 2;
+      pctx.fillStyle = '#000';
 
       await new Promise(resolveClip => {
         // Bounded by clip.duration (the same value already shown to the
@@ -335,16 +352,20 @@
             resolveClip();
             return;
           }
-          pctx.drawImage(sourceVideo, 0, 0, outW, outH);
+          pctx.fillRect(0, 0, outW, outH);
+          pctx.drawImage(sourceVideo, drawX, drawY, drawW, drawH);
+          startAudio();
           requestAnimationFrame(tick);
         }
         requestAnimationFrame(tick);
       });
+      if (source) source.stop();
     }
     sourceVideo.pause();
 
     recorder.stop();
     await stopped;
+    silence.stop();
     return new Blob(chunks, { type: mimeType });
   }
 
@@ -390,17 +411,16 @@
       // audio track, or one decodeAudioData can't parse, is skipped rather
       // than aborting the whole merge). Reused across both render attempts
       // below so a fallback re-render doesn't need to re-decode anything.
-      let cursor = 0;
+      // schedule[i] is clip i's decoded audio, or null when it has none.
       const schedule = [];
       for (const clip of clips){
         try {
           const arrayBuf = await clip.file.arrayBuffer();
-          const buffer = await ctx.decodeAudioData(arrayBuf);
-          schedule.push({ buffer, offset: cursor });
+          schedule.push(await ctx.decodeAudioData(arrayBuf));
         } catch (err){
           console.warn('No usable audio in', clip.name, err);
+          schedule.push(null);
         }
-        cursor += clip.duration;
       }
 
       let mimeType = webmCandidates.find(t => MediaRecorder.isTypeSupported(t)) || 'video/webm';

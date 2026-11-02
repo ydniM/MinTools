@@ -81,6 +81,9 @@
   const resultWrap = document.getElementById('resultWrap');
   const resultCanvas = document.getElementById('resultCanvas');
   const rctx = resultCanvas.getContext('2d');
+  const probeCanvas = document.createElement('canvas');
+  probeCanvas.width = probeCanvas.height = 1;
+  const probeCtx = probeCanvas.getContext('2d', { willReadFrequently: true });
 
   const formatFieldset = document.getElementById('formatFieldset');
   const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
@@ -129,7 +132,9 @@
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
 
-    sourceVideo.onloadedmetadata = () => {
+    // Waits for loadeddata, not loadedmetadata: metadata arrives before any frame is
+    // decoded, so there would be nothing to capture yet.
+    sourceVideo.onloadeddata = () => {
       hasVideo = true;
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -140,11 +145,22 @@
     };
   }
 
-  captureBtn.addEventListener('click', () => {
+  captureBtn.addEventListener('click', async () => {
     if (!hasVideo) return;
+    captureBtn.disabled = true;
     resultCanvas.width = sourceVideo.videoWidth;
     resultCanvas.height = sourceVideo.videoHeight;
+    // Right after loading or scrubbing, Chrome sometimes hands drawImage an empty
+    // frame, which saved a fully transparent image. Video frames are always opaque,
+    // so a clear probe pixel means "not ready yet": wait a moment and try again.
+    for (let tries = 0; tries < 40; tries++){
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.drawImage(sourceVideo, 0, 0, 1, 1);
+      if (probeCtx.getImageData(0, 0, 1, 1).data[3] > 0) break;
+      await new Promise(res => setTimeout(res, 50));
+    }
     rctx.drawImage(sourceVideo, 0, 0, resultCanvas.width, resultCanvas.height);
+    captureBtn.disabled = false;
     resultCanvas.setAttribute('aria-label', `Captured frame, ${resultCanvas.width} by ${resultCanvas.height} pixels`);
     hasCapture = true;
     resultWrap.classList.add('active');
