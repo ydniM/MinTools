@@ -29,20 +29,20 @@
     <h1 class="tool-title">Image Redact</h1>
     <fieldset>
       <legend>Effect</legend>
-      <div class="modes" id="effectModes">
+      <div class="modes" id="effectModes" data-remember="effect">
         <button class="mode-btn" data-mode="blur"><span class="swatch blur"></span>Blur</button>
         <button class="mode-btn active" data-mode="pixelate"><span class="swatch pixelate"></span>Pixelate</button>
         <button class="mode-btn" data-mode="blackout"><span class="swatch blackout"></span>Blackout</button>
       </div>
       <div class="field" id="strengthField" style="margin-top:10px;">
         <label>Strength <span id="strengthOut">5</span></label>
-        <input type="range" id="strengthSlider" min="1" max="10" step="1" value="5">
+        <input type="range" id="strengthSlider" data-remember="strength" min="1" max="10" step="1" value="5">
       </div>
     </fieldset>
 
     <fieldset>
       <legend>Shape</legend>
-      <div class="modes" id="shapeModes">
+      <div class="modes" id="shapeModes" data-remember="shape">
         <button class="mode-btn active" data-shape="freehand">
           <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-1 3-8 6-8s2 9 5 9 2-11 5-11"/></svg></span>
           Freehand
@@ -59,7 +59,7 @@
       <p class="hint-text" id="shapeHint" style="display:none;margin-top:8px;">Drag on the image to draw the shape</p>
       <div class="field" id="sizeField" style="margin-top:10px;">
         <label>Brush size <span id="sizeOut">5</span></label>
-        <input type="range" id="sizeSlider" min="1" max="10" step="1" value="5">
+        <input type="range" id="sizeSlider" data-remember="brush-size" min="1" max="10" step="1" value="5">
       </div>
     </fieldset>
 
@@ -540,6 +540,7 @@
   canvas.addEventListener('touchstart', onDown, {passive:false});
   canvas.addEventListener('touchmove', onMove, {passive:false});
   window.addEventListener('touchend', onUp);
+  Haven.rememberSettings('image-redact');
 })();
 </script>
 

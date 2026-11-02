@@ -27,20 +27,20 @@
 
     <fieldset>
       <legend>Direction</legend>
-      <div class="modes" id="directionModes">
+      <div class="modes" id="directionModes" data-remember="direction">
         <button class="mode-btn active" data-dir="pdf-to-img">PDF &rarr; Image</button>
         <button class="mode-btn" data-dir="img-to-pdf">Image &rarr; PDF</button>
       </div>
       <div class="field" id="formatField" style="margin-top:10px;">
         <label>Image format</label>
-        <select id="formatSelect">
+        <select id="formatSelect" data-remember="image-format">
           <option value="image/jpeg">JPG</option>
           <option value="image/png">PNG</option>
         </select>
       </div>
       <div class="field" id="resolutionField" style="margin-top:10px;">
         <label for="resolutionSelect">Resolution</label>
-        <select id="resolutionSelect">
+        <select id="resolutionSelect" data-remember="resolution">
           <option value="72">72 dpi (small)</option>
           <option value="150" selected>150 dpi (screen)</option>
           <option value="300">300 dpi (print)</option>
@@ -50,7 +50,7 @@
       <p class="hint-text" id="matchHint" style="display:none;margin-top:8px;">Each page is saved at the resolution of its largest picture, so a 300 dpi scan stays 300 dpi. Pages without pictures use 150 dpi.</p>
       <div class="field" id="pageSizeField" style="margin-top:10px;">
         <label for="pageSizeSelect">Page size</label>
-        <select id="pageSizeSelect">
+        <select id="pageSizeSelect" data-remember="page-size">
           <option value="fit" selected>Fit to each image</option>
           <option value="letter">Letter</option>
           <option value="a4">A4</option>
@@ -257,7 +257,7 @@
   }
 
   resolutionSelect.addEventListener('change', () => {
-    matchHint.style.display = resolutionSelect.value === 'match' ? 'block' : 'none';
+    matchHint.style.display = direction === 'pdf-to-img' && resolutionSelect.value === 'match' ? 'block' : 'none';
     showMatchedDpis();
   });
 
@@ -619,6 +619,7 @@
       createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
     }
   });
+  Haven.rememberSettings('document-convert');
 })();
 </script>
 

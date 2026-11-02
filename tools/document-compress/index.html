@@ -33,7 +33,7 @@
       <legend>Quality</legend>
       <div class="field">
         <label>Quality <span id="qualityOut">60%</span></label>
-        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="60">
+        <input type="range" id="qualitySlider" data-remember="quality" min="10" max="100" step="5" value="60">
       </div>
       <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file. Every page is turned into a picture, so text in the result can't be selected or searched. The same quality setting applies to every PDF in the list.</p>
     </fieldset>
@@ -315,6 +315,7 @@
     downloadBtn.disabled = activeIndex === -1;
     downloadAllBtn.disabled = files.length < 2;
   });
+  Haven.rememberSettings('document-compress');
 })();
 </script>
 

@@ -33,22 +33,22 @@
 
     <fieldset>
       <legend>Watermark type</legend>
-      <div class="modes" id="wmModes">
+      <div class="modes" id="wmModes" data-remember="type">
         <button class="mode-btn active" data-mode="text">Text</button>
         <button class="mode-btn" data-mode="image">Image</button>
       </div>
 
       <div class="field" id="wmTextField" style="margin-top:10px;">
         <label>Watermark text</label>
-        <input type="text" id="wmTextInput" placeholder="Your text" maxlength="60" disabled>
+        <input type="text" id="wmTextInput" data-remember="text" placeholder="Your text" maxlength="60" disabled>
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
         <label>Font size <span id="wmFontSizeOut">48px</span></label>
-        <input type="range" id="wmFontSizeSlider" min="12" max="200" step="1" value="48" disabled>
+        <input type="range" id="wmFontSizeSlider" data-remember="text-size" min="12" max="200" step="1" value="48" disabled>
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
         <label>Text color</label>
-        <input type="color" id="wmColorInput" value="#ff38bf" disabled>
+        <input type="color" id="wmColorInput" data-remember="text-color" value="#ff38bf" disabled>
       </div>
 
       <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
@@ -61,19 +61,19 @@
       </div>
       <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
         <label>Image size <span id="wmScaleOut">25%</span></label>
-        <input type="range" id="wmScaleSlider" min="5" max="100" step="1" value="25" disabled>
+        <input type="range" id="wmScaleSlider" data-remember="image-size" min="5" max="100" step="1" value="25" disabled>
       </div>
     </fieldset>
 
     <fieldset>
       <legend>Placement</legend>
-      <div class="modes" id="wmLayoutModes">
+      <div class="modes" id="wmLayoutModes" data-remember="placement">
         <button class="mode-btn active" data-layout="single" disabled>Single position</button>
         <button class="mode-btn" data-layout="tiled" disabled>Repeating pattern</button>
       </div>
       <div class="field" id="wmOpacityField" style="margin-top:10px;">
         <label>Opacity <span id="wmOpacityOut">50%</span></label>
-        <input type="range" id="wmOpacitySlider" min="5" max="100" step="1" value="50" disabled>
+        <input type="range" id="wmOpacitySlider" data-remember="opacity" min="5" max="100" step="1" value="50" disabled>
       </div>
 
       <p class="hint-text" id="wmPositionHint" style="margin-top:8px;">Choose where the watermark sits on each page.</p>
@@ -91,11 +91,11 @@
 
       <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
         <label>Angle <span id="wmAngleOut">-30°</span></label>
-        <input type="range" id="wmAngleSlider" min="-90" max="90" step="1" value="-30" disabled>
+        <input type="range" id="wmAngleSlider" data-remember="angle" min="-90" max="90" step="1" value="-30" disabled>
       </div>
       <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
         <label>Spacing <span id="wmSpacingOut">60px</span></label>
-        <input type="range" id="wmSpacingSlider" min="0" max="400" step="5" value="60" disabled>
+        <input type="range" id="wmSpacingSlider" data-remember="spacing" min="0" max="400" step="5" value="60" disabled>
       </div>
     </fieldset>
 
@@ -538,6 +538,7 @@
       downloadBtn.disabled = false;
     }
   });
+  Haven.rememberSettings('document-watermark');
 })();
 </script>
 

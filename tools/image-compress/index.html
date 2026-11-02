@@ -38,7 +38,7 @@
     <div>
       <h2>Format</h2>
       <div class="field" style="margin-top:10px;">
-        <select id="formatSelect">
+        <select id="formatSelect" data-remember="format">
           <option value="image/jpeg">JPEG</option>
           <option value="image/webp">WebP</option>
           <option value="image/png">PNG</option>
@@ -48,20 +48,20 @@
 
     <fieldset>
       <legend>Compress by</legend>
-      <div class="modes" id="compressModes">
+      <div class="modes" id="compressModes" data-remember="compress-by">
         <button class="mode-btn active" data-mode="quality">Quality</button>
         <button class="mode-btn" data-mode="target" id="targetModeBtn">File size</button>
       </div>
       <p class="hint-text" id="pngTargetHint" style="display:none;margin-top:8px;">PNG can’t be compressed to a set file size. Pick JPEG or WebP to use File size.</p>
       <div class="field" id="qualityField" style="margin-top:10px;">
         <label>Quality <span id="qualityOut">75%</span></label>
-        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="75">
+        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="75">
       </div>
       <div class="field" id="targetFields" style="margin-top:10px;">
         <label for="targetInput">Largest file size</label>
         <div class="target-row">
-          <input type="number" id="targetInput" min="1" step="any" value="500" aria-label="Largest file size">
-          <select id="targetUnit" aria-label="File size unit">
+          <input type="number" id="targetInput" data-remember="target-size" min="1" step="any" value="500" aria-label="Largest file size">
+          <select id="targetUnit" data-remember="target-unit" aria-label="File size unit">
             <option value="1024" selected>KB</option>
             <option value="1048576">MB</option>
           </select>
@@ -709,6 +709,7 @@ const PngEncoder = (function(){
     downloadAllBtn.disabled = files.length < 2;
     downloaded = true;
   });
+  Haven.rememberSettings('image-compress');
 })();
 </script>
 

@@ -32,7 +32,7 @@
     <div>
       <h2>Convert to</h2>
       <div class="field" style="margin-top:10px;">
-        <select id="formatSelect">
+        <select id="formatSelect" data-remember="format">
           <option value="image/png">PNG</option>
           <option value="image/jpeg">JPEG</option>
           <option value="image/webp">WebP</option>
@@ -40,7 +40,7 @@
       </div>
       <div class="field" id="qualityField" style="display:none;margin-top:10px;">
         <label>Quality <span id="qualityOut">85%</span></label>
-        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="85">
+        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="85">
       </div>
     </div>
     <div class="actions">
@@ -196,10 +196,11 @@
   // (a PNG named .jpg). The token drops results from an older, slower encode.
   let requestToken = 0;
   function reencode(){
-    if (activeIndex === -1) return;
     const format = formatSelect.value;
     const useQuality = format !== 'image/png';
+    // Shown or hidden before the file check, so a remembered JPEG or WebP pick shows its slider on an empty page.
     qualityField.style.display = useQuality ? 'flex' : 'none';
+    if (activeIndex === -1) return;
     const myToken = ++requestToken;
     currentBlob = null;
     downloadBtn.disabled = true;
@@ -278,6 +279,7 @@
     downloadAllBtn.disabled = files.length < 2;
     downloaded = true;
   });
+  Haven.rememberSettings('image-convert');
 })();
 </script>
 

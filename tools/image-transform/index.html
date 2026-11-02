@@ -131,7 +131,7 @@
         </div>
       </div>
       <label class="lock-row">
-        <input type="checkbox" id="lockAspect" checked>
+        <input type="checkbox" id="lockAspect" data-remember="lock-aspect" checked>
         Lock aspect ratio
       </label>
       <div class="actions" style="margin-top:10px;">
@@ -782,6 +782,7 @@
       downloaded = true;
     }, fmt.mime, fmt.q);
   });
+  Haven.rememberSettings('image-transform');
 })();
 </script>
 
