@@ -16,6 +16,8 @@
   #canvas:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent);}
   .rotate-row{display:flex;gap:8px;margin-top:10px;}
   .rotate-row .btn{flex:1;display:flex;align-items:center;justify-content:center;}
+  .preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px;}
+  .preset-grid .btn{padding:8px 0;}
 </style>
 </head>
 <body>
@@ -40,6 +42,18 @@
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.3333" data-ratio-portrait="0.75" data-label-landscape="Standard (4:3)" data-label-portrait="Standard (3:4)">Standard (4:3)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch standard crop between landscape (4:3) and portrait (3:4)">
+            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+          </button>
+        </div>
+        <div class="ratio-row">
+          <button class="mode-btn" data-ratio="1.5" data-ratio-portrait="0.6667" data-label-landscape="Photo (3:2)" data-label-portrait="Photo (2:3)">Photo (3:2)</button>
+          <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch photo crop between landscape (3:2) and portrait (2:3)">
+            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+          </button>
+        </div>
+        <div class="ratio-row">
+          <button class="mode-btn" data-ratio="1.25" data-ratio-portrait="0.8" data-label-landscape="Print (5:4)" data-label-portrait="Print (4:5)">Print (5:4)</button>
+          <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch print crop between landscape (5:4) and portrait (4:5)">
             <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
           </button>
         </div>
@@ -86,6 +100,16 @@
 
     <fieldset>
       <legend>Resize</legend>
+      <p class="hint-text" style="margin-top:10px;">Quick widths keep the shape of the image.</p>
+      <div class="preset-grid" id="widthPresets">
+        <button class="btn" data-width="3840" disabled aria-label="Resize to 3840 pixels wide">3840</button>
+        <button class="btn" data-width="2560" disabled aria-label="Resize to 2560 pixels wide">2560</button>
+        <button class="btn" data-width="1920" disabled aria-label="Resize to 1920 pixels wide">1920</button>
+        <button class="btn" data-width="1280" disabled aria-label="Resize to 1280 pixels wide">1280</button>
+        <button class="btn" data-width="800" disabled aria-label="Resize to 800 pixels wide">800</button>
+        <button class="btn" data-width="640" disabled aria-label="Resize to 640 pixels wide">640</button>
+      </div>
+      <p class="hint-text" id="presetNote" style="display:none;margin-top:8px;"></p>
       <div class="field" id="widthField" style="margin-top:10px;">
         <div class="stepper">
           <button type="button" class="btn stepper-btn" id="widthDownBtn" aria-label="Decrease resize width" disabled>&minus;</button>
@@ -219,6 +243,8 @@
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const downloadBtn = document.getElementById('downloadBtn');
   const positionButtons = document.querySelectorAll('#cropPositionGrid .btn');
+  const widthPresetButtons = document.querySelectorAll('#widthPresets .btn');
+  const presetNote = document.getElementById('presetNote');
 
   let hasImage = false;
   let originalName = 'image';
@@ -470,6 +496,7 @@
   }
 
   function updateDims(){
+    syncWidthPresets();
     dimsOut.textContent = canvas.width + ' × ' + canvas.height;
     widthInput.value = canvas.width;
     heightInput.value = canvas.height;
@@ -600,6 +627,31 @@
   applyResizeBtn.addEventListener('click', () => {
     const w = parseInt(widthInput.value, 10), h = parseInt(heightInput.value, 10);
     if (!(w > 0) || !(h > 0)) return;
+    resizeTo(w, h);
+  });
+
+  // A quick width only shrinks: one as wide as the image or wider is turned
+  // off, since making a picture bigger only makes it blurry.
+  function syncWidthPresets(){
+    let off = 0;
+    widthPresetButtons.forEach(btn => {
+      const tooBig = !hasImage || parseInt(btn.dataset.width, 10) >= canvas.width;
+      btn.disabled = tooBig;
+      if (hasImage && tooBig) off++;
+    });
+    presetNote.style.display = off ? 'block' : 'none';
+    presetNote.textContent = off === widthPresetButtons.length
+      ? `This image is ${canvas.width}px wide, so it’s already smaller than every quick width.`
+      : `Widths of ${canvas.width}px and up are off, since this image is ${canvas.width}px wide and making it bigger would only blur it.`;
+  }
+
+  widthPresetButtons.forEach(btn => btn.addEventListener('click', () => {
+    const w = parseInt(btn.dataset.width, 10);
+    if (!hasImage || w >= canvas.width) return;
+    resizeTo(w, Math.max(1, Math.round(w * canvas.height / canvas.width)));
+  }));
+
+  function resizeTo(w, h){
     const temp = document.createElement('canvas');
     temp.width = canvas.width;
     temp.height = canvas.height;
@@ -608,13 +660,18 @@
     canvas.height = h;
     overlay.width = w;
     overlay.height = h;
+    // The default smoothing samples too few pixels when shrinking a lot, which
+    // leaves jagged edges and shimmering detail.
+    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(temp, 0, 0, w, h);
+    pendingCrop = null;
+    applyCropBtn.disabled = true;
     clearOverlay();
     syncAspectRatio();
     updateDims();
     canvasHistory.commit();
     syncActionButtons();
-  });
+  }
 
   // ---------- rotate / flip ----------
   function snapshotCurrentCanvas(){
@@ -701,6 +758,7 @@
      cropWidthDownBtn, cropWidthUpBtn, cropHeightDownBtn, cropHeightUpBtn,
      widthDownBtn, widthUpBtn, heightDownBtn, heightUpBtn].forEach(el => el.disabled = true);
     positionButtons.forEach(btn => btn.disabled = true);
+    syncWidthPresets();
     fileInput.value = '';
   });
 

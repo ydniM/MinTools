@@ -11,6 +11,11 @@
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  /* Letter or A4 preview: a white sheet with the image placed as it will print. */
+  .paper{position:relative;max-width:100%;max-height:100%;background:#fff;box-shadow:var(--shadow-pop-sm);}
+  .page-thumb-wrap .paper img{position:absolute;box-shadow:none;max-width:none;max-height:none;}
+</style>
 </head>
 <body>
 
@@ -33,6 +38,25 @@
           <option value="image/png">PNG</option>
         </select>
       </div>
+      <div class="field" id="resolutionField" style="margin-top:10px;">
+        <label for="resolutionSelect">Resolution</label>
+        <select id="resolutionSelect">
+          <option value="72">72 dpi (small)</option>
+          <option value="150" selected>150 dpi (screen)</option>
+          <option value="300">300 dpi (print)</option>
+          <option value="match">Match the pictures</option>
+        </select>
+      </div>
+      <p class="hint-text" id="matchHint" style="display:none;margin-top:8px;">Each page is saved at the resolution of its largest picture, so a 300 dpi scan stays 300 dpi. Pages without pictures use 150 dpi.</p>
+      <div class="field" id="pageSizeField" style="margin-top:10px;">
+        <label for="pageSizeSelect">Page size</label>
+        <select id="pageSizeSelect">
+          <option value="fit" selected>Fit to each image</option>
+          <option value="letter">Letter</option>
+          <option value="a4">A4</option>
+        </select>
+      </div>
+      <p class="hint-text" id="pageSizeHint" style="margin-top:8px;"></p>
     </fieldset>
 
     <div id="mergeControls" style="display:none;">
@@ -48,8 +72,10 @@
     </div>
 
     <div class="actions" id="clearPdfActions" style="display:none;">
+      <button class="btn primary" id="downloadAllPagesBtn">Download all pages</button>
       <button class="btn" id="chooseNewBtn">Choose new PDF</button>
     </div>
+    <p class="hint-text" id="exportStatus" style="display:none;" aria-live="polite"></p>
   </section>
 
   <section class="preview-area">
@@ -88,6 +114,14 @@
   const directionButtons = document.querySelectorAll('#directionModes .mode-btn');
   const formatSelect = document.getElementById('formatSelect');
   const formatField = document.getElementById('formatField');
+  const resolutionField = document.getElementById('resolutionField');
+  const resolutionSelect = document.getElementById('resolutionSelect');
+  const matchHint = document.getElementById('matchHint');
+  const pageSizeField = document.getElementById('pageSizeField');
+  const pageSizeSelect = document.getElementById('pageSizeSelect');
+  const pageSizeHint = document.getElementById('pageSizeHint');
+  const downloadAllPagesBtn = document.getElementById('downloadAllPagesBtn');
+  const exportStatus = document.getElementById('exportStatus');
 
   const fileList = document.getElementById('fileList');
   const imgCount = document.getElementById('imgCount');
@@ -98,7 +132,10 @@
   let direction = 'pdf-to-img';
   let pdfDoc = null;
   let pdfName = '';
-  let images = []; // { id, img, url, name }
+  let pdfToken = 0; // bumped whenever the PDF changes, so stale work stops
+  let exporting = false;
+  const matchDpiCache = new Map(); // page number -> dpi of its largest picture, or null
+  let images = []; // { id, img, url, name, type, dpi }
   let nextId = 1;
 
   directionButtons.forEach(btn => {
@@ -119,6 +156,11 @@
     dropHint.textContent = 'Or click to choose ' + (isPdfToImg ? 'a file' : 'files') + '.';
     mergeControls.style.display = isPdfToImg ? 'none' : 'block';
     formatField.style.display = isPdfToImg ? 'flex' : 'none';
+    resolutionField.style.display = isPdfToImg ? 'flex' : 'none';
+    matchHint.style.display = isPdfToImg && resolutionSelect.value === 'match' ? 'block' : 'none';
+    pageSizeField.style.display = isPdfToImg ? 'none' : 'flex';
+    pageSizeHint.style.display = isPdfToImg ? 'none' : 'block';
+    if (!isPdfToImg) hideExportStatus();
     clearPdfActions.style.display = (isPdfToImg && pdfDoc) ? 'flex' : 'none';
     pdfSummary.style.display = (isPdfToImg && pdfDoc) ? 'block' : 'none';
     pageGrid.innerHTML = '';
@@ -138,10 +180,32 @@
     else addImages(files);
   });
 
-  chooseNewBtn.addEventListener('click', () => { pdfDoc = null; pdfName = ''; applyDirectionUI(); });
+  chooseNewBtn.addEventListener('click', () => {
+    forgetPdf();
+    applyDirectionUI();
+  });
+
+  function forgetPdf(){
+    pdfToken++;
+    if (pdfDoc) pdfDoc.destroy();
+    pdfDoc = null;
+    pdfName = '';
+    matchDpiCache.clear();
+    hideExportStatus();
+  }
+
+  function hideExportStatus(){
+    exportStatus.style.display = 'none';
+    exportStatus.textContent = '';
+  }
+  function showExportStatus(text){
+    exportStatus.textContent = text;
+    exportStatus.style.display = 'block';
+  }
 
   async function loadPdf(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    forgetPdf();
     pdfSummary.style.display = 'block';
     pdfSummary.textContent = 'Reading ' + file.name + '…';
     try {
@@ -164,11 +228,85 @@
       <div class="page-card">
         <div class="page-thumb-wrap"><canvas data-page="${i + 1}"></canvas></div>
         <span class="page-num">Page ${i + 1}</span>
-        <button class="btn" data-act="download" data-page="${i + 1}">Download</button>
+        <span class="hint-text" data-dpi="${i + 1}" style="display:${resolutionSelect.value === 'match' ? 'block' : 'none'};">${matchDpiCache.has(i + 1) ? (matchDpiCache.get(i + 1) ? matchDpiCache.get(i + 1) + ' dpi' : 'No pictures, 150 dpi') : 'checking…'}</span>
+        <button class="btn" data-act="download" data-page="${i + 1}"${exporting ? ' disabled' : ''}>Download</button>
       </div>
     `).join('');
 
     await Promise.all(Array.from({ length: count }, (_, i) => renderThumb(i + 1)));
+    showMatchedDpis();
+  }
+
+  // ---------- resolution ----------
+  // "Match the page's images" needs each page's picture resolution, which
+  // means reading its drawing instructions. That's done one page at a time
+  // in the background and shown under each thumbnail.
+  async function showMatchedDpis(){
+    const labels = () => pageGrid.querySelectorAll('[data-dpi]');
+    const match = resolutionSelect.value === 'match';
+    labels().forEach(el => { el.style.display = match ? 'block' : 'none'; });
+    if (!match || !pdfDoc) return;
+    const token = pdfToken;
+    labels().forEach(el => { if (!matchDpiCache.has(parseInt(el.dataset.dpi, 10))) el.textContent = 'checking…'; });
+    for (let n = 1; n <= pdfDoc.numPages; n++){
+      const dpi = await matchedDpi(n);
+      if (token !== pdfToken || resolutionSelect.value !== 'match') return;
+      const label = pageGrid.querySelector(`[data-dpi="${n}"]`);
+      if (label) label.textContent = dpi ? dpi + ' dpi' : 'No pictures, 150 dpi';
+    }
+  }
+
+  resolutionSelect.addEventListener('change', () => {
+    matchHint.style.display = resolutionSelect.value === 'match' ? 'block' : 'none';
+    showMatchedDpis();
+  });
+
+  async function matchedDpi(pageNum){
+    if (matchDpiCache.has(pageNum)) return matchDpiCache.get(pageNum);
+    let dpi = null;
+    try {
+      dpi = await largestImageDpi(await pdfDoc.getPage(pageNum));
+    } catch (err) {
+      console.warn(err);
+    }
+    matchDpiCache.set(pageNum, dpi);
+    return dpi;
+  }
+
+  // Walks the page's drawing instructions, keeping track of the current
+  // transform, to find how large each picture is drawn. A picture is drawn
+  // into a 1 by 1 unit square, so the transform's scale is its size on the
+  // page in points (72 per inch). Its pixel size over that is its dpi.
+  // Pictures covering under a tenth of the page (logos, icons) are ignored.
+  async function largestImageDpi(page){
+    const ops = await page.getOperatorList();
+    const O = pdfjsLib.OPS;
+    const mul = (m, n) => [
+      m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1],
+      m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3],
+      m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]
+    ];
+    let ctm = [1, 0, 0, 1, 0, 0];
+    const stack = [];
+    let best = null;
+    for (let i = 0; i < ops.fnArray.length; i++){
+      const fn = ops.fnArray[i], args = ops.argsArray[i];
+      let px = null;
+      if (fn === O.save) stack.push(ctm);
+      else if (fn === O.restore) ctm = stack.pop() || ctm;
+      else if (fn === O.transform) ctm = mul(ctm, args);
+      else if (fn === O.paintFormXObjectBegin){ stack.push(ctm); if (args[0]) ctm = mul(ctm, args[0]); }
+      else if (fn === O.paintFormXObjectEnd) ctm = stack.pop() || ctm;
+      else if (fn === O.paintImageXObject) px = { w: args[1], h: args[2] };
+      else if (fn === O.paintInlineImageXObject || fn === O.paintImageMaskXObject) px = { w: args[0].width, h: args[0].height };
+      if (!px || !px.w || !px.h) continue;
+      const dw = Math.hypot(ctm[0], ctm[1]), dh = Math.hypot(ctm[2], ctm[3]);
+      const area = dw * dh;
+      if (!best || area > best.area) best = { area, dpi: Math.max(px.w / (dw / 72), px.h / (dh / 72)) };
+    }
+    const [x0, y0, x1, y1] = page.view;
+    if (!best || best.area < 0.1 * (x1 - x0) * (y1 - y0)) return null;
+    return Math.max(72, Math.min(600, Math.round(best.dpi)));
   }
 
   async function renderThumb(pageNum){
@@ -182,10 +320,22 @@
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
   }
 
+  // Pages are 72 points per inch, so the render scale is the dpi over 72.
+  // The browser can't make a canvas past about 16,000 pixels a side, and
+  // very large ones use a lot of memory, so a huge page is scaled down to
+  // stay under 50 million pixels.
+  const MAX_PIXELS = 50e6, MAX_SIDE = 16000;
   async function renderFullRes(pageNum){
     const page = await pdfDoc.getPage(pageNum);
-    const viewport = page.getViewport({ scale: 2 }); // 2x for crisper output than a 1:1 CSS-point render
+    let dpi = resolutionSelect.value === 'match' ? ((await matchedDpi(pageNum)) || 150) : parseInt(resolutionSelect.value, 10);
+    const base = page.getViewport({ scale: 1 });
+    const fit = Math.min(1, Math.sqrt(MAX_PIXELS / (base.width * base.height * (dpi / 72) ** 2)),
+      MAX_SIDE / (Math.max(base.width, base.height) * dpi / 72));
+    const scaledDown = fit < 1;
+    dpi *= fit;
+    const viewport = page.getViewport({ scale: dpi / 72 });
     const canvas = document.createElement('canvas');
+    canvas.scaledDown = scaledDown;
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext('2d');
@@ -194,31 +344,73 @@
       ctx.fillRect(0, 0, canvas.width, canvas.height);
     }
     await page.render({ canvasContext: ctx, viewport }).promise;
+    page.cleanup();
     return canvas;
+  }
+
+  // Renders one page to an image file. The canvas is emptied straight
+  // after encoding, so only one full-size page is in memory at a time.
+  async function pageToFile(pageNum){
+    const canvas = await renderFullRes(pageNum);
+    const mime = formatSelect.value;
+    const ext = mime === 'image/png' ? 'png' : 'jpg';
+    const blob = await new Promise(res => canvas.toBlob(res, mime, 0.92));
+    const scaledDown = canvas.scaledDown;
+    canvas.width = canvas.height = 0;
+    if (!blob) throw new Error('The browser could not encode page ' + pageNum + '.');
+    return { name: Haven.baseName(pdfName) + ' (page ' + pageNum + ').' + ext, blob, scaledDown };
   }
 
   pageGrid.addEventListener('click', async e => {
     const btn = e.target.closest('[data-act="download"]');
-    if (!btn || direction !== 'pdf-to-img') return;
+    if (!btn || direction !== 'pdf-to-img' || exporting) return;
     const pageNum = parseInt(btn.dataset.page, 10);
     btn.disabled = true;
     try {
-      const canvas = await renderFullRes(pageNum);
-      const mime = formatSelect.value;
-      const ext = mime === 'image/png' ? 'png' : 'jpg';
-      canvas.toBlob(blob => {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = Haven.baseName(pdfName) + ' (page ' + pageNum + ').' + ext;
-        a.click();
-        URL.revokeObjectURL(url);
-      }, mime, 0.92);
+      const file = await pageToFile(pageNum);
+      await Haven.downloadSequentially([file]);
+      if (file.scaledDown) showExportStatus(`Page ${pageNum} is very large, so it was saved at a lower resolution than chosen.`);
     } catch (err) {
       console.error(err);
       alert("Couldn't export page " + pageNum + '.');
     } finally {
-      btn.disabled = false;
+      btn.disabled = exporting;
+    }
+  });
+
+  // Each page is rendered, saved and released before the next one starts,
+  // which keeps memory flat even for a long PDF.
+  downloadAllPagesBtn.addEventListener('click', async () => {
+    if (!pdfDoc || exporting) return;
+    const token = pdfToken;
+    const count = pdfDoc.numPages;
+    exporting = true;
+    downloadAllPagesBtn.disabled = true;
+    pageGrid.querySelectorAll('[data-act="download"]').forEach(b => { b.disabled = true; });
+    const failed = [];
+    let scaledDown = 0;
+    try {
+      for (let n = 1; n <= count; n++){
+        if (token !== pdfToken) return;
+        showExportStatus(`Saving page ${n} of ${count}…`);
+        try {
+          const file = await pageToFile(n);
+          if (token !== pdfToken) return;
+          if (file.scaledDown) scaledDown++;
+          await Haven.downloadSequentially([file]);
+        } catch (err) {
+          console.error(err);
+          failed.push(n);
+        }
+      }
+      const notes = [`Saved ${count - failed.length} of ${count} pages.`];
+      if (failed.length) notes.push(`Couldn’t save page${failed.length === 1 ? '' : 's'} ${failed.join(', ')}.`);
+      if (scaledDown) notes.push(`${scaledDown === 1 ? 'One page was' : scaledDown + ' pages were'} very large, so saved at a lower resolution than chosen.`);
+      showExportStatus(notes.join(' '));
+    } finally {
+      exporting = false;
+      downloadAllPagesBtn.disabled = false;
+      pageGrid.querySelectorAll('[data-act="download"]').forEach(b => { b.disabled = false; });
     }
   });
 
@@ -227,10 +419,11 @@
     const files = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
     if (!files.length) return;
     dropzone.style.display = 'none';
-    const batch = files.map(file => ({ id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, type: file.type }));
+    const batch = files.map(file => ({ id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, type: file.type, dpi: null }));
     images.push(...batch);
     renderImageGrid();
-    batch.forEach(item => {
+    batch.forEach((item, i) => {
+      item.dpiReady = readSavedDpi(files[i]).then(dpi => { item.dpi = dpi; if (dpi) renderImageGrid(); }, () => {});
       const img = new Image();
       img.onload = () => { item.img = img; renderImageGrid(); };
       img.onerror = () => {
@@ -261,7 +454,7 @@
     if (direction === 'img-to-pdf') {
       pageGrid.innerHTML = images.map((item, idx) => `
         <div class="page-card">
-          <div class="page-thumb-wrap"><img src="${item.url}" alt="${Haven.escapeHtml(item.name)}"></div>
+          <div class="page-thumb-wrap">${thumbHtml(item)}</div>
           <span class="page-num">Page ${idx + 1}</span>
         </div>
       `).join('');
@@ -269,6 +462,17 @@
     imgCount.textContent = '(' + images.length + ')';
     clearAllBtn.disabled = images.length === 0;
     createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
+  }
+
+  function thumbHtml(item){
+    const img = `<img src="${item.url}" alt="${Haven.escapeHtml(item.name)}"`;
+    if (pageSizeSelect.value === 'fit' || !item.img) return img + '>';
+    const L = pageLayout(item, item.img.naturalWidth, item.img.naturalHeight);
+    const [pw, ph] = L.page;
+    const pct = (v, of) => (100 * v / of).toFixed(2) + '%';
+    // The sheet takes the full height for portrait paper and full width for landscape.
+    const size = pw > ph ? 'width:100%' : 'height:100%';
+    return `<div class="paper" style="aspect-ratio:${pw}/${ph};${size};">${img} style="left:${pct(L.x, pw)};top:${pct(ph - L.y - L.h, ph)};width:${pct(L.w, pw)};height:${pct(L.h, ph)};"></div>`;
   }
 
   fileList.addEventListener('click', e => {
@@ -298,11 +502,75 @@
     dropzone.style.display = 'flex';
   });
 
+  // ---------- page size ----------
+  // Pages are measured in points, 72 to the inch. Giving every pixel one
+  // point made a phone photo's page about 55 inches wide, which opens far
+  // too zoomed in and prints at the wrong size. Images are treated as 150
+  // dpi instead (sharp on screen and in print), unless the file says it was
+  // saved at a higher resolution, as scanners do: a 300 dpi Letter scan then
+  // comes out exactly Letter sized. Lower saved values like 72 or 96 are
+  // just defaults, so they're ignored.
+  const BASE_DPI = 150;
+  const PAPER = { letter: [612, 792], a4: [595.28, 841.89] };
+  const MARGIN = 18; // a quarter inch, inside most printers' unprintable edge
+
+  function naturalDpi(item){
+    return item.dpi && item.dpi > BASE_DPI ? Math.min(item.dpi, 1200) : BASE_DPI;
+  }
+
+  // Works out the page size and where the image goes on it, in points.
+  function pageLayout(item, w, h){
+    const dpi = naturalDpi(item);
+    const natW = w * 72 / dpi, natH = h * 72 / dpi;
+    const paper = PAPER[pageSizeSelect.value];
+    if (!paper) return { page: [natW, natH], x: 0, y: 0, w: natW, h: natH };
+    // Turn the paper to match the image's shape.
+    const [pw, ph] = w > h ? [paper[1], paper[0]] : paper;
+    const scale = Math.min(1, (pw - 2 * MARGIN) / natW, (ph - 2 * MARGIN) / natH);
+    const dw = natW * scale, dh = natH * scale;
+    return { page: [pw, ph], x: (pw - dw) / 2, y: (ph - dh) / 2, w: dw, h: dh };
+  }
+
+  // Reads the resolution a JPEG (JFIF header) or PNG (pHYs chunk) says it
+  // was saved at, or null when it doesn't say.
+  async function readSavedDpi(file){
+    const b = new Uint8Array(await file.slice(0, 65536).arrayBuffer());
+    const u16 = i => (b[i] << 8) | b[i + 1];
+    const u32 = i => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    if (b[0] === 0xFF && b[1] === 0xD8){
+      // JFIF: "JFIF\0", version, units (1 = per inch, 2 = per cm), x density.
+      if (b[2] === 0xFF && b[3] === 0xE0 && String.fromCharCode(b[6], b[7], b[8], b[9]) === 'JFIF'){
+        const units = b[13], x = u16(14);
+        if (units === 1 && x) return x;
+        if (units === 2 && x) return Math.round(x * 2.54);
+      }
+      return null;
+    }
+    if (b[0] === 0x89 && b[1] === 0x50){
+      for (let i = 8; i + 8 < b.length;){
+        const len = u32(i), type = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+        if (type === 'pHYs' && b[i + 16] === 1) return Math.round(u32(i + 8) * 0.0254);
+        if (type === 'IDAT') break;
+        i += 12 + len;
+      }
+    }
+    return null;
+  }
+
+  function syncPageSizeHint(){
+    pageSizeHint.textContent = pageSizeSelect.value === 'fit'
+      ? 'Each page is the size of its image at 150 dpi, or at its own resolution if it was scanned higher.'
+      : 'Each image is centered with a small margin, on a page turned to match its shape. Small images aren’t stretched.';
+  }
+  pageSizeSelect.addEventListener('change', () => { syncPageSizeHint(); renderImageGrid(); });
+  syncPageSizeHint();
+
   createPdfBtn.addEventListener('click', async () => {
     const ready = images.filter(i => i.img);
     if (!ready.length) return;
     createPdfBtn.disabled = true;
     try {
+      await Promise.all(ready.map(i => i.dpiReady));
       const out = await PDFLib.PDFDocument.create();
       for (const item of ready) {
         const canvas = document.createElement('canvas');
@@ -331,8 +599,10 @@
         }
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const embedded = asJpeg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
-        const page = out.addPage([embedded.width, embedded.height]);
-        page.drawImage(embedded, { x: 0, y: 0, width: embedded.width, height: embedded.height });
+        const layout = pageLayout(item, embedded.width, embedded.height);
+        const page = out.addPage(layout.page);
+        page.drawImage(embedded, { x: layout.x, y: layout.y, width: layout.w, height: layout.h });
+        canvas.width = canvas.height = 0;
       }
       const bytes = await out.save();
       const blob = new Blob([bytes], { type: 'application/pdf' });
@@ -346,7 +616,7 @@
       console.error(err);
       alert("Couldn't build a PDF from these images.");
     } finally {
-      createPdfBtn.disabled = images.length === 0;
+      createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
     }
   });
 })();

@@ -11,6 +11,12 @@
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
 <link rel="stylesheet" href="../../shell.css?v=15">
+<style>
+  .target-row{display:flex;gap:8px;}
+  .target-row input[type=number]{flex:1;}
+  .target-row select{flex-shrink:0;width:76px;}
+  #targetFields, #qualityStatRow, #dimsStatRow{display:none;}
+</style>
 </head>
 <body>
 
@@ -38,11 +44,31 @@
           <option value="image/png">PNG</option>
         </select>
       </div>
-      <div class="field" style="margin-top:10px;">
+    </div>
+
+    <fieldset>
+      <legend>Compress by</legend>
+      <div class="modes" id="compressModes">
+        <button class="mode-btn active" data-mode="quality">Quality</button>
+        <button class="mode-btn" data-mode="target" id="targetModeBtn">File size</button>
+      </div>
+      <p class="hint-text" id="pngTargetHint" style="display:none;margin-top:8px;">PNG can’t be compressed to a set file size. Pick JPEG or WebP to use File size.</p>
+      <div class="field" id="qualityField" style="margin-top:10px;">
         <label>Quality <span id="qualityOut">75%</span></label>
         <input type="range" id="qualitySlider" min="1" max="100" step="1" value="75">
       </div>
-    </div>
+      <div class="field" id="targetFields" style="margin-top:10px;">
+        <label for="targetInput">Largest file size</label>
+        <div class="target-row">
+          <input type="number" id="targetInput" min="1" step="any" value="500" aria-label="Largest file size">
+          <select id="targetUnit" aria-label="File size unit">
+            <option value="1024" selected>KB</option>
+            <option value="1048576">MB</option>
+          </select>
+        </div>
+        <p class="hint-text" style="margin-top:2px;">Each image gets the best quality that fits. If even low quality is too big, it’s made smaller too.</p>
+      </div>
+    </fieldset>
     <div class="actions">
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
       <button class="btn" id="downloadAllBtn" disabled>Download all</button>
@@ -63,6 +89,8 @@
       <div class="stat-row"><span>Original</span><span class="stat-value" id="origSizeOut">—</span></div>
       <div class="stat-row"><span>Compressed</span><span class="stat-value good" id="newSizeOut">—</span></div>
       <div class="stat-row"><span>Change</span><span class="stat-value good" id="reductionOut">—</span></div>
+      <div class="stat-row" id="qualityStatRow"><span>Quality</span><span class="stat-value" id="qualityStatOut">—</span></div>
+      <div class="stat-row" id="dimsStatRow"><span>Dimensions</span><span class="stat-value" id="dimsStatOut">—</span></div>
     </div>
   </section>
 </main>
@@ -248,7 +276,19 @@ const PngEncoder = (function(){
   const imgCount = document.getElementById('imgCount');
   const addMoreBtn = document.getElementById('addMoreBtn');
   const clearAllBtn = document.getElementById('clearAllBtn');
+  const modeButtons = document.querySelectorAll('#compressModes .mode-btn');
+  const targetModeBtn = document.getElementById('targetModeBtn');
+  const pngTargetHint = document.getElementById('pngTargetHint');
+  const qualityField = document.getElementById('qualityField');
+  const targetFields = document.getElementById('targetFields');
+  const targetInput = document.getElementById('targetInput');
+  const targetUnit = document.getElementById('targetUnit');
+  const qualityStatRow = document.getElementById('qualityStatRow');
+  const qualityStatOut = document.getElementById('qualityStatOut');
+  const dimsStatRow = document.getElementById('dimsStatRow');
+  const dimsStatOut = document.getElementById('dimsStatOut');
 
+  let mode = 'quality'; // 'quality' or 'target' (fit under a file size)
   let files = []; // { id, file, url, name, size, img }
   let nextId = 1;
   let activeIndex = -1;
@@ -294,7 +334,7 @@ const PngEncoder = (function(){
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
-          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text" title="${Haven.escapeHtml(detailTitle(item))}">${Haven.escapeHtml(detailText(item))}</span></span>
         </div>
         <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
@@ -302,6 +342,29 @@ const PngEncoder = (function(){
     imgCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
     downloadAllBtn.disabled = files.length < 2;
+  }
+
+  // A row's detail shows the original size, or once a File size result exists
+  // for the current settings, the size and quality it came out at.
+  function currentFit(item){
+    return item.fit && item.fit.key === fitKey() ? item.fit : null;
+  }
+  function detailText(item){
+    const fit = currentFit(item);
+    if (!fit) return Haven.formatBytes(item.size);
+    if (fit.status === 'fits') return 'Already fits';
+    if (fit.status === 'failed') return 'Couldn’t fit';
+    // Whole kilobytes keep this short enough to fit the narrow row.
+    const size = fit.size < 1024 * 1024 ? Math.round(fit.size / 1024) + ' KB' : Haven.formatBytes(fit.size);
+    return size + ', ' + fit.q + '%';
+  }
+  function detailTitle(item){
+    const fit = currentFit(item);
+    const orig = 'Original ' + Haven.formatBytes(item.size) + '.';
+    if (!fit) return orig;
+    if (fit.status === 'fits') return orig + ' Already under the file size, so the original is kept.';
+    if (fit.status === 'failed') return orig + ' Couldn’t get it under the file size.';
+    return orig + ' Compressed to ' + Haven.formatBytes(fit.size) + ' at ' + fit.q + '% quality, ' + fit.width + ' × ' + fit.height + (fit.resized ? ', made smaller to fit.' : '.');
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -358,15 +421,62 @@ const PngEncoder = (function(){
   async function reencode(){
     if (activeIndex === -1) return;
     const format = formatSelect.value;
-    const q = parseInt(qualitySlider.value, 10) / 100;
     const myToken = ++requestToken;
     currentBlob = null;
     downloadBtn.disabled = true;
     hideStatus();
     newSizeOut.textContent = 'compressing…';
     reductionOut.textContent = '—';
+    qualityStatOut.textContent = '—';
+    dimsStatOut.textContent = '—';
+    if (mode === 'target'){
+      const limit = targetBytes();
+      if (!limit){
+        newSizeOut.textContent = '—';
+        showStatus('Type a file size above to compress to.');
+        return;
+      }
+      const item = files[activeIndex];
+      const fit = await fitUnderSize(canvas, format, limit, originalBytes, () => myToken !== requestToken);
+      if (myToken !== requestToken) return;
+      item.fit = Object.assign({ key: fitKey() }, fit, { blob: undefined });
+      renderFileList();
+      handleFit(fit, format, limit);
+      return;
+    }
+    const q = parseInt(qualitySlider.value, 10) / 100;
     const blob = await encodeCanvas(canvas, format, q);
     if (myToken === requestToken) handleBlob(blob, format);
+  }
+
+  function showStatus(text){
+    batchStatus.textContent = text;
+    batchStatus.style.display = 'block';
+  }
+
+  // Shows a File size result: the live stats, plus a note when the original
+  // is kept or nothing could fit.
+  function handleFit(fit, format, limit){
+    if (fit.status === 'fits'){
+      newSizeOut.textContent = Haven.formatBytes(originalBytes);
+      reductionOut.textContent = 'Same size';
+      newSizeOut.classList.remove('good');
+      reductionOut.classList.remove('good');
+      showStatus(`This image is already under ${Haven.formatBytes(limit)}, so there’s nothing to download. The original is what you keep.`);
+      return;
+    }
+    if (fit.status === 'failed'){
+      newSizeOut.textContent = fit.tooLarge ? 'Too large to save' : 'Couldn’t fit';
+      newSizeOut.classList.remove('good');
+      showStatus(fit.tooLarge ? 'This image is too large for the browser to save.' : `Couldn’t get this image under ${Haven.formatBytes(limit)}. Try a larger file size.`);
+      return;
+    }
+    qualityStatOut.textContent = fit.q + '%';
+    dimsStatOut.textContent = fit.width + ' × ' + fit.height;
+    handleBlob(fit.blob, format);
+    if (fit.resized && currentBlob){
+      showStatus(`Even low quality was too big at full size, so the image was made smaller to fit under ${Haven.formatBytes(limit)}.`);
+    }
   }
 
   function extFor(format){
@@ -405,7 +515,103 @@ const PngEncoder = (function(){
     downloadBtn.disabled = false;
   }
 
-  formatSelect.addEventListener('change', reencode);
+  // ---------- File size mode ----------
+  // The target in bytes, or null when the field is empty or not a positive number.
+  function targetBytes(){
+    const n = parseFloat(targetInput.value);
+    if (!(n > 0)) return null;
+    return Math.floor(n * parseInt(targetUnit.value, 10));
+  }
+  // Results are remembered per file only for the settings they were made with.
+  function fitKey(){
+    return mode === 'target' ? formatSelect.value + '|' + targetBytes() : null;
+  }
+
+  function setMode(next){
+    mode = next;
+    modeButtons.forEach(b => b.classList.toggle('active', b.dataset.mode === mode));
+    qualityField.style.display = mode === 'quality' ? 'flex' : 'none';
+    targetFields.style.display = mode === 'target' ? 'flex' : 'none';
+    qualityStatRow.style.display = mode === 'target' ? 'flex' : 'none';
+    dimsStatRow.style.display = mode === 'target' ? 'flex' : 'none';
+    renderFileList();
+  }
+
+  // PNG has no quality setting to search, so File size only works with JPEG
+  // and WebP. Picking PNG falls back to Quality and says why.
+  function syncFormatUI(){
+    const isPng = formatSelect.value === 'image/png';
+    targetModeBtn.disabled = isPng;
+    pngTargetHint.style.display = isPng ? 'block' : 'none';
+    if (isPng && mode === 'target') setMode('quality');
+  }
+
+  modeButtons.forEach(btn => btn.addEventListener('click', () => {
+    if (btn.disabled || btn.dataset.mode === mode) return;
+    setMode(btn.dataset.mode);
+    reencode();
+  }));
+  targetInput.addEventListener('input', () => {
+    renderFileList();
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(reencode, 400);
+  });
+  targetUnit.addEventListener('change', () => { renderFileList(); reencode(); });
+
+  function scaledCanvas(source, width, height){
+    const out = document.createElement('canvas');
+    out.width = width;
+    out.height = height;
+    const c = out.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(source, 0, 0, width, height);
+    return out;
+  }
+
+  // Finds the best JPEG or WebP under maxBytes: the highest quality from 95%
+  // down to 30% that fits, found by binary search. Below 30% photos turn
+  // blocky faster than they shrink, so if 30% still doesn't fit, the image is
+  // scaled down instead (estimated from how far over it is, since file size
+  // grows roughly with pixel count) and the quality search runs again at the
+  // new size. An image already under the limit is kept as it is.
+  const FIT_MAX_Q = 95, FIT_MIN_Q = 30;
+  async function fitUnderSize(source, format, maxBytes, origBytes, isStale){
+    if (origBytes <= maxBytes) return { status: 'fits' };
+    const src = format === 'image/jpeg' ? Haven.flattenOnWhite(source, source.width, source.height) : source;
+    const encode = (cnv, q) => new Promise(res => cnv.toBlob(res, format, q / 100));
+    let width = source.width, height = source.height;
+    let work = src;
+    for (let attempt = 0; attempt < 12; attempt++){
+      if (isStale()) return { status: 'stale' };
+      const resized = width !== source.width;
+      const top = await encode(work, FIT_MAX_Q);
+      if (!top) return { status: 'failed', tooLarge: true };
+      if (top.size <= maxBytes) return { status: 'ok', blob: top, size: top.size, q: FIT_MAX_Q, width, height, resized };
+      const bottom = await encode(work, FIT_MIN_Q);
+      if (!bottom) return { status: 'failed', tooLarge: true };
+      if (bottom.size <= maxBytes){
+        let lo = FIT_MIN_Q, hi = FIT_MAX_Q, best = bottom;
+        while (hi - lo > 1){
+          if (isStale()) return { status: 'stale' };
+          const mid = Math.round((lo + hi) / 2);
+          const b = await encode(work, mid);
+          if (b && b.size <= maxBytes){ lo = mid; best = b; } else { hi = mid; }
+        }
+        return { status: 'ok', blob: best, size: best.size, q: lo, width, height, resized };
+      }
+      // Too big even at the lowest quality: shrink by the estimated amount,
+      // with a little headroom, and always by at least 10%.
+      const factor = Math.min(0.9, Math.sqrt(maxBytes / bottom.size) * 0.95);
+      width = Math.max(1, Math.round(width * factor));
+      height = Math.max(1, Math.round(height * factor));
+      if (width < 16 || height < 16) break;
+      work = scaledCanvas(src, width, height);
+    }
+    return { status: 'failed' };
+  }
+
+  formatSelect.addEventListener('change', () => { syncFormatUI(); renderFileList(); reencode(); });
+  syncFormatUI();
   qualitySlider.addEventListener('input', () => {
     qualityOut.textContent = qualitySlider.value + '%';
     // Debounced: PNG re-quantization is real work, no need to run it on
@@ -452,6 +658,11 @@ const PngEncoder = (function(){
     const format = formatSelect.value;
     const q = parseInt(qualitySlider.value, 10) / 100;
     const ext = extFor(format);
+    const limit = mode === 'target' ? targetBytes() : null;
+    if (mode === 'target' && !limit){ showStatus('Type a file size above to compress to.'); return; }
+    const key = fitKey();
+    const unfit = [];
+    let resizedCount = 0;
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
@@ -461,6 +672,20 @@ const PngEncoder = (function(){
       batchStatus.textContent = `Compressing ${i + 1} of ${files.length}…`;
       const item = files[i];
       if (!item.img) continue;
+      if (limit){
+        const off = document.createElement('canvas');
+        off.width = item.img.naturalWidth;
+        off.height = item.img.naturalHeight;
+        off.getContext('2d').drawImage(item.img, 0, 0);
+        const fit = await fitUnderSize(off, format, limit, item.size, () => false);
+        item.fit = Object.assign({ key }, fit, { blob: undefined });
+        renderFileList();
+        if (fit.status === 'fits'){ kept.push(item.name); continue; }
+        if (fit.status !== 'ok'){ (fit.tooLarge ? failed : unfit).push(item.name); continue; }
+        if (fit.resized) resizedCount++;
+        results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob: fit.blob });
+        continue;
+      }
       const blob = await encodeImage(item.img, format, q);
       if (!blob){ failed.push(item.name); continue; }
       if (blob.size >= item.size){ kept.push(item.name); continue; }
@@ -469,8 +694,13 @@ const PngEncoder = (function(){
     batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
     await Haven.downloadSequentially(results);
     const notes = [];
-    if (kept.length) notes.push(`Kept the original of ${kept.join(', ')}, since compressing didn’t make ${kept.length === 1 ? 'it' : 'them'} smaller.`);
+    if (kept.length) notes.push(limit
+      ? `Kept the original of ${kept.join(', ')}, since ${kept.length === 1 ? 'it’s' : 'they’re'} already under ${Haven.formatBytes(limit)}.`
+      : `Kept the original of ${kept.join(', ')}, since compressing didn’t make ${kept.length === 1 ? 'it' : 'them'} smaller.`);
+    if (unfit.length) notes.push(`Couldn’t get ${unfit.join(', ')} under ${Haven.formatBytes(limit)}.`);
     if (failed.length) notes.push(`Couldn't save ${failed.join(', ')}: too large for the browser to save.`);
+    if (resizedCount) notes.push(`${resizedCount === 1 ? 'One image was' : resizedCount + ' images were'} also made smaller to fit, since even low quality was too big.`);
+    if (limit && results.length) notes.push('Each file’s new size and quality are listed under its name.');
     if (notes.length){
       batchStatus.textContent = `Saved ${results.length}. ` + notes.join(' ');
     } else {
