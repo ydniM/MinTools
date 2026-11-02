@@ -881,11 +881,9 @@ window.Haven = (function () {
       if (isGroup(el)) {
         const btn = Array.from(el.querySelectorAll('.mode-btn')).find(b => buttonValue(b) === value);
         if (!btn) return;
-        // Buttons stay disabled until a file loads, and a disabled button ignores click().
-        const wasDisabled = btn.disabled;
-        btn.disabled = false;
-        btn.click();
-        btn.disabled = wasDisabled;
+        // A dispatched click reaches the handler even while the button, or the fieldset
+        // around it, is disabled until a file loads. click() does nothing in either case.
+        btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         return;
       }
       if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === value)) return;
