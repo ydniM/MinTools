@@ -40,6 +40,10 @@
         <button class="mode-btn" data-speed="2">2&times;</button>
         <button class="mode-btn" data-speed="4">4&times;</button>
       </div>
+      <label class="lock-row" style="margin-top:10px;">
+        <input type="checkbox" id="keepPitchCheckbox" checked>
+        Keep the original pitch
+      </label>
       <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
     </fieldset>
 
@@ -88,6 +92,7 @@
 
   const speedFieldset = document.getElementById('speedFieldset');
   const speedButtons = document.querySelectorAll('#speedModes .mode-btn');
+  const keepPitchCheckbox = document.getElementById('keepPitchCheckbox');
   const exportBtn = document.getElementById('exportBtn');
   const downloadAllBtn = document.getElementById('downloadAllBtn');
   const fileList = document.getElementById('fileList');
@@ -227,6 +232,9 @@
     renderCanvas.width = sourceVideo.videoWidth;
     renderCanvas.height = sourceVideo.videoHeight;
     sourceVideo.playbackRate = speed;
+    // The recorded sound comes from the video element itself, so its own
+    // pitch setting decides whether faster speech sounds higher.
+    sourceVideo.preservesPitch = keepPitchCheckbox.checked;
     try {
       return await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
         startTime: 0,
@@ -235,6 +243,7 @@
       });
     } finally {
       sourceVideo.playbackRate = 1;
+      sourceVideo.preservesPitch = true;
     }
   }
 
@@ -243,6 +252,10 @@
     exportBtn.disabled = true;
     exportStatus.textContent = `Rendering at ${speed}×… this takes about as long as the exported clip.`;
     try {
+      // A second recording from the same video element came out about two
+      // seconds long with no sound, so each export starts from a freshly
+      // loaded copy of the file, the same way "Download all" does.
+      await loadIntoPreview(files[activeIndex].file);
       const { blob, ext } = await exportCurrent();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');

@@ -36,6 +36,10 @@
         <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1">
       </div>
       <label class="lock-row" style="margin-top:10px;">
+        <input type="checkbox" id="keepPitchCheckbox" checked>
+        Keep the original pitch
+      </label>
+      <label class="lock-row">
         <input type="checkbox" id="reverseCheckbox">
         Play in reverse
       </label>
@@ -109,6 +113,7 @@
   const speedSlider = document.getElementById('speedSlider');
   const speedOut = document.getElementById('speedOut');
   const reverseCheckbox = document.getElementById('reverseCheckbox');
+  const keepPitchCheckbox = document.getElementById('keepPitchCheckbox');
   const formatFieldset = document.getElementById('formatFieldset');
   const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
   const bitrateField = document.getElementById('bitrateField');
@@ -198,31 +203,188 @@
     setFormat('mp3');
   }
 
-  // ---------- render pipeline (shared by preview + single-file export) ----------
-  // Same "one graph, two destinations" shape as Audio Edit's buildGraph.
-  // A live AudioContext plays it for preview, an OfflineAudioContext
-  // renders it to a real buffer for export, guaranteeing preview matches
-  // the download exactly. buildGraphForBuffer is the reusable core (an
-  // explicit buffer + speed, no module state) so the batch loop below can
-  // drive the same rendering shape per file without going through the
-  // active-file-only reverseCheckbox/audioBuffer/getReversedBuffer path.
-  function buildGraphForBuffer(ctx, buffer, speedVal){
-    const source = ctx.createBufferSource();
-    source.buffer = buffer;
-    source.playbackRate.value = speedVal;
-    source.connect(ctx.destination);
-    const duration = buffer.duration / speedVal;
-    return { source, duration };
+  // ---------- render pipeline (shared by preview, single and batch export) ----------
+  // Every path goes through renderSpeed, so the preview plays exactly the
+  // audio that gets downloaded.
+
+  // Exact output length, so a 20.000s file at 2x is 10.000s, not a sample off.
+  function targetLength(buffer, speedVal){
+    return Math.max(1, Math.round(buffer.length / speedVal));
   }
 
-  function buildGraph(ctx){
-    const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
-    return buildGraphForBuffer(ctx, buffer, speed);
+  function makeBuffer(channels, length, sampleRate){
+    const out = new AudioBuffer({ numberOfChannels: channels.length, length, sampleRate });
+    channels.forEach((data, ch) => out.copyToChannel(data.length === length ? data : data.subarray(0, length), ch));
+    return out;
   }
 
+  // Speed change WITH a pitch change, done as a proper resample. Playing the
+  // buffer faster with playbackRate skips the low-pass filter a resampler
+  // needs, so anything above half the new rate folded back down as a loud
+  // false tone (a 15 kHz tone at 2x came out at 14.1 kHz). Labeling the audio
+  // with a sample rate of rate × speed and letting the browser decode it at
+  // the original rate runs its real, filtered resampler instead.
+  async function resampleSpeed(buffer, speedVal){
+    const ch = buffer.numberOfChannels, n = buffer.length;
+    const labeledRate = Math.max(1, Math.round(buffer.sampleRate * speedVal));
+    // 32-bit float WAV, so loud MP3 peaks above full scale aren't clipped on the way.
+    const wav = new ArrayBuffer(44 + n * ch * 4);
+    const view = new DataView(wav);
+    const text = (o, s) => { for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i)); };
+    text(0, 'RIFF'); view.setUint32(4, 36 + n * ch * 4, true); text(8, 'WAVE');
+    text(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 3, true); view.setUint16(22, ch, true);
+    view.setUint32(24, labeledRate, true); view.setUint32(28, labeledRate * ch * 4, true);
+    view.setUint16(32, ch * 4, true); view.setUint16(34, 32, true);
+    text(36, 'data'); view.setUint32(40, n * ch * 4, true);
+    const samples = new Float32Array(wav, 44);
+    for (let c = 0; c < ch; c++){
+      const d = buffer.getChannelData(c);
+      for (let i = 0, j = c; i < n; i++, j += ch) samples[j] = d[i];
+    }
+    const decoded = await new OfflineAudioContext(ch, 1, buffer.sampleRate).decodeAudioData(wav);
+    // Rounding the labeled rate can leave the result a sample or two off, so
+    // trim or pad to the exact length.
+    const len = targetLength(buffer, speedVal);
+    const channels = [];
+    for (let c = 0; c < ch; c++){
+      const d = new Float32Array(len);
+      const src = decoded.getChannelData(c);
+      d.set(src.length > len ? src.subarray(0, len) : src);
+      channels.push(d);
+    }
+    return makeBuffer(channels, len, buffer.sampleRate);
+  }
+
+  // Speed change WITHOUT a pitch change: WSOLA time stretching (the same
+  // family of method Chrome uses when a video plays faster). The audio is cut
+  // into overlapping 40ms windows taken from the input at the new speed, and
+  // each window is nudged by up to 12ms to wherever its waveform lines up best
+  // with the one before it, so the overlaps add up smoothly instead of
+  // warbling. The search runs on a quarter-rate mono copy to stay fast, then
+  // is refined on the full signal, and all channels use the same window
+  // positions so stereo stays intact.
+  async function timeStretch(buffer, speedVal, onProgress){
+    const sr = buffer.sampleRate, inLen = buffer.length, chCount = buffer.numberOfChannels;
+    const input = [];
+    for (let c = 0; c < chCount; c++) input.push(buffer.getChannelData(c));
+    const N = 2 * Math.round(sr * 0.02);   // window length (even)
+    const hop = N / 2;                     // output hop: Hann windows at 50% overlap sum to 1
+    const overlap = N / 2;                 // compared region
+    const D = 4;                           // decimation for the coarse search
+    const range = Math.round(sr * 0.012 / D);
+    const win = new Float32Array(N);
+    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+
+    const gLen = Math.floor(inLen / D);
+    const guide = new Float32Array(gLen);
+    for (let i = 0; i < gLen; i++){
+      let s = 0;
+      for (let c = 0; c < chCount; c++){ const d = input[c]; const b = i * D; s += d[b] + d[b + 1] + d[b + 2] + d[b + 3]; }
+      guide[i] = s;
+      if ((i & 0xFFFFF) === 0xFFFFF) await new Promise(r => setTimeout(r, 0));
+    }
+    const mono = i => { let s = 0; for (let c = 0; c < chCount; c++) s += input[c][i] || 0; return s; };
+
+    const outLen = targetLength(buffer, speedVal);
+    const out = [];
+    for (let c = 0; c < chCount; c++) out.push(new Float32Array(outLen + N));
+    const wsum = new Float32Array(outLen + N);
+    const gOverlap = overlap / D;
+
+    let prev = 0;
+    let lastYield = performance.now();
+    for (let k = 0; k * hop < outLen; k++){
+      const outPos = k * hop;
+      let pos = 0;
+      if (k > 0){
+        const nominal = Math.round(k * hop * speedVal);
+        const natural = prev + hop; // where the previous window would have continued
+        // Coarse search on the decimated guide.
+        const gNat = Math.floor(natural / D), gNom = Math.floor(nominal / D);
+        let best = gNom, bestScore = -Infinity;
+        const lo = Math.max(0, gNom - range), hi = Math.min(gLen - gOverlap, gNom + range);
+        if (gNat + gOverlap <= gLen && lo <= hi){
+          for (let g = lo; g <= hi; g++){
+            let dot = 0, en = 1e-9;
+            for (let i = 0; i < gOverlap; i++){ const v = guide[g + i]; dot += v * guide[gNat + i]; en += v * v; }
+            const score = dot / Math.sqrt(en);
+            if (score > bestScore){ bestScore = score; best = g; }
+          }
+        }
+        // Fine search on the full signal, a few samples either side.
+        pos = best * D;
+        if (natural + overlap <= inLen){
+          let fineBest = pos, fineScore = -Infinity;
+          for (let p = Math.max(0, pos - D); p <= pos + D; p++){
+            let dot = 0, en = 1e-9;
+            for (let i = 0; i < overlap; i += 2){ const v = mono(p + i); dot += v * mono(natural + i); en += v * v; }
+            const score = dot / Math.sqrt(en);
+            if (score > fineScore){ fineScore = score; fineBest = p; }
+          }
+          pos = fineBest;
+        }
+      }
+      // Near the end a window would run past the input, so it is pulled back
+      // to the last full window rather than trailing off into silence.
+      pos = Math.max(0, Math.min(pos, inLen - N));
+      const end = Math.min(N, inLen - pos);
+      for (let c = 0; c < chCount; c++){
+        const src = input[c], dst = out[c];
+        for (let i = 0; i < end; i++) dst[outPos + i] += src[pos + i] * win[i];
+      }
+      for (let i = 0; i < end; i++) wsum[outPos + i] += win[i];
+      prev = pos;
+      if (performance.now() - lastYield > 100){
+        if (onProgress) onProgress(Math.min(1, outPos / outLen));
+        await new Promise(r => setTimeout(r, 0));
+        lastYield = performance.now();
+      }
+    }
+    // Dividing by the summed window makes the very first and last half
+    // windows full volume too, instead of fading in and out.
+    for (let c = 0; c < chCount; c++){
+      const d = out[c];
+      for (let i = 0; i < outLen; i++){
+        d[i] = wsum[i] > 1e-9 ? d[i] / wsum[i] : 0;
+        if ((i & 0xFFFFF) === 0xFFFFF) await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    return makeBuffer(out, outLen, sr);
+  }
+
+  async function renderSpeed(buffer, speedVal, keepPitch, onProgress){
+    if (speedVal === 1) return buffer;
+    return keepPitch ? timeStretch(buffer, speedVal, onProgress) : resampleSpeed(buffer, speedVal);
+  }
+
+  function currentBuffer(){
+    return reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
+  }
+
+  // The preview renders the same audio as the download and keeps the most
+  // recent result, so playing again with unchanged settings starts at once.
   let previewSource = null;
+  let previewCache = null; // { buffer, speed, keepPitch, rendered }
+  let previewToken = 0;
+
+  async function renderCurrent(onProgress){
+    const buffer = currentBuffer();
+    const keepPitch = keepPitchCheckbox.checked;
+    if (previewCache && previewCache.buffer === buffer && previewCache.speed === speed && previewCache.keepPitch === keepPitch){
+      return previewCache.rendered;
+    }
+    const rendered = await renderSpeed(buffer, speed, keepPitch, onProgress);
+    previewCache = { buffer, speed, keepPitch, rendered };
+    return rendered;
+  }
+
+  function showProgress(label, p){
+    batchStatus.style.display = 'block';
+    batchStatus.textContent = p === undefined ? label : `${label} ${Math.round(p * 100)}%`;
+  }
 
   function stopPreview(){
+    previewToken++;
     if (previewSource){
       try { previewSource.stop(); } catch (e) {}
       previewSource = null;
@@ -230,13 +392,27 @@
     playBtn.textContent = 'Play preview';
   }
 
-  playBtn.addEventListener('click', () => {
-    if (previewSource){ stopPreview(); return; }
+  playBtn.addEventListener('click', async () => {
+    if (previewSource || playBtn.textContent !== 'Play preview'){ stopPreview(); batchStatus.style.display = 'none'; return; }
+    const token = ++previewToken;
+    playBtn.textContent = 'Stop preview';
     const ctx = ensureAudioCtx();
-    const { source } = buildGraph(ctx);
+    let rendered;
+    try {
+      rendered = await renderCurrent(p => { if (token === previewToken) showProgress('Preparing preview…', p); });
+    } catch (err){
+      console.error(err);
+      if (token === previewToken) stopPreview();
+      batchStatus.style.display = 'none';
+      return;
+    }
+    if (token !== previewToken) return;
+    batchStatus.style.display = 'none';
+    const source = ctx.createBufferSource();
+    source.buffer = rendered;
+    source.connect(ctx.destination);
     source.start();
     previewSource = source;
-    playBtn.textContent = 'Stop preview';
     source.onended = () => { if (previewSource === source) stopPreview(); };
   });
 
@@ -248,12 +424,7 @@
     stopPreview();
     downloadBtn.disabled = true;
     try {
-      const buffer = reverseCheckbox.checked ? getReversedBuffer() : audioBuffer;
-      const length = Math.ceil(buffer.duration / speed * buffer.sampleRate);
-      const offlineCtx = new OfflineAudioContext(buffer.numberOfChannels, length, buffer.sampleRate);
-      const { source } = buildGraph(offlineCtx);
-      source.start();
-      const rendered = await offlineCtx.startRendering();
+      const rendered = await renderCurrent(p => showProgress('Changing speed…', p));
 
       const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
       if (format === 'mp3'){
@@ -298,6 +469,7 @@
     const bitrate = parseInt(bitrateSelect.value, 10);
     const ext = format === 'mp3' ? 'mp3' : 'wav';
     const reverse = reverseCheckbox.checked;
+    const keepPitch = keepPitchCheckbox.checked;
     const curSpeed = speed;
     const suffix = (curSpeed !== 1 ? curSpeed + 'x' : '') + (reverse ? (curSpeed !== 1 ? ' reversed' : 'reversed') : '');
     const ctx = ensureAudioCtx();
@@ -310,11 +482,7 @@
         const arrayBuf = await item.file.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arrayBuf);
         const srcBuffer = reverse ? buildReversed(ctx, decoded) : decoded;
-        const length = Math.ceil(srcBuffer.duration / curSpeed * srcBuffer.sampleRate);
-        const offlineCtx = new OfflineAudioContext(srcBuffer.numberOfChannels, length, srcBuffer.sampleRate);
-        const { source } = buildGraphForBuffer(offlineCtx, srcBuffer, curSpeed);
-        source.start();
-        const rendered = await offlineCtx.startRendering();
+        const rendered = await renderSpeed(srcBuffer, curSpeed, keepPitch, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
         const blob = format === 'mp3'
           ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; })
           : Haven.encodeWav(rendered);
@@ -404,6 +572,7 @@
     originalName = Haven.baseName(item.name);
     audioBuffer = item.audioBuffer;
     reversedBuffer = null;
+    previewCache = null;
     dropzone.style.display = 'none';
     fileInfo.style.display = 'flex';
     fileName.textContent = item.name;
@@ -428,6 +597,7 @@
     activeIndex = -1;
     audioBuffer = null;
     reversedBuffer = null;
+    previewCache = null;
     dropzone.style.display = 'flex';
     fileInfo.style.display = 'none';
     speedFieldset.disabled = true;
@@ -441,6 +611,7 @@
     speedSlider.value = 1;
     speedOut.textContent = '1.00×';
     reverseCheckbox.checked = false;
+    keepPitchCheckbox.checked = true;
     formatManual = false;
     fileInput.value = '';
     renderFileList();

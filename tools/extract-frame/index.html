@@ -15,6 +15,30 @@
   #resultWrap{display:none;margin-top:16px;}
   #resultWrap.active{display:block;}
   #resultCanvas{max-width:100%;border:var(--border-default);border-radius:var(--radius);}
+  #framesWrap{display:none;width:100%;}
+  #framesWrap.active{display:block;}
+  .frame-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin-top:10px;}
+  .frame-thumb{
+    display:flex;flex-direction:column;gap:6px;padding:6px;
+    background:linear-gradient(135deg, rgba(var(--surface-warm-rgb),0.5), rgba(var(--surface-cool-rgb),0.5));
+    border:var(--border-default);border-radius:var(--radius);
+    color:var(--text-color);font-family:var(--font-body);font-size:var(--font-size-small);
+    cursor:pointer;transition:var(--transition-hover);text-align:left;
+  }
+  .frame-thumb canvas{width:100%;height:auto;display:block;border-radius:calc(var(--radius) / 2);background:var(--blackout);}
+  .frame-thumb .frame-label{display:flex;justify-content:space-between;align-items:center;gap:6px;}
+  .frame-thumb .frame-check{width:14px;height:14px;border:var(--border-default);border-radius:3px;flex-shrink:0;}
+  .frame-thumb:hover, .frame-thumb:focus-visible{border-color:var(--accent);transform:var(--hover-lift);box-shadow:var(--shadow-pop);outline:none;}
+  .frame-thumb[aria-pressed="true"]{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);color:var(--pink-text);}
+  .frame-thumb[aria-pressed="true"]:hover, .frame-thumb[aria-pressed="true"]:focus-visible{border-color:var(--pink-vivid);}
+  .frame-thumb[aria-pressed="true"] .frame-check{background:var(--pink-vivid);border-color:var(--pink-vivid);}
+  .frame-thumb:disabled{opacity:0.4;cursor:not-allowed;transform:none;box-shadow:none;}
+  @media (forced-colors: active){
+    .frame-thumb[aria-pressed="true"]{border-color:Highlight;}
+    .frame-thumb[aria-pressed="true"] .frame-check{background:Highlight;border-color:Highlight;}
+  }
+  .range-row{display:flex;gap:8px;}
+  .range-row .field{flex:1;min-width:0;}
 </style>
 </head>
 <body>
@@ -24,6 +48,39 @@
 <main class="tool-main">
   <section class="toolbar">
     <h1 class="tool-title">Video Extract</h1>
+
+    <fieldset id="captureFieldset" disabled>
+      <legend>Capture</legend>
+      <div class="modes" id="captureModes">
+        <button class="mode-btn active" data-mode="one">One frame</button>
+        <button class="mode-btn" data-mode="several">Several frames</button>
+      </div>
+      <div id="severalOptions" style="display:none;">
+        <div class="field" style="margin-top:10px;">
+          <label for="spacingSelect">How many</label>
+          <select id="spacingSelect">
+            <option value="count:6">6 frames</option>
+            <option value="count:12" selected>12 frames</option>
+            <option value="count:24">24 frames</option>
+            <option value="every:1">One every second</option>
+            <option value="every:5">One every 5 seconds</option>
+            <option value="every:10">One every 10 seconds</option>
+            <option value="every:30">One every 30 seconds</option>
+          </select>
+        </div>
+        <div class="range-row" style="margin-top:10px;">
+          <div class="field">
+            <label for="rangeStart">From (sec)</label>
+            <input type="number" id="rangeStart" min="0" step="0.1" value="0">
+          </div>
+          <div class="field">
+            <label for="rangeEnd">To (sec)</label>
+            <input type="number" id="rangeEnd" min="0" step="0.1" value="0">
+          </div>
+        </div>
+        <p class="hint-text" id="spacingOut" style="margin-top:10px;"></p>
+      </div>
+    </fieldset>
 
     <fieldset id="formatFieldset" disabled>
       <legend>Format</legend>
@@ -37,11 +94,19 @@
       </div>
     </fieldset>
 
-    <div class="actions">
+    <div class="actions" id="oneActions">
       <button class="btn primary" id="captureBtn" disabled>Capture this frame</button>
-      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
     </div>
+    <div class="actions" id="severalActions" style="display:none;">
+      <button class="btn primary" id="grabBtn" disabled>Grab frames</button>
+      <button class="btn" id="selectAllBtn" disabled>Select all</button>
+      <button class="btn primary" id="downloadSelectedBtn" disabled>Download selected</button>
+    </div>
+    <div class="actions">
+      <button class="btn" id="chooseAnotherBtn" disabled>Choose new video</button>
+    </div>
+    <p class="hint-text" id="framesStatus" style="display:none;" aria-live="polite"></p>
   </section>
 
   <section class="preview-area">
@@ -61,6 +126,10 @@
     <div id="resultWrap">
       <p class="hint-text">Captured frame:</p>
       <canvas id="resultCanvas"></canvas>
+    </div>
+    <div id="framesWrap">
+      <p class="hint-text" id="framesHint">Click a frame to select or deselect it.</p>
+      <div class="frame-grid" id="frameGrid"></div>
     </div>
   </section>
 </main>
@@ -94,7 +163,27 @@
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const downloadBtn = document.getElementById('downloadBtn');
 
+  const captureFieldset = document.getElementById('captureFieldset');
+  const captureModeButtons = document.querySelectorAll('#captureModes .mode-btn');
+  const severalOptions = document.getElementById('severalOptions');
+  const spacingSelect = document.getElementById('spacingSelect');
+  const rangeStart = document.getElementById('rangeStart');
+  const rangeEnd = document.getElementById('rangeEnd');
+  const spacingOut = document.getElementById('spacingOut');
+  const oneActions = document.getElementById('oneActions');
+  const severalActions = document.getElementById('severalActions');
+  const grabBtn = document.getElementById('grabBtn');
+  const selectAllBtn = document.getElementById('selectAllBtn');
+  const downloadSelectedBtn = document.getElementById('downloadSelectedBtn');
+  const framesStatus = document.getElementById('framesStatus');
+  const framesWrap = document.getElementById('framesWrap');
+  const frameGrid = document.getElementById('frameGrid');
+
   let format = 'png';
+  let mode = 'one';          // one | several
+  let frames = [];           // { time, selected } for the grabbed grid
+  let grabbing = false;
+  let grabToken = 0;
   let hasVideo = false;
   let hasCapture = false;
   let originalName = 'video';
@@ -140,9 +229,27 @@
       sourceVideo.classList.add('active');
       videoControls.classList.add('active');
       formatFieldset.disabled = false;
+      captureFieldset.disabled = false;
       captureBtn.disabled = false;
+      grabBtn.disabled = false;
       chooseAnotherBtn.disabled = false;
+      rangeStart.value = 0;
+      rangeEnd.value = (Math.floor(sourceVideo.duration * 10) / 10).toFixed(1);
+      rangeStart.max = rangeEnd.max = rangeEnd.value;
+      updateSpacingOut();
     };
+  }
+
+  // Right after loading or seeking, Chrome sometimes hands drawImage an empty
+  // frame, which saved a fully transparent image. Video frames are always opaque,
+  // so a clear probe pixel means "not ready yet": wait a moment and try again.
+  async function waitForOpaqueFrame(video){
+    for (let tries = 0; tries < 40; tries++){
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.drawImage(video, 0, 0, 1, 1);
+      if (probeCtx.getImageData(0, 0, 1, 1).data[3] > 0) return;
+      await new Promise(res => setTimeout(res, 50));
+    }
   }
 
   captureBtn.addEventListener('click', async () => {
@@ -150,15 +257,7 @@
     captureBtn.disabled = true;
     resultCanvas.width = sourceVideo.videoWidth;
     resultCanvas.height = sourceVideo.videoHeight;
-    // Right after loading or scrubbing, Chrome sometimes hands drawImage an empty
-    // frame, which saved a fully transparent image. Video frames are always opaque,
-    // so a clear probe pixel means "not ready yet": wait a moment and try again.
-    for (let tries = 0; tries < 40; tries++){
-      probeCtx.clearRect(0, 0, 1, 1);
-      probeCtx.drawImage(sourceVideo, 0, 0, 1, 1);
-      if (probeCtx.getImageData(0, 0, 1, 1).data[3] > 0) break;
-      await new Promise(res => setTimeout(res, 50));
-    }
+    await waitForOpaqueFrame(sourceVideo);
     rctx.drawImage(sourceVideo, 0, 0, resultCanvas.width, resultCanvas.height);
     captureBtn.disabled = false;
     resultCanvas.setAttribute('aria-label', `Captured frame, ${resultCanvas.width} by ${resultCanvas.height} pixels`);
@@ -177,9 +276,11 @@
     sourceVideo.load();
     if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
     resultWrap.classList.remove('active');
+    clearFrames();
     dropzone.style.display = 'flex';
     formatFieldset.disabled = true;
-    [captureBtn, chooseAnotherBtn, downloadBtn].forEach(el => el.disabled = true);
+    captureFieldset.disabled = true;
+    [captureBtn, chooseAnotherBtn, downloadBtn, grabBtn].forEach(el => el.disabled = true);
     fileInput.value = '';
   });
 
@@ -195,6 +296,203 @@
       a.click();
       URL.revokeObjectURL(url);
     }, mime, quality);
+  });
+
+  // ---------- several frames ----------
+  captureModeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      captureModeButtons.forEach(b => b.classList.toggle('active', b === btn));
+      mode = btn.dataset.mode;
+      const several = mode === 'several';
+      severalOptions.style.display = several ? 'block' : 'none';
+      oneActions.style.display = several ? 'none' : 'flex';
+      severalActions.style.display = several ? 'flex' : 'none';
+      resultWrap.style.display = several ? 'none' : '';
+      framesWrap.style.display = several ? '' : 'none';
+      framesStatus.style.display = several && framesStatus.textContent ? 'block' : 'none';
+      updateSpacingOut();
+    });
+  });
+
+  function readRange(){
+    const dur = sourceVideo.duration || 0;
+    let a = parseFloat(rangeStart.value), b = parseFloat(rangeEnd.value);
+    if (!isFinite(a)) a = 0;
+    if (!isFinite(b)) b = dur;
+    a = Math.max(0, Math.min(a, dur));
+    b = Math.max(0, Math.min(b, dur));
+    if (b < a) [a, b] = [b, a];
+    return { start: a, end: b };
+  }
+
+  // Frames sit in the middle of equal slices of the range, so the first one
+  // isn't the fade-in from black and the last isn't the final frame after
+  // the clip has already ended. "Every N seconds" starts at the range start.
+  function frameTimes(){
+    const { start, end } = readRange();
+    const span = end - start;
+    const [kind, value] = spacingSelect.value.split(':');
+    const n = parseFloat(value);
+    if (span <= 0) return [start];
+    if (kind === 'count'){
+      // Rounded to the precision used in the file names, so a name like
+      // "0m2.1s" is exactly when that frame was taken.
+      const gap = span / n;
+      stampDigits = gap >= 0.1 ? 1 : gap >= 0.01 ? 2 : 3;
+      const k = Math.pow(10, stampDigits);
+      return Array.from({ length: n }, (_, i) => Math.round((start + span * (i + 0.5) / n) * k) / k);
+    }
+    stampDigits = n >= 0.1 ? 1 : 3;
+    const times = [];
+    for (let t = start; t < end - 0.001 && times.length < MAX_FRAMES; t += n) times.push(t);
+    return times;
+  }
+  const MAX_FRAMES = 200;
+
+  function updateSpacingOut(){
+    if (!hasVideo || mode !== 'several') { spacingOut.textContent = ''; return; }
+    const times = frameTimes();
+    const { start, end } = readRange();
+    spacingOut.textContent = times.length >= MAX_FRAMES
+      ? `That would be more than ${MAX_FRAMES} frames, so only the first ${MAX_FRAMES} will be grabbed.`
+      : `${times.length} frame${times.length === 1 ? '' : 's'} from ${formatStamp(start)} to ${formatStamp(end)}.`;
+  }
+  spacingSelect.addEventListener('change', updateSpacingOut);
+  rangeStart.addEventListener('input', updateSpacingOut);
+  rangeEnd.addEventListener('input', updateSpacingOut);
+
+  // "0m12.5s" style, short enough for a file name and clear about units.
+  // Frames closer together than a tenth of a second get more decimals, so
+  // two frames never share a name. Set by frameTimes.
+  let stampDigits = 1;
+  function formatStamp(t){
+    const m = Math.floor(t / 60);
+    const s = (t - m * 60).toFixed(stampDigits).replace(/\.?0+$/, '') || '0';
+    return `${m}m${s}s`;
+  }
+
+  function seekTo(time){
+    return new Promise(resolve => {
+      if (Math.abs(sourceVideo.currentTime - time) < 1e-4 && !sourceVideo.seeking){ resolve(); return; }
+      sourceVideo.addEventListener('seeked', () => resolve(), { once: true });
+      // Half a millisecond past the time, so a time that lands exactly on a
+      // frame's start never rounds down to the frame before it.
+      sourceVideo.currentTime = Math.min(time + 0.0005, sourceVideo.duration);
+    });
+  }
+
+  function setFramesStatus(text){
+    framesStatus.textContent = text;
+    framesStatus.style.display = text ? 'block' : 'none';
+  }
+
+  function clearFrames(){
+    grabToken++;
+    grabbing = false;
+    frames = [];
+    frameGrid.innerHTML = '';
+    framesWrap.classList.remove('active');
+    setFramesStatus('');
+    updateFrameButtons();
+  }
+
+  function updateFrameButtons(){
+    const n = frames.filter(f => f.selected).length;
+    selectAllBtn.disabled = grabbing || frames.length === 0;
+    selectAllBtn.textContent = frames.length && n === frames.length ? 'Select none' : 'Select all';
+    downloadSelectedBtn.disabled = grabbing || n === 0;
+    downloadSelectedBtn.textContent = n ? `Download ${n} selected` : 'Download selected';
+    grabBtn.disabled = grabbing || !hasVideo;
+    captureFieldset.disabled = grabbing || !hasVideo;
+    chooseAnotherBtn.disabled = grabbing || !hasVideo;
+  }
+
+  // Thumbnails are drawn small (240px wide) so a grid of 24 frames from a 4K
+  // clip stays light. The full-size frame is only drawn again at download.
+  const THUMB_W = 240;
+
+  grabBtn.addEventListener('click', async () => {
+    if (!hasVideo || grabbing) return;
+    sourceVideo.pause();
+    const times = frameTimes();
+    const token = ++grabToken;
+    grabbing = true;
+    frames = [];
+    frameGrid.innerHTML = '';
+    framesWrap.classList.add('active');
+    updateFrameButtons();
+    const tw = Math.min(THUMB_W, sourceVideo.videoWidth);
+    const th = Math.max(1, Math.round(tw * sourceVideo.videoHeight / sourceVideo.videoWidth));
+    for (let i = 0; i < times.length; i++){
+      if (token !== grabToken) return;
+      setFramesStatus(`Grabbing frame ${i + 1} of ${times.length}…`);
+      await seekTo(times[i]);
+      await waitForOpaqueFrame(sourceVideo);
+      if (token !== grabToken) return;
+      const frame = { time: times[i], selected: true };
+      frames.push(frame);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'frame-thumb';
+      btn.setAttribute('aria-pressed', 'true');
+      btn.setAttribute('aria-label', `Frame at ${formatStamp(times[i])}`);
+      const c = document.createElement('canvas');
+      c.width = tw; c.height = th;
+      c.getContext('2d').drawImage(sourceVideo, 0, 0, tw, th);
+      const label = document.createElement('span');
+      label.className = 'frame-label';
+      label.innerHTML = `<span>${formatStamp(times[i])}</span><span class="frame-check" aria-hidden="true"></span>`;
+      btn.append(c, label);
+      btn.addEventListener('click', () => {
+        frame.selected = !frame.selected;
+        btn.setAttribute('aria-pressed', String(frame.selected));
+        updateFrameButtons();
+      });
+      frameGrid.appendChild(btn);
+    }
+    grabbing = false;
+    setFramesStatus(`Grabbed ${frames.length} frame${frames.length === 1 ? '' : 's'}. All are selected to start with.`);
+    updateFrameButtons();
+  });
+
+  selectAllBtn.addEventListener('click', () => {
+    const all = frames.every(f => f.selected);
+    frames.forEach(f => { f.selected = !all; });
+    frameGrid.querySelectorAll('.frame-thumb').forEach((b, i) => b.setAttribute('aria-pressed', String(frames[i].selected)));
+    updateFrameButtons();
+  });
+
+  downloadSelectedBtn.addEventListener('click', async () => {
+    const picked = frames.filter(f => f.selected);
+    if (!picked.length || grabbing) return;
+    grabbing = true;
+    updateFrameButtons();
+    const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+    const quality = format === 'jpeg' ? parseInt(qualitySlider.value, 10) / 100 : undefined;
+    const ext = format === 'jpeg' ? 'jpg' : 'png';
+    const full = document.createElement('canvas');
+    full.width = sourceVideo.videoWidth;
+    full.height = sourceVideo.videoHeight;
+    const fctx = full.getContext('2d');
+    // Each frame is drawn at full size and saved one at a time, so only one
+    // full-size frame is ever held in memory before it starts downloading.
+    try {
+      for (let i = 0; i < picked.length; i++){
+        setFramesStatus(`Saving frame ${i + 1} of ${picked.length}…`);
+        await seekTo(picked[i].time);
+        await waitForOpaqueFrame(sourceVideo);
+        fctx.drawImage(sourceVideo, 0, 0, full.width, full.height);
+        const blob = await new Promise(res => full.toBlob(res, mime, quality));
+        await Haven.downloadSequentially([{ name: `${originalName} (frame ${formatStamp(picked[i].time)}).${ext}`, blob }]);
+      }
+      setFramesStatus(`Downloaded ${picked.length} frame${picked.length === 1 ? '' : 's'}.`);
+    } catch (err){
+      console.error(err);
+      setFramesStatus("Couldn't save those frames. Try again, or try a different video.");
+    } finally {
+      grabbing = false;
+      updateFrameButtons();
+    }
   });
 })();
 </script>

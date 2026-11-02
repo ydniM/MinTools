@@ -56,6 +56,7 @@
         <label>Volume <span id="volumeOut">100%</span></label>
         <input type="range" id="volumeSlider" min="0" max="200" step="1" value="100">
       </div>
+      <p class="hint-text" id="clipWarning" style="display:none;margin-top:10px;" aria-live="polite"></p>
       <div class="actions" style="margin-top:10px;">
         <button class="btn" id="normalizeBtn" disabled>Auto normalize</button>
       </div>
@@ -129,6 +130,7 @@
   const volumeSlider = document.getElementById('volumeSlider');
   const volumeOut = document.getElementById('volumeOut');
   const normalizeBtn = document.getElementById('normalizeBtn');
+  const clipWarning = document.getElementById('clipWarning');
   const playBtn = document.getElementById('playBtn');
   const resetBtn = document.getElementById('resetBtn');
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
@@ -319,6 +321,7 @@
     if (draggingHandle === 'start') trimStart = Math.min(t, trimEnd - minGap);
     else trimEnd = Math.max(t, trimStart + minGap);
     drawOverlay();
+    updateClipWarning();
   }
 
   function onOverlayUp(){ draggingHandle = null; }
@@ -339,26 +342,56 @@
   fadeInSlider.addEventListener('input', updateFadeOutputs);
   fadeOutSlider.addEventListener('input', updateFadeOutputs);
 
-  volumeSlider.addEventListener('input', () => {
-    volumeOut.textContent = volumeSlider.value + '%';
-  });
-
-  normalizeBtn.addEventListener('click', () => {
-    if (!audioBuffer) return;
+  // Loudest sample in the selection. Cached per selection, since dragging the
+  // volume slider asks for it on every move.
+  let peakCache = null; // { buffer, start, end, peak }
+  function selectionPeak(){
+    if (!audioBuffer) return 0;
+    if (peakCache && peakCache.buffer === audioBuffer && peakCache.start === trimStart && peakCache.end === trimEnd) return peakCache.peak;
     let peak = 0;
+    const s0 = Math.floor(trimStart * audioBuffer.sampleRate);
+    const s1 = Math.min(audioBuffer.length, Math.floor(trimEnd * audioBuffer.sampleRate));
     for (let ch = 0; ch < audioBuffer.numberOfChannels; ch++){
       const data = audioBuffer.getChannelData(ch);
-      const s0 = Math.floor(trimStart * audioBuffer.sampleRate);
-      const s1 = Math.floor(trimEnd * audioBuffer.sampleRate);
       for (let i = s0; i < s1; i++){
         const a = Math.abs(data[i]);
         if (a > peak) peak = a;
       }
     }
+    peakCache = { buffer: audioBuffer, start: trimStart, end: trimEnd, peak };
+    return peak;
+  }
+
+  // Anything pushed past full scale (0 dB) gets cut off flat when it is
+  // saved, which sounds like crackling distortion.
+  function updateClipWarning(){
+    const volume = parseInt(volumeSlider.value, 10) / 100;
+    const peak = selectionPeak();
+    const over = peak > 0 && volume > 0 ? 20 * Math.log10(peak * volume) : -Infinity;
+    // Peaks sitting right at full scale distort too once saved as MP3, so the
+    // warning starts just below it (Auto normalize stops lower, at -0.2 dB).
+    if (over >= -0.05){
+      const amount = over >= 0.05 ? `go ${over.toFixed(1)} dB over the limit` : 'hit the limit';
+      clipWarning.textContent = `At this volume the loudest parts ${amount} and will sound distorted. Auto normalize makes it as loud as it can go without that.`;
+      clipWarning.style.display = 'block';
+    } else {
+      clipWarning.style.display = 'none';
+    }
+  }
+
+  volumeSlider.addEventListener('input', () => {
+    volumeOut.textContent = volumeSlider.value + '%';
+    updateClipWarning();
+  });
+
+  normalizeBtn.addEventListener('click', () => {
+    if (!audioBuffer) return;
+    const peak = selectionPeak();
     if (peak <= 0) return;
     const gain = Math.max(0, Math.min(2, 0.98 / peak));
     volumeSlider.value = Math.round(gain * 100);
     volumeOut.textContent = volumeSlider.value + '%';
+    updateClipWarning();
   });
 
   // ---------- render pipeline (shared by preview + export) ----------
@@ -463,6 +496,7 @@
     volumeSlider.value = 100; volumeOut.textContent = '100%';
     trimStart = 0;
     trimEnd = audioBuffer ? audioBuffer.duration : 0;
+    updateClipWarning();
   }
 
   async function loadFile(file){
@@ -509,6 +543,7 @@
     hasAudio = false;
     audioBuffer = null;
     formatManual = false;
+    clipWarning.style.display = 'none';
     waveformWrap.classList.remove('active');
     timeReadout.style.display = 'none';
     dropzone.style.display = 'flex';

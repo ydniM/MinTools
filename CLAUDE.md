@@ -187,7 +187,13 @@ the identical thing, not before.
 ## Known limits
 
 - Video tools that re-render (`recordCanvasFromVideo`) take about as long as the clip.
-- Audio Speed changes pitch along with speed (no time-stretch).
+- Audio Speed and Video Speed keep pitch by default ("Keep the original pitch"). Audio
+  Speed's is a plain-JS WSOLA time stretch; its speed change resamples through a 32-bit
+  float WAV decoded by the browser (filtered), because playbackRate aliased. Preview and
+  download share one render. Video Speed uses `preservesPitch`.
+- Video Speed reloads the video before each export: a second recording from the same
+  element came out about 2 s long and silent. Real-time capture can't keep up with 1440p60
+  at 2x on a slow machine (the clip comes out long).
 - Document Compress turns pages into pictures, so text is no longer selectable.
 - Image Metadata reads and strips JPEG only.
 - Video Merge falls back to WebM if an MP4 export comes out without a video track.
