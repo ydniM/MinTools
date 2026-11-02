@@ -33,7 +33,7 @@
 
     <fieldset>
       <legend>Format</legend>
-      <div class="modes" id="formatModes">
+      <div class="modes" id="formatModes" data-remember="format">
         <button class="mode-btn active" data-format="webm">WebM</button>
         <button class="mode-btn" data-format="mp4">MP4</button>
       </div>
@@ -456,6 +456,8 @@
       exportBtn.disabled = clips.length < 2;
     }
   });
+
+  Haven.rememberSettings('video-merge');
 })();
 </script>
 

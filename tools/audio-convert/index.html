@@ -31,13 +31,13 @@
 
     <fieldset>
       <legend>Format</legend>
-      <div class="modes" id="formatModes">
+      <div class="modes" id="formatModes" data-remember="format">
         <button class="mode-btn active" data-format="mp3">MP3</button>
         <button class="mode-btn" data-format="wav">WAV</button>
       </div>
       <div class="field" id="bitrateField" style="margin-top:10px;">
         <label>Quality</label>
-        <select id="bitrateSelect">
+        <select id="bitrateSelect" data-remember="quality">
           <option value="match" selected>Match original</option>
           <option value="96">96 kbps</option>
           <option value="128">128 kbps</option>
@@ -317,6 +317,8 @@
     downloadAllBtn.disabled = files.length < 2;
     downloaded = true;
   });
+
+  Haven.rememberSettings('audio-convert');
 })();
 </script>
 

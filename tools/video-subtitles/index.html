@@ -49,17 +49,17 @@
 
     <fieldset id="styleFieldset" disabled>
       <legend>Position</legend>
-      <div class="modes" id="positionModes">
+      <div class="modes" id="positionModes" data-remember="position">
         <button class="mode-btn" data-pos="top">Top</button>
         <button class="mode-btn active" data-pos="bottom">Bottom</button>
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Text size <span id="fontSizeOut">28px</span></label>
-        <input type="range" id="fontSizeSlider" min="14" max="64" step="1" value="28">
+        <input type="range" id="fontSizeSlider" data-remember="text-size" min="14" max="64" step="1" value="28">
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Text color</label>
-        <input type="color" id="textColorInput" value="#FFFFFF">
+        <input type="color" id="textColorInput" data-remember="text-color" value="#FFFFFF">
       </div>
     </fieldset>
 
@@ -274,6 +274,8 @@
       chooseAnotherBtn.disabled = false;
     }
   });
+
+  Haven.rememberSettings('video-subtitles');
 })();
 </script>
 

@@ -39,7 +39,7 @@
       <legend>Options</legend>
       <div class="field" style="margin-top:10px;">
         <label>Frame rate <span id="fpsOut">10 fps</span></label>
-        <input type="range" id="fpsSlider" min="4" max="20" step="1" value="10">
+        <input type="range" id="fpsSlider" data-remember="fps" min="4" max="20" step="1" value="10">
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Size <span id="scaleOut">100%</span></label>
@@ -321,6 +321,8 @@
     a.click();
     URL.revokeObjectURL(url);
   });
+
+  Haven.rememberSettings('video-to-gif');
 })();
 </script>
 

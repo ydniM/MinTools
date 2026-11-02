@@ -51,14 +51,14 @@
 
     <fieldset id="captureFieldset" disabled>
       <legend>Capture</legend>
-      <div class="modes" id="captureModes">
+      <div class="modes" id="captureModes" data-remember="capture">
         <button class="mode-btn active" data-mode="one">One frame</button>
         <button class="mode-btn" data-mode="several">Several frames</button>
       </div>
       <div id="severalOptions" style="display:none;">
         <div class="field" style="margin-top:10px;">
           <label for="spacingSelect">How many</label>
-          <select id="spacingSelect">
+          <select id="spacingSelect" data-remember="how-many">
             <option value="count:6">6 frames</option>
             <option value="count:12" selected>12 frames</option>
             <option value="count:24">24 frames</option>
@@ -84,13 +84,13 @@
 
     <fieldset id="formatFieldset" disabled>
       <legend>Format</legend>
-      <div class="modes" id="formatModes">
+      <div class="modes" id="formatModes" data-remember="format">
         <button class="mode-btn active" data-format="png">PNG</button>
         <button class="mode-btn" data-format="jpeg">JPG</button>
       </div>
       <div class="field" id="qualityField" style="margin-top:10px;display:none;">
         <label>Quality <span id="qualityOut">90%</span></label>
-        <input type="range" id="qualitySlider" min="10" max="100" step="5" value="90">
+        <input type="range" id="qualitySlider" data-remember="quality" min="10" max="100" step="5" value="90">
       </div>
     </fieldset>
 
@@ -494,6 +494,8 @@
       updateFrameButtons();
     }
   });
+
+  Haven.rememberSettings('extract-frame');
 })();
 </script>
 

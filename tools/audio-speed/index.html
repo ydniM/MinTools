@@ -33,14 +33,14 @@
       <legend>Speed</legend>
       <div class="field">
         <label>Speed <span id="speedOut">1.00&times;</span></label>
-        <input type="range" id="speedSlider" min="0.25" max="4" step="0.05" value="1">
+        <input type="range" id="speedSlider" data-remember="speed" min="0.25" max="4" step="0.05" value="1">
       </div>
       <label class="lock-row" style="margin-top:10px;">
-        <input type="checkbox" id="keepPitchCheckbox" checked>
+        <input type="checkbox" id="keepPitchCheckbox" data-remember="keep-pitch" checked>
         Keep the original pitch
       </label>
       <label class="lock-row">
-        <input type="checkbox" id="reverseCheckbox">
+        <input type="checkbox" id="reverseCheckbox" data-remember="reverse">
         Play in reverse
       </label>
       <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
@@ -586,8 +586,8 @@
     renderFileList();
   }
 
-  // Full reset: empties the file list and resets speed/reverse back to
-  // neutral too (format/bitrate are left as-is). Shared by "Clear all" and
+  // Full reset: empties the file list. Speed, reverse and keep pitch stay as
+  // they are, since they're remembered settings. Shared by "Clear all" and
   // by removing the last remaining file, so both paths land on the same
   // empty state.
   function showEmptyState(){
@@ -607,15 +607,12 @@
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'none';
     durationOut.textContent = '';
-    speed = 1;
-    speedSlider.value = 1;
-    speedOut.textContent = '1.00×';
-    reverseCheckbox.checked = false;
-    keepPitchCheckbox.checked = true;
     formatManual = false;
     fileInput.value = '';
     renderFileList();
   }
+
+  Haven.rememberSettings('audio-speed');
 })();
 </script>
 

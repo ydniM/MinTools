@@ -22,21 +22,21 @@
 
     <fieldset id="modeFieldset" disabled>
       <legend>Text / Image</legend>
-      <div class="modes" id="wmModes">
+      <div class="modes" id="wmModes" data-remember="type">
         <button class="mode-btn active" data-mode="text">Text</button>
         <button class="mode-btn" data-mode="image">Image</button>
       </div>
       <div class="field" id="wmTextField" style="margin-top:10px;">
         <label>Watermark text</label>
-        <input type="text" id="wmTextInput" placeholder="e.g. yourname.com">
+        <input type="text" id="wmTextInput" data-remember="text" placeholder="e.g. yourname.com">
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
         <label>Text size <span id="wmFontSizeOut">5%</span></label>
-        <input type="range" id="wmFontSizeSlider" min="1" max="25" step="1" value="5">
+        <input type="range" id="wmFontSizeSlider" data-remember="text-size" min="1" max="25" step="1" value="5">
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
         <label>Color</label>
-        <input type="color" id="wmColorInput" value="#FBF8FF">
+        <input type="color" id="wmColorInput" data-remember="text-color" value="#FBF8FF">
       </div>
       <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
         <label>Watermark image</label>
@@ -46,7 +46,7 @@
       </div>
       <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
         <label>Image size <span id="wmScaleOut">25%</span></label>
-        <input type="range" id="wmScaleSlider" min="5" max="80" step="1" value="25">
+        <input type="range" id="wmScaleSlider" data-remember="image-size" min="5" max="80" step="1" value="25">
       </div>
     </fieldset>
 
@@ -54,7 +54,7 @@
       <legend>Placement</legend>
       <div class="field" style="margin-top:10px;">
         <label>Opacity <span id="wmOpacityOut">100%</span></label>
-        <input type="range" id="wmOpacitySlider" min="10" max="100" step="1" value="100">
+        <input type="range" id="wmOpacitySlider" data-remember="opacity" min="10" max="100" step="1" value="100">
       </div>
       <div class="position-grid" id="wmPositionGrid" style="margin-top:10px;">
         <button class="btn" data-anchor="top-left" title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
@@ -345,6 +345,8 @@
       chooseAnotherBtn.disabled = false;
     }
   });
+
+  Haven.rememberSettings('video-watermark');
 })();
 </script>
 

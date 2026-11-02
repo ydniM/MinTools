@@ -31,7 +31,7 @@
 
     <fieldset id="speedFieldset" disabled>
       <legend>Speed</legend>
-      <div class="modes" id="speedModes">
+      <div class="modes" id="speedModes" data-remember="speed">
         <button class="mode-btn" data-speed="0.25">0.25&times;</button>
         <button class="mode-btn" data-speed="0.5">0.5&times;</button>
         <button class="mode-btn" data-speed="0.75">0.75&times;</button>
@@ -41,7 +41,7 @@
         <button class="mode-btn" data-speed="4">4&times;</button>
       </div>
       <label class="lock-row" style="margin-top:10px;">
-        <input type="checkbox" id="keepPitchCheckbox" checked>
+        <input type="checkbox" id="keepPitchCheckbox" data-remember="keep-pitch" checked>
         Keep the original pitch
       </label>
       <p class="hint-text" id="durationOut" style="margin-top:10px;"></p>
@@ -306,6 +306,8 @@
     downloadAllBtn.disabled = files.length < 2;
     exportBtn.disabled = activeIndex === -1;
   });
+
+  Haven.rememberSettings('video-speed');
 })();
 </script>
 

@@ -42,11 +42,11 @@
       <p class="hint-text">Drag the handles on the waveform to set the start and end points.</p>
       <div class="field" id="fadeInField" style="margin-top:10px;">
         <label>Fade in <span id="fadeInOut">0.0s</span></label>
-        <input type="range" id="fadeInSlider" min="0" max="50" step="1" value="0">
+        <input type="range" id="fadeInSlider" data-remember="fade-in" min="0" max="50" step="1" value="0">
       </div>
       <div class="field" id="fadeOutField" style="margin-top:10px;">
         <label>Fade out <span id="fadeOutOut">0.0s</span></label>
-        <input type="range" id="fadeOutSlider" min="0" max="50" step="1" value="0">
+        <input type="range" id="fadeOutSlider" data-remember="fade-out" min="0" max="50" step="1" value="0">
       </div>
     </fieldset>
 
@@ -490,8 +490,14 @@
   // ---------- file loading ----------
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
 
-  function resetControls(){
-    fadeInSlider.value = 0; fadeOutSlider.value = 0;
+  // A new file keeps the fade lengths, since those are remembered settings.
+  // Only the Reset button puts them back to zero, and it fires change so the
+  // remembered copy matches what's on screen.
+  function resetControls(resetFades){
+    if (resetFades){
+      fadeInSlider.value = 0; fadeOutSlider.value = 0;
+      [fadeInSlider, fadeOutSlider].forEach(s => s.dispatchEvent(new Event('change')));
+    }
     updateFadeOutputs();
     volumeSlider.value = 100; volumeOut.textContent = '100%';
     trimStart = 0;
@@ -534,7 +540,7 @@
 
   resetBtn.addEventListener('click', () => {
     stopPreview();
-    resetControls();
+    resetControls(true);
     drawOverlay();
   });
 
@@ -550,6 +556,8 @@
     audioControls.forEach(el => el.disabled = true);
     fileInput.value = '';
   });
+
+  Haven.rememberSettings('audio-editor');
 })();
 </script>
 

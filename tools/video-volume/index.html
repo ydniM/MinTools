@@ -33,7 +33,7 @@
       <legend>Volume</legend>
       <div class="field">
         <label>Level <span id="gainOut">100%</span></label>
-        <input type="range" id="gainSlider" min="0" max="300" step="5" value="100">
+        <input type="range" id="gainSlider" data-remember="level" min="0" max="300" step="5" value="100">
       </div>
     </fieldset>
 
@@ -347,6 +347,8 @@
     downloadAllBtn.disabled = files.length < 2;
     exportBtn.disabled = activeIndex === -1;
   });
+
+  Haven.rememberSettings('video-volume');
 })();
 </script>
 

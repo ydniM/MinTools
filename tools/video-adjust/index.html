@@ -33,17 +33,17 @@
       <legend>Adjust</legend>
       <div class="field" style="margin-top:10px;">
         <label>Brightness <span id="brightnessOut">0%</span></label>
-        <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0">
+        <input type="range" id="brightnessSlider" data-remember="brightness" min="-100" max="100" step="1" value="0">
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Contrast <span id="contrastOut">0%</span></label>
-        <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0">
+        <input type="range" id="contrastSlider" data-remember="contrast" min="-100" max="100" step="1" value="0">
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Saturation <span id="saturationOut">0%</span></label>
-        <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0">
+        <input type="range" id="saturationSlider" data-remember="saturation" min="-100" max="100" step="1" value="0">
       </div>
-      <div class="modes" id="filterModes" style="margin-top:10px;">
+      <div class="modes" id="filterModes" data-remember="filter" style="margin-top:10px;">
         <button class="mode-btn active" data-filter="none">None</button>
         <button class="mode-btn" data-filter="grayscale">Grayscale</button>
         <button class="mode-btn" data-filter="sepia">Sepia</button>
@@ -164,9 +164,11 @@
     s.addEventListener('input', () => { updateSliderOutputs(); renderPreview(); });
   });
 
+  // Works before a video loads too, so a remembered filter is picked straight
+  // away. renderPreview skips drawing until there's a video, and every frame
+  // after that is drawn with whichever filter is active.
   filterModeBtns.forEach(btn => {
     btn.addEventListener('click', () => {
-      if (!hasVideo) return;
       setFilterMode(btn.dataset.filter);
       renderPreview();
     });
@@ -288,8 +290,10 @@
 
   resetBtn.addEventListener('click', () => {
     brightnessSlider.value = 0; contrastSlider.value = 0; saturationSlider.value = 0;
+    [brightnessSlider, contrastSlider, saturationSlider].forEach(sl => sl.dispatchEvent(new Event('change')));
     updateSliderOutputs();
-    setFilterMode('none');
+    // A dispatched click, so the remembered settings see the change too.
+    filterModeBtns[0].dispatchEvent(new MouseEvent('click', { bubbles: true }));
     renderPreview();
   });
 
@@ -370,6 +374,8 @@
     downloadAllBtn.disabled = files.length < 2;
     exportBtn.disabled = activeIndex === -1;
   });
+
+  Haven.rememberSettings('video-adjust');
 })();
 </script>
 

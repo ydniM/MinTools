@@ -116,7 +116,7 @@
         </div>
       </div>
       <label class="lock-row">
-        <input type="checkbox" id="lockAspect" checked>
+        <input type="checkbox" id="lockAspect" data-remember="lock-aspect" checked>
         Lock aspect ratio
       </label>
     </fieldset>
@@ -760,6 +760,8 @@
       chooseAnotherBtn.disabled = false;
     }
   });
+
+  Haven.rememberSettings('video-transform');
 })();
 </script>
 
