@@ -53,6 +53,7 @@
     <div class="actions">
       <button class="btn primary" id="downloadBtn" disabled>Merge &amp; download</button>
     </div>
+    <p class="hint-text" id="mergeStatus" style="display:none;" aria-live="polite"></p>
   </section>
 
   <section class="preview-area">
@@ -107,20 +108,45 @@
   let nextId = 1;
   let audioCtx = null;
   let format = 'wav'; // wav | mp3
+  let formatManual = false; // true once she picks a format herself
   let selectedId = null;
+  const mergeStatus = document.getElementById('mergeStatus');
 
+  // ---------- output format ----------
+  // Merging MP3s into WAV made a file about ten times bigger than the clips put
+  // together, since WAV is uncompressed. Until she picks a format, the output
+  // follows the clips: WAV only when every clip is lossless, otherwise MP3 at
+  // the quality nearest the best clip's bitrate.
+  function setFormat(f){
+    format = f;
+    formatButtons.forEach(b => b.classList.toggle('active', b.dataset.format === f));
+    bitrateField.style.display = f === 'mp3' ? 'flex' : 'none';
+  }
   formatButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      formatButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      format = btn.dataset.format;
-      bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
+      formatManual = true;
+      setFormat(btn.dataset.format);
     });
   });
+  bitrateSelect.addEventListener('change', () => { formatManual = true; });
+
+  function isLossless(c){
+    return /wav|flac|aiff/i.test(c.type) || /\.(wav|flac|aiff?)$/i.test(c.name);
+  }
+  function syncDefaultFormat(){
+    const loaded = clips.filter(c => c.buffer);
+    if (formatManual || !loaded.length) return;
+    if (loaded.every(isLossless)) { setFormat('wav'); return; }
+    const kbps = Math.max(...loaded.filter(c => !isLossless(c)).map(c => c.size * 8 / c.buffer.duration / 1000));
+    const options = Array.from(bitrateSelect.options, o => parseInt(o.value, 10));
+    bitrateSelect.value = String(options.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best));
+    setFormat('mp3');
+  }
 
   // ---------- MP3 encoding ----------
   // Same recipe as Audio Convert's encodeMp3: lamejs expects 16-bit PCM
-  // fed through in 1152-sample chunks (one MP3 frame's worth).
+  // fed through in 1152-sample chunks (one MP3 frame's worth). It pauses now
+  // and then so a long merge reports progress instead of freezing the page.
   function floatTo16(data){
     const out = new Int16Array(data.length);
     for (let i = 0; i < data.length; i++){
@@ -130,7 +156,7 @@
     return out;
   }
 
-  function encodeMp3(buffer, bitrate){
+  async function encodeMp3(buffer, bitrate, onProgress){
     const channels = buffer.numberOfChannels;
     const sampleRate = buffer.sampleRate;
     const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
@@ -139,11 +165,15 @@
 
     const chunks = [];
     const blockSize = 1152;
-    for (let i = 0; i < left.length; i += blockSize){
+    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
       const l = left.subarray(i, i + blockSize);
       const r = right ? right.subarray(i, i + blockSize) : undefined;
       const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
       if (mp3buf.length > 0) chunks.push(mp3buf);
+      if (n % 200 === 0){
+        if (onProgress) onProgress(i / left.length);
+        await new Promise(r => setTimeout(r, 0));
+      }
     }
     const end = encoder.flush();
     if (end.length > 0) chunks.push(end);
@@ -231,12 +261,7 @@
     const idx = clips.findIndex(c => c.id === id);
     if (idx === -1) return;
     if (btn.dataset.act === 'remove'){
-      URL.revokeObjectURL(clips[idx].url);
-      clips.splice(idx, 1);
-      if (id === selectedId){
-        if (clips.length) selectClip(clips[0].id);
-        else clearPreview();
-      }
+      removeClip(id);
     } else if (btn.dataset.act === 'up' && idx > 0){
       [clips[idx - 1], clips[idx]] = [clips[idx], clips[idx - 1]];
     } else if (btn.dataset.act === 'down' && idx < clips.length - 1){
@@ -260,7 +285,7 @@
     // from the decoded buffer purely for playback preview: decodeAudioData
     // consumes the arrayBuffer but a plain object URL still plays fine in
     // an <audio> element regardless.
-    const batch = files.map(file => ({ id: nextId++, name: file.name, size: file.size, url: URL.createObjectURL(file), buffer: null }));
+    const batch = files.map(file => ({ id: nextId++, name: file.name, type: file.type, size: file.size, url: URL.createObjectURL(file), buffer: null }));
     clips.push(...batch);
     downloaded = false;
     if (selectedId === null) selectClip(batch[0].id);
@@ -268,15 +293,35 @@
     batch.forEach(item => {
       files[batch.indexOf(item)].arrayBuffer()
         .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
-        .then(buffer => { item.buffer = buffer; renderFileList(); })
-        .catch(err => { console.error(err); item.name += ' (failed to load)'; renderFileList(); });
+        .then(buffer => { item.buffer = buffer; syncDefaultFormat(); renderFileList(); })
+        .catch(err => {
+          // A clip that can't be read is taken out of the list. Left in, it sat at
+          // "loading…" forever and kept Merge disabled for every other clip.
+          console.error(err);
+          removeClip(item.id);
+          alert(`Couldn't read ${item.name}. Try a different file or format.`);
+        });
     });
+  }
+
+  function removeClip(id){
+    const idx = clips.findIndex(c => c.id === id);
+    if (idx === -1) return;
+    URL.revokeObjectURL(clips[idx].url);
+    clips.splice(idx, 1);
+    if (id === selectedId){
+      if (clips.length) selectClip(clips[0].id);
+      else clearPreview();
+    }
+    if (!clips.length) dropzone.style.display = 'flex';
+    renderFileList();
   }
 
   clearAllBtn.addEventListener('click', () => {
     if (!confirm(`Remove all ${clips.length} clip${clips.length === 1 ? '' : 's'} from this list?`)) return;
     clips.forEach(c => URL.revokeObjectURL(c.url));
     clips = [];
+    formatManual = false;
     clearPreview();
     renderFileList();
     dropzone.style.display = 'flex';
@@ -301,18 +346,23 @@
         cursor += c.buffer.duration;
       });
 
+      mergeStatus.style.display = 'block';
+      mergeStatus.textContent = 'Merging…';
       const rendered = await offlineCtx.startRendering();
-      const blob = format === 'mp3' ? encodeMp3(rendered, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(rendered);
+      const blob = format === 'mp3'
+        ? await encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { mergeStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
+        : Haven.encodeWav(rendered);
       const ext = format === 'mp3' ? 'mp3' : 'wav';
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
       a.download = 'merged.' + ext;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
       downloaded = true;
     } finally {
-      downloadBtn.disabled = clips.length < 2;
+      mergeStatus.style.display = 'none';
+      updateSummary();
     }
   });
 })();

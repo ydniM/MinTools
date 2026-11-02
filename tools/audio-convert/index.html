@@ -132,24 +132,47 @@
     return out;
   }
 
-  function encodeMp3(buffer, bitrate){
+  // Encoding takes about a second per minute of audio, so it pauses every few
+  // seconds of audio to let the page redraw and report progress. Without that, a
+  // long file froze the whole page with no sign anything was happening.
+  async function encodeMp3(buffer, bitrate, onProgress, tag){
     const channels = buffer.numberOfChannels;
     const sampleRate = buffer.sampleRate;
     const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
     const left = floatTo16(buffer.getChannelData(0));
     const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
 
-    const chunks = [];
+    const chunks = tag ? [tag] : [];
     const blockSize = 1152;
-    for (let i = 0; i < left.length; i += blockSize){
+    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
       const l = left.subarray(i, i + blockSize);
       const r = right ? right.subarray(i, i + blockSize) : undefined;
       const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
       if (mp3buf.length > 0) chunks.push(mp3buf);
+      if (n % 200 === 0){
+        if (onProgress) onProgress(i / left.length);
+        await new Promise(r => setTimeout(r, 0));
+      }
     }
     const end = encoder.flush();
     if (end.length > 0) chunks.push(end);
     return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
+  // An MP3's title, artist and cover art live in an ID3v2 tag at the very start of
+  // the file. The encoder writes none, so an MP3 made from an MP3 copies the
+  // original's tag across rather than losing it.
+  async function readId3Tag(file){
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return null;
+    const size = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
+    const footer = head[5] & 0x10 ? 10 : 0;
+    return file.slice(0, 10 + size + footer);
+  }
+
+  function showStatus(text){
+    batchStatus.style.display = text ? 'block' : 'none';
+    batchStatus.textContent = text;
   }
 
   // ---------- file loading ----------
@@ -244,12 +267,10 @@
 
   function showMeta(buffer){
     Haven.drawWaveform(waveformCanvas, buffer);
-    const mins = Math.floor(buffer.duration / 60);
-    const secs = Math.round(buffer.duration % 60).toString().padStart(2, '0');
-    fileMeta.textContent = `${mins}:${secs} · ${buffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${buffer.sampleRate} Hz`;
+    fileMeta.textContent = `${Haven.formatDuration(buffer.duration)} · ${buffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${buffer.sampleRate} Hz`;
   }
 
-  convertBtn.addEventListener('click', () => {
+  convertBtn.addEventListener('click', async () => {
     const item = files[activeIndex];
     if (!item || !item.audioBuffer) return;
     convertBtn.disabled = true;
@@ -259,7 +280,9 @@
         blob = Haven.encodeWav(item.audioBuffer);
         ext = 'wav';
       } else {
-        blob = encodeMp3(item.audioBuffer, parseInt(bitrateSelect.value, 10));
+        showStatus('Saving as MP3…');
+        blob = await encodeMp3(item.audioBuffer, parseInt(bitrateSelect.value, 10),
+          p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`), await readId3Tag(item.file));
         ext = 'mp3';
       }
       const url = URL.createObjectURL(blob);
@@ -270,6 +293,7 @@
       URL.revokeObjectURL(url);
       downloaded = true;
     } finally {
+      showStatus('');
       convertBtn.disabled = false;
     }
   });
@@ -288,11 +312,13 @@
     const results = [];
     for (let i = 0; i < files.length; i++){
       const item = files[i];
-      batchStatus.textContent = `Converting ${i + 1} of ${files.length}…`;
+      const label = `Converting ${i + 1} of ${files.length}…`;
+      batchStatus.textContent = label;
       try {
         const arrayBuf = await item.file.arrayBuffer();
         const buffer = await ctx.decodeAudioData(arrayBuf);
-        const blob = format === 'wav' ? Haven.encodeWav(buffer) : encodeMp3(buffer, bitrate);
+        const blob = format === 'wav' ? Haven.encodeWav(buffer)
+          : await encodeMp3(buffer, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
         results.push({ name: Haven.baseName(item.name) + '.' + ext, blob });
       } catch (err){
         console.error(err);

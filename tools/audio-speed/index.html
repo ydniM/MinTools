@@ -167,13 +167,36 @@
     updateDurationOut();
   });
 
+  // ---------- output format ----------
+  // WAV is uncompressed, about ten times the size of a typical MP3, so a sped-up
+  // MP3 used to come back many times bigger. Until she picks a format, the
+  // output follows the files: WAV only when every file is lossless, otherwise
+  // MP3 at the quality nearest the best file's bitrate.
+  let formatManual = false;
+  function setFormat(f){
+    formatButtons.forEach(b => b.classList.toggle('active', b.dataset.format === f));
+    bitrateField.style.display = f === 'mp3' ? 'flex' : 'none';
+  }
   formatButtons.forEach(btn => {
     btn.addEventListener('click', () => {
-      formatButtons.forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      bitrateField.style.display = btn.dataset.format === 'mp3' ? 'flex' : 'none';
+      formatManual = true;
+      setFormat(btn.dataset.format);
     });
   });
+  bitrateSelect.addEventListener('change', () => { formatManual = true; });
+
+  function isLossless(file){
+    return /wav|flac|aiff/i.test(file.type) || /\.(wav|flac|aiff?)$/i.test(file.name);
+  }
+  function syncDefaultFormat(){
+    const loaded = files.filter(f => f.audioBuffer);
+    if (formatManual || !loaded.length) return;
+    if (loaded.every(f => isLossless(f.file))) { setFormat('wav'); return; }
+    const kbps = Math.max(...loaded.filter(f => !isLossless(f.file)).map(f => f.size * 8 / f.audioBuffer.duration / 1000));
+    const options = Array.from(bitrateSelect.options, o => parseInt(o.value, 10));
+    bitrateSelect.value = String(options.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best));
+    setFormat('mp3');
+  }
 
   // ---------- render pipeline (shared by preview + single-file export) ----------
   // Same "one graph, two destinations" shape as Audio Edit's buildGraph.
@@ -218,7 +241,8 @@
   });
 
   // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert/Merge/Video Strip's encodeMp3.
+  // Same recipe as Audio Convert/Merge/Video Strip's encodeMp3. It pauses now
+  // and then so a long file reports progress instead of freezing the page.
   function floatTo16(data){
     const out = new Int16Array(data.length);
     for (let i = 0; i < data.length; i++){
@@ -228,7 +252,7 @@
     return out;
   }
 
-  function encodeMp3(buffer, bitrate){
+  async function encodeMp3(buffer, bitrate, onProgress){
     const channels = buffer.numberOfChannels;
     const sampleRate = buffer.sampleRate;
     const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
@@ -237,11 +261,15 @@
 
     const chunks = [];
     const blockSize = 1152;
-    for (let i = 0; i < left.length; i += blockSize){
+    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
       const l = left.subarray(i, i + blockSize);
       const r = right ? right.subarray(i, i + blockSize) : undefined;
       const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
       if (mp3buf.length > 0) chunks.push(mp3buf);
+      if (n % 200 === 0){
+        if (onProgress) onProgress(i / left.length);
+        await new Promise(r => setTimeout(r, 0));
+      }
     }
     const end = encoder.flush();
     if (end.length > 0) chunks.push(end);
@@ -262,7 +290,13 @@
       const rendered = await offlineCtx.startRendering();
 
       const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
-      const blob = format === 'mp3' ? encodeMp3(rendered, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(rendered);
+      if (format === 'mp3'){
+        batchStatus.style.display = 'block';
+        batchStatus.textContent = 'Saving as MP3…';
+      }
+      const blob = format === 'mp3'
+        ? await encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
+        : Haven.encodeWav(rendered);
       const ext = format === 'mp3' ? 'mp3' : 'wav';
       const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
       const url = URL.createObjectURL(blob);
@@ -270,13 +304,14 @@
       a.href = url;
       a.download = originalName + ' (' + (suffix || 'edited') + ').' + ext;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
       downloaded = true;
     } catch (err){
       console.error(err);
       alert("Couldn't export that audio. Try a different file.");
     } finally {
-      downloadBtn.disabled = false;
+      batchStatus.style.display = 'none';
+      downloadBtn.disabled = activeIndex === -1;
     }
   });
 
@@ -303,7 +338,8 @@
     const results = [];
     for (let i = 0; i < files.length; i++){
       const item = files[i];
-      batchStatus.textContent = `Processing ${i + 1} of ${files.length}…`;
+      const label = `Processing ${i + 1} of ${files.length}…`;
+      batchStatus.textContent = label;
       try {
         const arrayBuf = await item.file.arrayBuffer();
         const decoded = await ctx.decodeAudioData(arrayBuf);
@@ -313,7 +349,9 @@
         const { source } = buildGraphForBuffer(offlineCtx, srcBuffer, curSpeed);
         source.start();
         const rendered = await offlineCtx.startRendering();
-        const blob = format === 'mp3' ? encodeMp3(rendered, bitrate) : Haven.encodeWav(rendered);
+        const blob = format === 'mp3'
+          ? await encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; })
+          : Haven.encodeWav(rendered);
         results.push({ name: Haven.baseName(item.name) + ' (' + (suffix || 'edited') + ').' + ext, blob });
       } catch (err){
         console.error(err);
@@ -377,6 +415,7 @@
         .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
         .then(buffer => {
           item.audioBuffer = buffer;
+          syncDefaultFormat();
           renderFileList();
           if (activeIndex === -1 && files[0] && files[0].audioBuffer) selectFile(0);
         })
@@ -436,6 +475,7 @@
     speedSlider.value = 1;
     speedOut.textContent = '1.00×';
     reverseCheckbox.checked = false;
+    formatManual = false;
     fileInput.value = '';
     renderFileList();
   }
