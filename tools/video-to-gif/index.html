@@ -43,8 +43,9 @@
       </div>
       <div class="field" style="margin-top:10px;">
         <label>Size <span id="scaleOut">100%</span></label>
-        <input type="range" id="scaleSlider" min="25" max="100" step="5" value="100">
+        <input type="range" id="scaleSlider" min="10" max="100" step="5" value="100">
       </div>
+      <p class="hint-text" id="gifEstimate" style="margin-top:10px;" aria-live="polite"></p>
     </fieldset>
 
     <div class="actions">
@@ -111,6 +112,7 @@
   const fpsOut = document.getElementById('fpsOut');
   const scaleSlider = document.getElementById('scaleSlider');
   const scaleOut = document.getElementById('scaleOut');
+  const gifEstimate = document.getElementById('gifEstimate');
   const chooseAnotherBtn = document.getElementById('chooseAnotherBtn');
   const createBtn = document.getElementById('createBtn');
   const downloadBtn = document.getElementById('downloadBtn');
@@ -125,10 +127,40 @@
   const formatTime = Haven.formatClipTime;
   function updateReadout(){
     timeReadout.textContent = `${formatTime(trimStart)} – ${formatTime(trimEnd)} (${formatTime(Math.max(0, trimEnd - trimStart))} selected)`;
+    updateEstimate();
   }
 
-  fpsSlider.addEventListener('input', () => { fpsOut.textContent = fpsSlider.value + ' fps'; });
-  scaleSlider.addEventListener('input', () => { scaleOut.textContent = scaleSlider.value + '%'; });
+  // ---------- size estimate ----------
+  // A GIF stores every frame as a full picture, so 10 seconds of 1080p at 20 fps
+  // used about 4 GB of memory and made a 140 MB file with no warning. The estimate
+  // uses about 0.37 bytes per pixel per frame, measured on real footage; flat
+  // cartoon-style scenes come out smaller. Every captured frame is held in memory
+  // until encoding finishes, and the encoder's copies bring that to about 10 bytes
+  // per pixel per frame (measured: 4 GB for that 1080p clip).
+  const BYTES_PER_PIXEL_FRAME = 0.37;
+  const MEMORY_PER_PIXEL_FRAME = 10;
+  const WARN_FILE = 50e6;
+  const ASK_FILE = 100e6;
+  const ASK_MEMORY = 2e9;
+  function gifPlan(){
+    const fps = parseInt(fpsSlider.value, 10);
+    const scale = parseInt(scaleSlider.value, 10) / 100;
+    const w = Math.round(sourceVideo.videoWidth * scale);
+    const h = Math.round(sourceVideo.videoHeight * scale);
+    const frames = Math.max(1, Math.round((trimEnd - trimStart) * fps));
+    return { w, h, frames, file: w * h * frames * BYTES_PER_PIXEL_FRAME, memory: w * h * frames * MEMORY_PER_PIXEL_FRAME };
+  }
+  function updateEstimate(){
+    if (!hasVideo || !sourceVideo.videoWidth){ gifEstimate.textContent = ''; return; }
+    const plan = gifPlan();
+    scaleOut.textContent = `${scaleSlider.value}% (${plan.w} × ${plan.h})`;
+    const big = plan.file > WARN_FILE || plan.memory > ASK_MEMORY;
+    gifEstimate.textContent = `About ${Haven.formatBytes(Math.round(plan.file))}.` +
+      (big ? ' That’s a big GIF: a shorter clip, a lower frame rate or a smaller size will shrink it a lot.' : '');
+  }
+
+  fpsSlider.addEventListener('input', () => { fpsOut.textContent = fpsSlider.value + ' fps'; updateEstimate(); });
+  scaleSlider.addEventListener('input', updateEstimate);
 
   setStartBtn.addEventListener('click', () => {
     if (!hasVideo) return;
@@ -164,6 +196,10 @@
       hasVideo = true;
       trimStart = 0;
       trimEnd = Math.min(sourceVideo.duration, 5); // GIFs get big fast: default to a short clip
+      // Start at about 640 pixels wide, a usual size for a GIF. Full size from a
+      // 1440p recording made GIFs of 30 MB and more.
+      const fit = Math.floor(640 / sourceVideo.videoWidth * 100 / 5) * 5;
+      scaleSlider.value = Math.max(10, Math.min(100, fit));
       updateReadout();
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -179,6 +215,7 @@
 
   chooseAnotherBtn.addEventListener('click', () => {
     hasVideo = false;
+    gifEstimate.textContent = '';
     sourceVideo.pause();
     sourceVideo.classList.remove('active');
     videoControls.classList.remove('active');
@@ -213,6 +250,8 @@
 
   createBtn.addEventListener('click', async () => {
     if (!hasVideo) return;
+    const plan = gifPlan();
+    if ((plan.memory > ASK_MEMORY || plan.file > ASK_FILE) && !confirm(`This GIF would be about ${Haven.formatBytes(Math.round(plan.file))} and needs about ${(plan.memory / 1073741824).toFixed(1)} GB of memory while it's made, which can slow down or crash the window. Make it anyway?`)) return;
     createBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
     resultWrap.classList.remove('active');
@@ -278,7 +317,7 @@
     const url = URL.createObjectURL(resultBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = originalName + '.gif';
+    a.download = originalName + ' (GIF).gif';
     a.click();
     URL.revokeObjectURL(url);
   });

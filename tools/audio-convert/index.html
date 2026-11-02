@@ -38,8 +38,9 @@
       <div class="field" id="bitrateField" style="margin-top:10px;">
         <label>Quality</label>
         <select id="bitrateSelect">
+          <option value="match" selected>Match original</option>
           <option value="96">96 kbps</option>
-          <option value="128" selected>128 kbps</option>
+          <option value="128">128 kbps</option>
           <option value="192">192 kbps</option>
           <option value="256">256 kbps</option>
           <option value="320">320 kbps</option>
@@ -131,6 +132,29 @@
     return file.slice(0, 10 + size + footer);
   }
 
+  // "Match original" picks, per file, the listed bitrate nearest the source's own,
+  // so a 320 kbps MP3 isn't quietly lowered to 128. The source's bitrate is its
+  // audio size (the tag and cover art left out) over its duration. Lossless files
+  // get the top quality.
+  const BITRATES = [96, 128, 192, 256, 320];
+  function isLossless(file){
+    return /wav|flac|aiff/i.test(file.type) || /\.(wav|flac|aiff?)$/i.test(file.name);
+  }
+  async function bitrateFor(file, duration){
+    if (bitrateSelect.value !== 'match') return parseInt(bitrateSelect.value, 10);
+    if (isLossless(file) || !duration) return 320;
+    const tag = await readId3Tag(file);
+    const kbps = (file.size - (tag ? tag.size : 0)) * 8 / duration / 1000;
+    return BITRATES.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best);
+  }
+  async function showMatchedBitrate(item){
+    const opt = bitrateSelect.querySelector('option[value="match"]');
+    opt.textContent = item && item.audioBuffer
+      ? `Match original (${await bitrateFor(item.file, item.audioBuffer.duration)} kbps)`
+      : 'Match original';
+  }
+  bitrateSelect.addEventListener('change', () => showMatchedBitrate(files[activeIndex]));
+
   function showStatus(text){
     batchStatus.style.display = text ? 'block' : 'none';
     batchStatus.textContent = text;
@@ -177,6 +201,7 @@
     clearAll: () => {
       downloaded = false;
       files = [];
+      showMatchedBitrate(null);
     },
     onEmpty: showEmptyState,
     renderFileList,
@@ -228,6 +253,7 @@
 
   function showMeta(buffer){
     Haven.drawWaveform(waveformCanvas, buffer);
+    showMatchedBitrate(files[activeIndex]);
     fileMeta.textContent = `${Haven.formatDuration(buffer.duration)} · ${buffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${buffer.sampleRate} Hz`;
   }
 
@@ -242,14 +268,14 @@
         ext = 'wav';
       } else {
         showStatus('Saving as MP3…');
-        blob = await Haven.encodeMp3(item.audioBuffer, parseInt(bitrateSelect.value, 10),
+        blob = await Haven.encodeMp3(item.audioBuffer, await bitrateFor(item.file, item.audioBuffer.duration),
           p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`), await readId3Tag(item.file));
         ext = 'mp3';
       }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = Haven.baseName(item.name) + '.' + ext;
+      a.download = Haven.baseName(item.name) + ' (converted).' + ext;
       a.click();
       URL.revokeObjectURL(url);
       downloaded = true;
@@ -268,7 +294,6 @@
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const ctx = ensureAudioCtx();
-    const bitrate = parseInt(bitrateSelect.value, 10);
     const ext = format === 'wav' ? 'wav' : 'mp3';
     const results = [];
     for (let i = 0; i < files.length; i++){
@@ -279,8 +304,8 @@
         const arrayBuf = await item.file.arrayBuffer();
         const buffer = await ctx.decodeAudioData(arrayBuf);
         const blob = format === 'wav' ? Haven.encodeWav(buffer)
-          : await Haven.encodeMp3(buffer, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
-        results.push({ name: Haven.baseName(item.name) + '.' + ext, blob });
+          : await Haven.encodeMp3(buffer, await bitrateFor(item.file, buffer.duration), p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
+        results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
       } catch (err){
         console.error(err);
         alert(`Couldn't read ${item.name}. Skipping it.`);

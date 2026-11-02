@@ -31,8 +31,8 @@
         <input type="text" id="wmTextInput" placeholder="e.g. yourname.com">
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
-        <label>Font size <span id="wmFontSizeOut">32px</span></label>
-        <input type="range" id="wmFontSizeSlider" min="12" max="120" step="1" value="32">
+        <label>Text size <span id="wmFontSizeOut">5%</span></label>
+        <input type="range" id="wmFontSizeSlider" min="1" max="25" step="1" value="5">
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
         <label>Color</label>
@@ -163,7 +163,7 @@
 
   wmTextInput.addEventListener('input', renderPreview);
   wmFontSizeSlider.addEventListener('input', () => {
-    wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px';
+    wmFontSizeOut.textContent = wmFontSizeSlider.value + '%';
     renderPreview();
   });
   wmColorInput.addEventListener('input', renderPreview);
@@ -226,7 +226,8 @@
     if (mode === 'text'){
       const text = wmTextInput.value.trim();
       if (text){
-        const fontSize = parseInt(wmFontSizeSlider.value, 10);
+        // A share of the video's shorter side, so it reads the same at 720p and 1440p.
+        const fontSize = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * parseInt(wmFontSizeSlider.value, 10) / 100));
         ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
         ctx.fillStyle = wmColorInput.value;
         ctx.textBaseline = 'top';

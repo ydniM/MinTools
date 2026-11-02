@@ -46,8 +46,8 @@
         <input type="text" id="wmTextInput" placeholder="Your text" maxlength="60" disabled>
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
-        <label>Font size <span id="wmFontSizeOut">48px</span></label>
-        <input type="range" id="wmFontSizeSlider" min="12" max="200" step="1" value="48" disabled>
+        <label>Text size <span id="wmFontSizeOut">5%</span></label>
+        <input type="range" id="wmFontSizeSlider" min="1" max="25" step="1" value="5" disabled>
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
         <label>Text color</label>
@@ -97,8 +97,8 @@
         <input type="range" id="wmAngleSlider" min="-90" max="90" step="1" value="-30" disabled>
       </div>
       <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
-        <label>Spacing <span id="wmSpacingOut">60px</span></label>
-        <input type="range" id="wmSpacingSlider" min="0" max="400" step="5" value="60" disabled>
+        <label>Spacing <span id="wmSpacingOut">3%</span></label>
+        <input type="range" id="wmSpacingSlider" min="0" max="20" step="1" value="3" disabled>
       </div>
 
       <div class="actions" style="margin-top:10px;">
@@ -414,12 +414,12 @@
   // rotated tile grid needs more reach than the canvas's plain width/height
   // to avoid leaving untiled corners). x/y passed to drawFn are already in
   // the translated+rotated coordinate space, so the same anchor-free
-  // drawImage/fillText call works regardless of angle. Spacing is a flat
-  // pixel gap added to each stamp's own size (not a multiple of it), so the
-  // gap stays the same physical width regardless of font size/logo scale.
+  // drawImage/fillText call works regardless of angle. Spacing is a gap added
+  // to each stamp's own size, as a share of the image's shorter side, so a
+  // pattern looks the same on a small screenshot and a large photo.
   function drawTiledStamp(drawFn, stampW, stampH){
     const angle = parseInt(wmAngleSlider.value, 10) * Math.PI / 180;
-    const spacingPx = parseInt(wmSpacingSlider.value, 10);
+    const spacingPx = Math.min(canvas.width, canvas.height) * parseInt(wmSpacingSlider.value, 10) / 100;
     const cellW = stampW + spacingPx;
     const cellH = stampH * 1.6 + spacingPx;
     const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
@@ -475,7 +475,9 @@
     if (mode === 'text'){
       const text = wmTextInput.value.trim();
       if (text){
-        const fontSize = parseInt(wmFontSizeSlider.value, 10);
+        // A share of the image's shorter side: a fixed 48px was barely visible
+        // on a 4000px photo.
+        const fontSize = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * parseInt(wmFontSizeSlider.value, 10) / 100));
         ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
         ctx.fillStyle = wmColorInput.value;
         ctx.textBaseline = 'top';
@@ -531,7 +533,7 @@
 
   wmTextInput.addEventListener('input', renderPreview);
   wmFontSizeSlider.addEventListener('input', () => {
-    wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px';
+    wmFontSizeOut.textContent = wmFontSizeSlider.value + '%';
     renderPreview();
   });
   wmColorInput.addEventListener('input', renderPreview);
@@ -548,7 +550,7 @@
     renderPreview();
   });
   wmSpacingSlider.addEventListener('input', () => {
-    wmSpacingOut.textContent = wmSpacingSlider.value + 'px';
+    wmSpacingOut.textContent = wmSpacingSlider.value + '%';
     renderPreview();
   });
 
