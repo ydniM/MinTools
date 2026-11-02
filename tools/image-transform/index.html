@@ -222,6 +222,7 @@
 
   let hasImage = false;
   let originalName = 'image';
+  let originalType = 'image/png';
   let cropRatio = null; // null = free, else a number (w/h)
   let pendingCrop = null; // { x, y, w, h } in canvas pixels, while a drag selection exists
   let isDraggingCrop = false;
@@ -437,6 +438,7 @@
       alert("Couldn't load that image. Try a different file or format.");
     };
     img.onload = () => {
+      originalType = file.type;
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       overlay.width = img.naturalWidth;
@@ -702,16 +704,25 @@
     fileInput.value = '';
   });
 
+  // Saving every result as PNG made a phone photo about 12 times bigger than
+  // the JPEG it came from, so the output keeps the input's format: JPEG stays
+  // JPEG, WebP stays WebP, and anything else is saved as PNG.
   downloadBtn.addEventListener('click', () => {
-    canvas.toBlob(blob => {
+    const fmt = originalType === 'image/jpeg' ? { mime: 'image/jpeg', ext: 'jpg', q: 0.9 }
+      : originalType === 'image/webp' ? { mime: 'image/webp', ext: 'webp', q: 0.9 }
+      : { mime: 'image/png', ext: 'png' };
+    const source = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
+    source.toBlob(blob => {
+      // The browser hands back nothing when an image is too large to encode.
+      if (!blob){ alert('This image is too large for the browser to save.'); return; }
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = originalName + ' (transformed).png';
+      a.download = originalName + ' (transformed).' + fmt.ext;
       a.click();
       URL.revokeObjectURL(url);
-    }, 'image/png');
-    downloaded = true;
+      downloaded = true;
+    }, fmt.mime, fmt.q);
   });
 })();
 </script>

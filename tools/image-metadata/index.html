@@ -239,7 +239,7 @@
     }
     metaEmpty.classList.remove('active');
     metaTable.classList.add('active');
-    metaBody.innerHTML = keys.map(k => `<tr><td>${k}</td><td>${formatValue(k, meta[k])}</td></tr>`).join('');
+    metaBody.innerHTML = keys.map(k => `<tr><td>${k}</td><td>${Haven.escapeHtml(formatValue(k, meta[k]))}</td></tr>`).join('');
     gpsCallout.classList.toggle('active', 'GPS location' in meta);
   }
 
@@ -358,21 +358,94 @@
     }
   }
 
-  // ---------- strip metadata: fresh offscreen canvas per file, no shared state ----------
-  function stripMetadata(img){
-    return new Promise(resolve => {
+  // ---------- strip metadata ----------
+  // Copies the JPEG's compressed picture data byte for byte and leaves out
+  // the metadata segments, so the photo isn't re-compressed: no quality loss,
+  // and the file gets smaller instead of bigger. Kept: JFIF (APP0), the color
+  // profile (APP2 ICC_PROFILE), Adobe color info (APP14) and everything that
+  // describes the picture itself. Dropped: EXIF and XMP (APP1, including GPS),
+  // IPTC (APP13), other APPn blocks, comments, and anything after the end of
+  // the main picture (such as a phone's extra HDR image). The one EXIF value
+  // put back is Orientation, without which a portrait photo shows sideways.
+  function readOrientation(view, tiffStart){
+    const little = view.getUint16(tiffStart) === 0x4949;
+    const ifd = readIFD(view, tiffStart + view.getUint32(tiffStart + 4, little), tiffStart, little);
+    const entry = ifd.entries.find(e => e.tag === 0x0112);
+    return entry ? view.getUint16(entry.valueOffset, little) : 1;
+  }
+
+  // A minimal Exif APP1 segment holding only the Orientation tag.
+  function orientationSegment(orientation){
+    const b = new Uint8Array(36);
+    const v = new DataView(b.buffer);
+    v.setUint16(0, 0xFFE1); v.setUint16(2, 34);
+    b.set([0x45, 0x78, 0x69, 0x66, 0, 0], 4);          // "Exif\0\0"
+    b.set([0x4D, 0x4D, 0x00, 0x2A], 10);               // big-endian TIFF header
+    v.setUint32(14, 8);                                // IFD0 right after the header
+    v.setUint16(18, 1);                                // one entry
+    v.setUint16(20, 0x0112); v.setUint16(22, 3); v.setUint32(24, 1); v.setUint16(28, orientation);
+    v.setUint32(32, 0);                                // no next IFD
+    return b;
+  }
+
+  function stripJpeg(buf){
+    const bytes = new Uint8Array(buf);
+    const view = new DataView(buf);
+    if (view.getUint16(0) !== 0xFFD8) throw new Error('Not a JPEG');
+    const keep = [];
+    let orientation = 1;
+    let offset = 2;
+    let sos = -1;
+    while (offset + 4 <= bytes.length){
+      if (bytes[offset] !== 0xFF) throw new Error('Unexpected JPEG structure');
+      const marker = bytes[offset + 1];
+      if (marker === 0xFF){ offset++; continue; }       // fill byte
+      if (marker === 0xDA){ sos = offset; break; }
+      const len = view.getUint16(offset + 2);
+      const seg = bytes.subarray(offset, offset + 2 + len);
+      const id = String.fromCharCode(...bytes.subarray(offset + 4, offset + 4 + Math.min(11, len - 2)));
+      if (marker === 0xE1 && id.startsWith('Exif')){
+        try { orientation = readOrientation(view, offset + 10); } catch (e) { orientation = 1; }
+      }
+      const isApp = marker >= 0xE0 && marker <= 0xEF;
+      const keepApp = marker === 0xE0 || (marker === 0xE2 && id === 'ICC_PROFILE') || marker === 0xEE;
+      if ((!isApp && marker !== 0xFE) || keepApp) keep.push(seg);
+      offset += 2 + len;
+    }
+    if (sos === -1) throw new Error('No image data found');
+    // End at the main picture's end marker. Inside compressed data a 0xFF byte
+    // is always followed by 0x00 or a restart marker, so 0xFF 0xD9 is the end.
+    let end = bytes.length;
+    for (let i = sos; i < bytes.length - 1; i++){
+      if (bytes[i] === 0xFF && bytes[i + 1] === 0xD9){ end = i + 2; break; }
+    }
+    const parts = [bytes.subarray(0, 2)];
+    const startsWithJfif = keep.length && keep[0][1] === 0xE0;
+    if (startsWithJfif) parts.push(keep.shift());
+    if (orientation >= 2 && orientation <= 8) parts.push(orientationSegment(orientation));
+    parts.push(...keep, bytes.subarray(sos, end));
+    return new Blob(parts, { type: 'image/jpeg' });
+  }
+
+  // Falls back to redrawing the picture when the file's structure can't be
+  // read. The browser has already applied the orientation by then.
+  async function stripMetadata(item){
+    try {
+      return stripJpeg(await item.file.arrayBuffer());
+    } catch (err) {
+      console.warn(`Re-encoding ${item.name}: ${err.message}`);
       const off = document.createElement('canvas');
-      off.width = img.naturalWidth;
-      off.height = img.naturalHeight;
-      off.getContext('2d').drawImage(img, 0, 0);
-      off.toBlob(resolve, 'image/jpeg', 0.95);
-    });
+      off.width = item.img.naturalWidth;
+      off.height = item.img.naturalHeight;
+      off.getContext('2d').drawImage(item.img, 0, 0);
+      return new Promise(resolve => off.toBlob(resolve, 'image/jpeg', 0.92));
+    }
   }
 
   downloadBtn.addEventListener('click', async () => {
     const item = files[activeIndex];
     if (!item || !item.img) return;
-    const blob = await stripMetadata(item.img);
+    const blob = await stripMetadata(item);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -391,7 +464,7 @@
       const item = files[i];
       batchStatus.textContent = `Stripping ${i + 1} of ${files.length}…`;
       if (!item.img) continue;
-      const blob = await stripMetadata(item.img);
+      const blob = await stripMetadata(item);
       results.push({ name: Haven.baseName(item.name) + ' (no metadata).jpg', blob });
     }
     batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;

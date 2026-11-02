@@ -629,6 +629,7 @@
         const entry = {
           order,
           name: Haven.baseName(file.name),
+          type: file.type,
           sourceCanvas: document.createElement('canvas'),
           sourceCtx: null,
           canvasHistory: null,
@@ -686,6 +687,20 @@
 
   chooseAnotherBtn.addEventListener('click', resetToEmptyState);
 
+  // Saving every result as PNG made a phone photo about 12 times bigger than
+  // the JPEG it came from, so each output keeps its input's format: JPEG stays
+  // JPEG, WebP stays WebP, and anything else is saved as PNG.
+  function outputFormat(type){
+    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', q: 0.9 };
+    if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', q: 0.9 };
+    return { mime: 'image/png', ext: 'png' };
+  }
+
+  function encodeCanvas(source, fmt){
+    const c = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(source, source.width, source.height) : source;
+    return new Promise(res => c.toBlob(res, fmt.mime, fmt.q));
+  }
+
   // Saves every image's applied watermark (its latest undo step), in list order. An image
   // you haven't applied a watermark to is skipped, and the status says how many.
   downloadAllBtn.addEventListener('click', async () => {
@@ -694,6 +709,7 @@
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
+    const failed = [];
     for (let i = 0; i < ready.length; i++){
       batchStatus.textContent = `Processing ${i + 1} of ${ready.length}…`;
       const snap = ready[i].canvasHistory.current();
@@ -701,14 +717,18 @@
       off.width = snap.width;
       off.height = snap.height;
       off.getContext('2d').putImageData(snap.data, 0, 0);
-      const blob = await new Promise(res => off.toBlob(res, 'image/png'));
-      results.push({ name: ready[i].name + ' (watermarked).png', blob });
+      const fmt = outputFormat(ready[i].type);
+      const blob = await encodeCanvas(off, fmt);
+      if (!blob){ failed.push(ready[i].name); continue; }
+      results.push({ name: ready[i].name + ' (watermarked).' + fmt.ext, blob });
     }
     batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
     await Haven.downloadSequentially(results);
     ready.forEach(e => { e.downloaded = true; });
     const skipped = images.length - ready.length;
-    if (skipped){
+    if (failed.length){
+      batchStatus.textContent = `Saved ${results.length}. Couldn't save ${failed.join(', ')}: too large for the browser to save.`;
+    } else if (skipped){
       batchStatus.textContent = `Saved ${results.length}. Skipped ${skipped} without a watermark yet: use “Apply to all images” to include ${skipped === 1 ? 'it' : 'them'}.`;
     } else {
       batchStatus.style.display = 'none';
@@ -716,17 +736,19 @@
     syncNavButtons();
   });
 
-  downloadBtn.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', async () => {
     const entry = activeEntry();
     if (!entry) return;
-    canvas.toBlob(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = entry.name + ' (watermarked).png';
-      a.click();
-      URL.revokeObjectURL(url);
-    }, 'image/png');
+    const fmt = outputFormat(entry.type);
+    const blob = await encodeCanvas(canvas, fmt);
+    // The browser hands back nothing when an image is too large to encode.
+    if (!blob){ alert('This image is too large for the browser to save.'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = entry.name + ' (watermarked).' + fmt.ext;
+    a.click();
+    URL.revokeObjectURL(url);
     entry.downloaded = true;
   });
 })();

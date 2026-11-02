@@ -465,15 +465,33 @@
     }
   });
 
-  downloadBtn.addEventListener('click', () => {
-    canvas.toBlob(blob => {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (adjusted).png';
-      a.click();
-      URL.revokeObjectURL(url);
-    }, 'image/png');
+  // Saving every result as PNG made a phone photo about 12 times bigger than
+  // the JPEG it came from, so the output keeps the input's format: JPEG stays
+  // JPEG, WebP stays WebP, and anything else is saved as PNG.
+  function outputFormat(type){
+    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', q: 0.9 };
+    if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', q: 0.9 };
+    return { mime: 'image/png', ext: 'png' };
+  }
+
+  function encodeCanvas(source, fmt){
+    const c = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(source, source.width, source.height) : source;
+    return new Promise(res => c.toBlob(res, fmt.mime, fmt.q));
+  }
+
+  downloadBtn.addEventListener('click', async () => {
+    const item = files[activeIndex];
+    if (!item) return;
+    const fmt = outputFormat(item.file.type);
+    const blob = await encodeCanvas(canvas, fmt);
+    // The browser hands back nothing when an image is too large to encode.
+    if (!blob){ alert('This image is too large for the browser to save.'); return; }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = originalName + ' (adjusted).' + fmt.ext;
+    a.click();
+    URL.revokeObjectURL(url);
     downloaded = true;
   });
 
@@ -483,14 +501,14 @@
   // filter string is at the moment "Download all" is clicked, so every
   // file gets the exact same adjustment applied fresh to its own original
   // pixels, independent of any other file's state or undo history.
-  function encodeImage(img, filterString){
+  function encodeImage(img, filterString, fmt){
     const off = document.createElement('canvas');
     off.width = img.naturalWidth;
     off.height = img.naturalHeight;
     const octx = off.getContext('2d');
     octx.filter = filterString;
     octx.drawImage(img, 0, 0);
-    return new Promise(res => off.toBlob(res, 'image/png'));
+    return encodeCanvas(off, fmt);
   }
 
   downloadAllBtn.addEventListener('click', async () => {
@@ -499,16 +517,23 @@
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
+    const failed = [];
     for (let i = 0; i < files.length; i++){
       batchStatus.textContent = `Processing ${i + 1} of ${files.length}…`;
       const item = files[i];
       if (!item.img) continue;
-      const blob = await encodeImage(item.img, filterString);
-      results.push({ name: Haven.baseName(item.name) + ' (adjusted).png', blob });
+      const fmt = outputFormat(item.file.type);
+      const blob = await encodeImage(item.img, filterString, fmt);
+      if (!blob){ failed.push(item.name); continue; }
+      results.push({ name: Haven.baseName(item.name) + ' (adjusted).' + fmt.ext, blob });
     }
     batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
     await Haven.downloadSequentially(results);
-    batchStatus.style.display = 'none';
+    if (failed.length){
+      batchStatus.textContent = `Saved ${results.length}. Couldn't save ${failed.join(', ')}: too large for the browser to save.`;
+    } else {
+      batchStatus.style.display = 'none';
+    }
     downloadAllBtn.disabled = files.length < 2;
     downloaded = true;
   });
