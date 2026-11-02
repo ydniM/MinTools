@@ -308,12 +308,27 @@
         const canvas = document.createElement('canvas');
         canvas.width = item.img.naturalWidth;
         canvas.height = item.img.naturalHeight;
-        canvas.getContext('2d').drawImage(item.img, 0, 0);
-        // A JPEG photo saved as PNG comes out several times bigger, so photos stay JPEG.
-        // Drawing through the canvas first keeps a phone photo's rotation. Images that can
-        // be transparent (PNG, WebP, GIF) stay PNG so their transparency survives.
-        const asJpeg = item.type === 'image/jpeg';
-        const blob = await new Promise(res => canvas.toBlob(res, asJpeg ? 'image/jpeg' : 'image/png', 0.92));
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(item.img, 0, 0);
+        // A photo saved as PNG comes out several times bigger, so photos are saved as JPEG.
+        // Drawing through the canvas first keeps a phone photo's rotation. Images with
+        // transparency stay PNG so it survives. Other non-JPEG images become JPEG only when
+        // that is under half the PNG's size: a 129 KB WebP photo once made a 2 MB PDF as
+        // PNG, while a screenshot is about the same size either way and its text stays
+        // sharper as PNG.
+        const toBlob = type => new Promise(res => canvas.toBlob(res, type, 0.92));
+        let blob, asJpeg;
+        if (item.type === 'image/jpeg'){
+          asJpeg = true; blob = await toBlob('image/jpeg');
+        } else {
+          const png = await toBlob('image/png');
+          const alpha = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          let opaque = true;
+          for (let i = 3; i < alpha.length; i += 4) if (alpha[i] < 255){ opaque = false; break; }
+          const jpg = opaque ? await toBlob('image/jpeg') : null;
+          asJpeg = !!jpg && jpg.size < png.size / 2;
+          blob = asJpeg ? jpg : png;
+        }
         const bytes = new Uint8Array(await blob.arrayBuffer());
         const embedded = asJpeg ? await out.embedJpg(bytes) : await out.embedPng(bytes);
         const page = out.addPage([embedded.width, embedded.height]);

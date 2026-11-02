@@ -101,7 +101,16 @@
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
-      originalBytes = new Uint8Array(buf);
+      const bytes = new Uint8Array(buf);
+      // A PDF locked against changes (an owner password, common on bank statements)
+      // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
+      // out unreadable. Stop here instead.
+      const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (probe.isEncrypted){
+        fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be reorganized here.`;
+        return;
+      }
+      originalBytes = bytes;
       originalName = file.name;
 
       const loadingTask = pdfjsLib.getDocument({ data: originalBytes.slice() });
@@ -213,10 +222,55 @@
     updateSummary();
   });
 
+  // pdf-lib's copyPages brings each page's form widgets along but not the document's
+  // form (/AcroForm), so fillable fields stopped being fillable. This copies the pages
+  // with one shared copier, then lists the copied fields in the output's form, so each
+  // field is the same object its widgets point at.
+  function copyPagesWithForm(out, src, indices){
+    const { PDFName, PDFDict, PDFArray, PDFRef, PDFPage, PDFObjectCopier } = PDFLib;
+    const N = PDFName.of;
+    const copier = PDFObjectCopier.for(src.context, out.context);
+    const srcPages = src.getPages();
+    const pages = indices.map(i => {
+      const node = copier.copy(srcPages[i].node);
+      return PDFPage.of(node, out.context.register(node), out);
+    });
+    const srcForm = src.catalog.lookupMaybe(N('AcroForm'), PDFDict);
+    if (!srcForm) return pages;
+
+    const roots = new Set();
+    pages.forEach(p => {
+      const annots = p.node.lookupMaybe(N('Annots'), PDFArray);
+      if (!annots) return;
+      for (let k = 0; k < annots.size(); k++){
+        let ref = annots.get(k);
+        let dict = out.context.lookup(ref);
+        if (!(ref instanceof PDFRef) || !(dict instanceof PDFDict)) continue;
+        if (dict.get(N('Subtype')) !== N('Widget')) continue;
+        // A widget can be a kid of a field (radio buttons are), so climb to the top field.
+        while (dict.get(N('Parent')) instanceof PDFRef){
+          ref = dict.get(N('Parent'));
+          dict = out.context.lookup(ref);
+        }
+        roots.add(ref);
+      }
+    });
+    if (!roots.size) return pages;
+
+    // The default font and look that fields without their own settings fall back on.
+    const outForm = out.context.obj({ Fields: [...roots] });
+    ['DA', 'DR', 'Q', 'NeedAppearances'].forEach(key => {
+      const v = srcForm.get(N(key));
+      if (v !== undefined) outForm.set(N(key), copier.copy(v));
+    });
+    out.catalog.set(N('AcroForm'), out.context.register(outForm));
+    return pages;
+  }
+
   async function buildPdf(pageSubset){
     const src = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
     const out = await PDFLib.PDFDocument.create();
-    const copied = await out.copyPages(src, pageSubset.map(p => p.srcIndex));
+    const copied = copyPagesWithForm(out, src, pageSubset.map(p => p.srcIndex));
     copied.forEach((page, i) => {
       const add = pageSubset[i].rotationAdd;
       if (add) page.setRotation(PDFLib.degrees((page.getRotation().angle + add) % 360));

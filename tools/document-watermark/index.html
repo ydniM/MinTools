@@ -180,7 +180,10 @@
   let layout = 'single';
   let currentAnchor = 'top-left';
   let logoImg = null;
-  let logoPngBytes = null;
+  let logoBytes = null;
+  let logoIsJpeg = false;
+  // The saved file uses Courier Bold, so the preview uses its on-screen match.
+  const PREVIEW_FONT = '"Courier New", Courier, monospace';
 
   // ---------- mode / layout switching ----------
   wmModeButtons.forEach(btn => {
@@ -236,7 +239,7 @@
 
   function drawTiledStamp(ctx, canvas, drawFn, stampW, stampH){
     const angle = parseInt(wmAngleSlider.value, 10) * Math.PI / 180;
-    const spacingPx = parseInt(wmSpacingSlider.value, 10);
+    const spacingPx = parseInt(wmSpacingSlider.value, 10) * previewScale;
     const cellW = stampW + spacingPx;
     const cellH = stampH * 1.6 + spacingPx;
     const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
@@ -265,15 +268,24 @@
       URL.revokeObjectURL(url);
       alert("Couldn't load that image. Try a different file or format.");
     };
-    img.onload = () => {
-      logoImg = img;
-      // Re-encode through canvas to a plain PNG once, up front: lets
-      // pdf-lib embed it with embedPng regardless of the original format,
-      // same "always re-encode as PNG" trick Document Convert uses.
+    img.onload = async () => {
+      // Re-encode through a canvas once, up front, so any format embeds and a phone
+      // photo keeps its rotation. A logo with transparency stays PNG. An opaque one
+      // becomes JPEG when that is under half the PNG's size: a photo as PNG once made
+      // the PDF five times bigger.
       const c = document.createElement('canvas');
       c.width = img.naturalWidth; c.height = img.naturalHeight;
-      c.getContext('2d').drawImage(img, 0, 0);
-      logoPngBytes = Uint8Array.from(atob(c.toDataURL('image/png').split(',')[1]), ch => ch.charCodeAt(0));
+      const cctx = c.getContext('2d');
+      cctx.drawImage(img, 0, 0);
+      const toBlob = type => new Promise(res => c.toBlob(res, type, 0.92));
+      const png = await toBlob('image/png');
+      const alpha = cctx.getImageData(0, 0, c.width, c.height).data;
+      let opaque = true;
+      for (let i = 3; i < alpha.length; i += 4) if (alpha[i] < 255){ opaque = false; break; }
+      const jpg = opaque ? await toBlob('image/jpeg') : null;
+      logoIsJpeg = !!jpg && jpg.size < png.size / 2;
+      logoBytes = new Uint8Array(await (logoIsJpeg ? jpg : png).arrayBuffer());
+      logoImg = img;
       wmLogoName.textContent = file.name + ' selected';
       wmLogoName.style.display = 'block';
       URL.revokeObjectURL(url);
@@ -294,16 +306,17 @@
     if (mode === 'text'){
       const text = wmTextInput.value.trim();
       if (text){
-        const fontSize = parseInt(wmFontSizeSlider.value, 10);
-        ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
+        const fontSize = parseInt(wmFontSizeSlider.value, 10) * previewScale;
+        ctx.font = `bold ${fontSize}px ${PREVIEW_FONT}`;
         ctx.fillStyle = wmColorInput.value;
-        ctx.textBaseline = 'top';
+        // The saved text sits on the bottom edge of its box, so the preview's does too.
+        ctx.textBaseline = 'alphabetic';
         const boxW = ctx.measureText(text).width;
         if (layout === 'tiled'){
-          drawTiledStamp(ctx, canvas, (x, y) => ctx.fillText(text, x, y), boxW, fontSize);
+          drawTiledStamp(ctx, canvas, (x, y) => ctx.fillText(text, x, y + fontSize), boxW, fontSize);
         } else {
           const { x, y } = anchorBox(canvas, currentAnchor, boxW, fontSize, pad);
-          ctx.fillText(text, x, y);
+          ctx.fillText(text, x, y + fontSize);
         }
         hasContent = true;
       }
@@ -331,11 +344,15 @@
   }
 
   let basePageImageData = null; // page 1, rendered once per file load
+  // Preview canvas pixels per PDF point. Font size and spacing are in points in the
+  // saved file, so the preview multiplies them by this to match it.
+  let previewScale = 1;
 
   async function renderBasePage(){
     const page = await pdfDoc.getPage(1);
     const baseViewport = page.getViewport({ scale: 1 });
     const scale = Math.min(900 / baseViewport.width, 1200 / baseViewport.height);
+    previewScale = scale;
     const viewport = page.getViewport({ scale });
     previewCanvas.width = viewport.width;
     previewCanvas.height = viewport.height;
@@ -368,7 +385,16 @@
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
-      originalBytes = new Uint8Array(buf);
+      const bytes = new Uint8Array(buf);
+      // A PDF locked against changes (an owner password, common on bank statements)
+      // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
+      // out unreadable. Stop here instead.
+      const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (probe.isEncrypted){
+        fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be watermarked here.`;
+        return;
+      }
+      originalBytes = bytes;
       originalName = file.name;
       pdfDoc = await pdfjsLib.getDocument({ data: originalBytes.slice() }).promise;
       pageCount = pdfDoc.numPages;
@@ -408,7 +434,10 @@
   // approach, just decomposed since pdf-lib rotates around each draw call's
   // own x,y point rather than a shared transformed origin.
   function drawTiledPdf(drawFn, stampW, stampH, pageW, pageH){
-    const angleDeg = parseInt(wmAngleSlider.value, 10);
+    // The canvas's y axis points down and PDF's points up, so the same slider angle
+    // turns the other way here. Without the minus sign the saved tiles slanted the
+    // opposite way to the preview.
+    const angleDeg = -parseInt(wmAngleSlider.value, 10);
     const angleRad = angleDeg * Math.PI / 180;
     const spacingPx = parseInt(wmSpacingSlider.value, 10);
     const cellW = stampW + spacingPx;
@@ -447,8 +476,8 @@
       if (mode === 'text' && text){
         font = await doc.embedFont(PDFLib.StandardFonts.CourierBold);
         rgbColor = hexToRgb01(wmColorInput.value);
-      } else if (mode === 'image' && logoPngBytes){
-        embeddedLogo = await doc.embedPng(logoPngBytes);
+      } else if (mode === 'image' && logoBytes){
+        embeddedLogo = logoIsJpeg ? await doc.embedJpg(logoBytes) : await doc.embedPng(logoBytes);
         logoRatio = embeddedLogo.height / embeddedLogo.width;
       } else {
         exportStatus.textContent = 'Add watermark text or an image first.';
@@ -457,26 +486,37 @@
       }
 
       doc.getPages().forEach(page => {
-        const { width: pageW, height: pageH } = page.getSize();
+        // Placement is worked out on the page as it's seen (its crop box, turned by its
+        // rotation), then mapped to PDF points. Using the raw page size put the mark off
+        // a cropped page, or sideways and in the wrong corner on a rotated one.
+        const crop = page.getCropBox();
+        const rot = ((page.getRotation().angle % 360) + 360) % 360;
+        const sideways = rot === 90 || rot === 270;
+        const pageW = sideways ? crop.height : crop.width;
+        const pageH = sideways ? crop.width : crop.height;
+        const toPdf = (x, y) => rot === 90 ? [crop.x + crop.width - y, crop.y + x]
+          : rot === 180 ? [crop.x + crop.width - x, crop.y + crop.height - y]
+          : rot === 270 ? [crop.x + y, crop.y + crop.height - x]
+          : [crop.x + x, crop.y + y];
         const pad = Math.round(Math.min(pageW, pageH) * 0.03);
 
         if (font){
           const fontSize = parseInt(wmFontSizeSlider.value, 10);
           const boxW = font.widthOfTextAtSize(text, fontSize);
-          const drawAt = (x, y, rotateDeg) => page.drawText(text, {
-            x, y, size: fontSize, font,
+          const drawAt = (x, y, rotateDeg) => { const [px, py] = toPdf(x, y); page.drawText(text, {
+            x: px, y: py, size: fontSize, font,
             color: PDFLib.rgb(rgbColor.r, rgbColor.g, rgbColor.b),
-            opacity, rotate: PDFLib.degrees(rotateDeg || 0)
-          });
+            opacity, rotate: PDFLib.degrees((rotateDeg || 0) + rot)
+          }); };
           if (layout === 'tiled') drawTiledPdf(drawAt, boxW, fontSize, pageW, pageH);
           else { const { x, y } = anchorPdf(currentAnchor, boxW, fontSize, pageW, pageH, pad); drawAt(x, y, 0); }
         } else if (embeddedLogo){
           const scale = parseInt(wmScaleSlider.value, 10) / 100;
           const boxW = pageW * scale;
           const boxH = boxW * logoRatio;
-          const drawAt = (x, y, rotateDeg) => page.drawImage(embeddedLogo, {
-            x, y, width: boxW, height: boxH, opacity, rotate: PDFLib.degrees(rotateDeg || 0)
-          });
+          const drawAt = (x, y, rotateDeg) => { const [px, py] = toPdf(x, y); page.drawImage(embeddedLogo, {
+            x: px, y: py, width: boxW, height: boxH, opacity, rotate: PDFLib.degrees((rotateDeg || 0) + rot)
+          }); };
           if (layout === 'tiled') drawTiledPdf(drawAt, boxW, boxH, pageW, pageH);
           else { const { x, y } = anchorPdf(currentAnchor, boxW, boxH, pageW, pageH, pad); drawAt(x, y, 0); }
         }

@@ -1314,6 +1314,14 @@
     try {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
+      // A PDF locked against changes (an owner password, common on bank statements)
+      // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
+      // out unreadable. Stop before any work goes into it.
+      const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (probe.isEncrypted){
+        fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be edited here.`;
+        return;
+      }
       const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
 
       if (pdfDoc) pdfDoc.destroy();
@@ -1479,7 +1487,19 @@
     });
 
     if (flattenCheck.checked && lock === 'flatten'){
-      try { form.flatten({ updateFieldAppearances: false }); }
+      try {
+        form.flatten({ updateFieldAppearances: false });
+        // pdf-lib deletes a radio group's buttons but leaves them listed on the page, so
+        // the file pointed at missing objects and some PDF apps warned it was damaged.
+        doc.getPages().forEach(pg => {
+          const annots = pg.node.lookupMaybe(N('Annots'), PDFLib.PDFArray);
+          if (!annots) return;
+          for (let k = annots.size() - 1; k >= 0; k--){
+            const ref = annots.get(k);
+            if (ref instanceof PDFLib.PDFRef && doc.context.lookup(ref) === undefined) annots.remove(k);
+          }
+        });
+      }
       catch (err) { console.error(err); report.flattenFailed = true; }
     }
     if (flattenCheck.checked && lock === 'readonly'){

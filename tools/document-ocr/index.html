@@ -172,6 +172,8 @@
     runBtn.disabled = true;
     copyBtn.disabled = true;
     downloadTxtBtn.disabled = true;
+    progressTrack.classList.remove('active');
+    progressLabel.style.display = 'none';
     renderFileList();
   }
 
@@ -214,9 +216,10 @@
     runBtn.disabled = false;
     outputField.style.display = 'block';
     if (files[idx]) showPreview(files[idx]);
-    ocrOutput.value = '';
-    copyBtn.disabled = true;
-    downloadTxtBtn.disabled = true;
+    // Each file keeps its own text once read, so switching back shows it again.
+    ocrOutput.value = (files[idx] && files[idx].text) || '';
+    copyBtn.disabled = !ocrOutput.value;
+    downloadTxtBtn.disabled = !ocrOutput.value;
     renderFileList();
   }
 
@@ -332,11 +335,16 @@
     let worker = null;
     try {
       worker = await createOcrWorker(setProgress);
-      ocrOutput.value = await recognizeFile(worker, item.file, item.kind, (i, total) => {
+      item.text = await recognizeFile(worker, item.file, item.kind, (i, total) => {
         if (total > 1) setProgress(i / total, `Reading page ${i + 1} of ${total}…`);
       });
-      copyBtn.disabled = !ocrOutput.value;
-      downloadTxtBtn.disabled = !ocrOutput.value;
+      // Another file may have been picked while this one was read. Its text only goes
+      // in the box if it's still the one showing, so a download never gets the wrong name.
+      if (files[activeIndex] === item){
+        ocrOutput.value = item.text;
+        copyBtn.disabled = !ocrOutput.value;
+        downloadTxtBtn.disabled = !ocrOutput.value;
+      }
       setProgress(1, 'Done.');
     } catch (err) {
       console.error(err);
@@ -360,17 +368,20 @@
 
     let worker = null;
     const results = [];
+    // A copy, so removing a file mid-run doesn't shift which file comes next.
+    const list = files.slice();
     try {
       worker = await createOcrWorker(() => {});
-      for (let f = 0; f < files.length; f++){
-        const item = files[f];
+      for (let f = 0; f < list.length; f++){
+        const item = list[f];
         try {
           const text = await recognizeFile(worker, item.file, item.kind, (i, total) => {
             const label = total > 1
-              ? `File ${f + 1} of ${files.length}: page ${i + 1} of ${total}…`
-              : `File ${f + 1} of ${files.length}…`;
-            setProgress((f + i / total) / files.length, label);
+              ? `File ${f + 1} of ${list.length}: page ${i + 1} of ${total}…`
+              : `File ${f + 1} of ${list.length}…`;
+            setProgress((f + i / total) / list.length, label);
           });
+          item.text = text;
           results.push({ name: Haven.baseName(item.name) + ' (extracted text).txt', blob: new Blob([text], { type: 'text/plain' }) });
         } catch (err) {
           console.error(`Couldn't OCR ${item.name}:`, err);
@@ -383,7 +394,16 @@
         await Haven.downloadSequentially(results);
         setProgress(1, 'Done.');
         downloaded = true;
+        const shown = files[activeIndex];
+        if (shown && shown.text){
+          ocrOutput.value = shown.text;
+          copyBtn.disabled = downloadTxtBtn.disabled = false;
+        }
       }
+    } catch (err) {
+      console.error(err);
+      alert("Couldn't start the text reader. Try reloading the page.");
+      progressLabel.textContent = 'Failed.';
     } finally {
       if (worker) await worker.terminate();
       runAllBtn.disabled = files.length < 2;
