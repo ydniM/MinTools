@@ -853,6 +853,87 @@ window.Haven = (function () {
   }
 
   // Warns before leaving the page if isDirty() is true at that moment.
+  // Remembers a tool's options between visits. Mark each control to remember with
+  // data-remember="name": an <input> (range, number, text, color, checkbox) or <select>
+  // keeps its value, and a .modes group keeps which button is active. Call it once at the
+  // end of the tool's script, after every handler is wired, because restoring works by
+  // replaying the change (setting the value and firing input/change, or clicking the
+  // saved button), so the tool updates its labels and state exactly as if she'd done it.
+  // A "Reset to default settings" button appears at the end of the toolbar whenever
+  // anything differs from the defaults. Storage can be unavailable, so every access is
+  // guarded and the tool simply starts with its defaults.
+  function rememberSettings(toolId) {
+    const els = Array.from(document.querySelectorAll('[data-remember]'));
+    if (!els.length) return;
+    const key = 'mmt-settings:' + toolId;
+    const isGroup = el => el.classList.contains('modes');
+    const buttonValue = btn => Object.values(btn.dataset)[0];
+
+    function read(el) {
+      if (isGroup(el)) {
+        const active = el.querySelector('.mode-btn.active');
+        return active ? buttonValue(active) : null;
+      }
+      return el.type === 'checkbox' ? el.checked : el.value;
+    }
+    function write(el, value) {
+      if (value === null || value === undefined || read(el) === value) return;
+      if (isGroup(el)) {
+        const btn = Array.from(el.querySelectorAll('.mode-btn')).find(b => buttonValue(b) === value);
+        if (!btn) return;
+        // Buttons stay disabled until a file loads, and a disabled button ignores click().
+        const wasDisabled = btn.disabled;
+        btn.disabled = false;
+        btn.click();
+        btn.disabled = wasDisabled;
+        return;
+      }
+      if (el.tagName === 'SELECT' && !Array.from(el.options).some(o => o.value === value)) return;
+      if (el.type === 'checkbox') el.checked = value; else el.value = value;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    const snapshot = () => Object.fromEntries(els.map(el => [el.dataset.remember, read(el)]));
+    const defaults = snapshot();
+
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { saved = {}; }
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'reset-settings';
+    resetBtn.textContent = 'Reset to default settings';
+    const toolbar = document.querySelector('.toolbar');
+    if (toolbar) toolbar.appendChild(resetBtn);
+    function updateResetBtn() {
+      const now = snapshot();
+      resetBtn.style.display = Object.keys(now).some(k => now[k] !== defaults[k]) ? '' : 'none';
+    }
+
+    let restoring = true;
+    els.forEach(el => { if (el.dataset.remember in saved) write(el, saved[el.dataset.remember]); });
+    restoring = false;
+    updateResetBtn();
+
+    function save() {
+      if (restoring) return;
+      // Handlers run first, so the saved state is what the tool ended up with.
+      setTimeout(() => {
+        try { localStorage.setItem(key, JSON.stringify(snapshot())); } catch (e) {}
+        updateResetBtn();
+      }, 0);
+    }
+    els.forEach(el => ['input', 'change', 'click'].forEach(evt => el.addEventListener(evt, save)));
+
+    resetBtn.addEventListener('click', () => {
+      restoring = true;
+      els.forEach(el => write(el, defaults[el.dataset.remember]));
+      restoring = false;
+      try { localStorage.removeItem(key); } catch (e) {}
+      updateResetBtn();
+    });
+  }
+
   // IsDirty is checked live on every unload attempt, not just wired once,
   // so a tool can flip from dirty to clean (e.g. right after a download)
   // without needing to re-register anything.
@@ -895,5 +976,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();

@@ -93,7 +93,10 @@ batch exports silent and cut short; it draws per source frame with
 second because Chrome's own default was 1 to 2 Mbps), `pickVideoMimeType` (asks for H.264
 by name: a bare `video/mp4` got VP9 and Opus in an .mp4), `MP4_TYPES`,
 `defaultRecorderBitrates`, `encodeMp3` (lamejs, yields with progress, optional ID3 tag in
-front), `encodeWav`,
+front), `rememberSettings(toolId)` (saves controls marked `data-remember` to localStorage
+and restores them by replaying input/change or a click; adds a "Reset to default settings"
+button; don't mark controls whose default is worked out from the input, like auto output
+format), `encodeWav`,
 `formatBytes`, `formatClipTime`, `formatDuration`, `baseName`.
 
 Only genuinely shared plumbing goes in shell.js/shell.css. A tool's own algorithm and
@@ -109,7 +112,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=15`, `shell.js?v=17`.
+  content changes. Currently `shell.css?v=16`, `shell.js?v=18`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
