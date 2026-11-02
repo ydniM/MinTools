@@ -70,7 +70,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-convert' });
@@ -119,45 +119,6 @@
     });
   });
 
-  // ---------- MP3 encoding ----------
-  // lamejs expects 16-bit PCM Int16Array input per channel, fed through in
-  // 1152-sample chunks (one MP3 frame's worth): this is its documented
-  // usage pattern, not an arbitrary chunk size.
-  function floatTo16(data){
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++){
-      const s = Math.max(-1, Math.min(1, data[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
-
-  // Encoding takes about a second per minute of audio, so it pauses every few
-  // seconds of audio to let the page redraw and report progress. Without that, a
-  // long file froze the whole page with no sign anything was happening.
-  async function encodeMp3(buffer, bitrate, onProgress, tag){
-    const channels = buffer.numberOfChannels;
-    const sampleRate = buffer.sampleRate;
-    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
-    const left = floatTo16(buffer.getChannelData(0));
-    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
-
-    const chunks = tag ? [tag] : [];
-    const blockSize = 1152;
-    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
-      const l = left.subarray(i, i + blockSize);
-      const r = right ? right.subarray(i, i + blockSize) : undefined;
-      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
-      if (mp3buf.length > 0) chunks.push(mp3buf);
-      if (n % 200 === 0){
-        if (onProgress) onProgress(i / left.length);
-        await new Promise(r => setTimeout(r, 0));
-      }
-    }
-    const end = encoder.flush();
-    if (end.length > 0) chunks.push(end);
-    return new Blob(chunks, { type: 'audio/mp3' });
-  }
 
   // An MP3's title, artist and cover art live in an ID3v2 tag at the very start of
   // the file. The encoder writes none, so an MP3 made from an MP3 copies the
@@ -281,7 +242,7 @@
         ext = 'wav';
       } else {
         showStatus('Saving as MP3…');
-        blob = await encodeMp3(item.audioBuffer, parseInt(bitrateSelect.value, 10),
+        blob = await Haven.encodeMp3(item.audioBuffer, parseInt(bitrateSelect.value, 10),
           p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`), await readId3Tag(item.file));
         ext = 'mp3';
       }
@@ -318,7 +279,7 @@
         const arrayBuf = await item.file.arrayBuffer();
         const buffer = await ctx.decodeAudioData(arrayBuf);
         const blob = format === 'wav' ? Haven.encodeWav(buffer)
-          : await encodeMp3(buffer, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
+          : await Haven.encodeMp3(buffer, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
         results.push({ name: Haven.baseName(item.name) + '.' + ext, blob });
       } catch (err){
         console.error(err);

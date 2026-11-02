@@ -67,7 +67,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
@@ -282,7 +282,7 @@
   // reliable, which is why audio is scheduled this way instead of trying
   // to hot-swap each clip's own captureStream() audio track.
   const webmCandidates = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
-  const mp4Candidates = ['video/mp4;codecs=avc1,mp4a', 'video/mp4'];
+  const mp4Candidates = Haven.MP4_TYPES;
 
   // Renders every clip to the shared canvas and records it with the given
   // mimeType, playing the pre-decoded audio alongside: pulled out of the export handler so it can be run a second
@@ -291,10 +291,12 @@
     const ctx = ensureAudioCtx();
     const destination = ctx.createMediaStreamDestination();
     const outStream = new MediaStream();
-    previewCanvas.captureStream(30).getVideoTracks().forEach(t => outStream.addTrack(t));
+    // Up to 60 fps so 60 fps recordings keep their motion. The draw loop follows the
+    // screen, so a cap is still needed on high refresh monitors.
+    previewCanvas.captureStream(60).getVideoTracks().forEach(t => outStream.addTrack(t));
     destination.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
 
-    const recorder = new MediaRecorder(outStream, { mimeType });
+    const recorder = new MediaRecorder(outStream, { mimeType, ...Haven.defaultRecorderBitrates(previewCanvas) });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => recorder.onstop = res);

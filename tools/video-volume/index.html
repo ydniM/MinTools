@@ -64,7 +64,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-volume' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-volume' });
@@ -239,12 +239,14 @@
     }
 
     const outStream = new MediaStream();
-    canvas.captureStream(30).getVideoTracks().forEach(t => outStream.addTrack(t));
+    // Drawn once per source frame when the browser can, so 60 fps stays 60 fps.
+    const perFrame = 'requestVideoFrameCallback' in video;
+    (perFrame ? canvas.captureStream() : canvas.captureStream(30)).getVideoTracks().forEach(t => outStream.addTrack(t));
     // Only when there's real audio: an audio track fed by nothing makes the recorder
     // wait for sound that never comes, and a 6 second clip saved as half a second.
     if (audioTracks.length) dest.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
 
-    const recorder = new MediaRecorder(outStream, { mimeType });
+    const recorder = new MediaRecorder(outStream, { mimeType, ...Haven.defaultRecorderBitrates(canvas) });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
     const stopped = new Promise(res => { recorder.onstop = res; });
@@ -253,16 +255,23 @@
     await video.play();
 
     await new Promise(resolveDraw => {
-      function tick(){
-        if (video.paused || video.ended){
-          video.pause();
-          resolveDraw();
-          return;
-        }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        requestAnimationFrame(tick);
+      const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
+      let done = false;
+      function finish(){
+        if (done) return;
+        done = true;
+        video.pause();
+        resolveDraw();
       }
-      requestAnimationFrame(tick);
+      // A frame callback never fires again once the video ends, so 'ended' finishes too.
+      video.addEventListener('ended', finish, { once: true });
+      function tick(){
+        if (done) return;
+        if (video.paused || video.ended){ finish(); return; }
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        next(tick);
+      }
+      next(tick);
     });
 
     recorder.stop();

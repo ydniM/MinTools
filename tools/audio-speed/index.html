@@ -84,7 +84,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
@@ -240,41 +240,7 @@
     source.onended = () => { if (previewSource === source) stopPreview(); };
   });
 
-  // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert/Merge/Video Strip's encodeMp3. It pauses now
-  // and then so a long file reports progress instead of freezing the page.
-  function floatTo16(data){
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++){
-      const s = Math.max(-1, Math.min(1, data[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
 
-  async function encodeMp3(buffer, bitrate, onProgress){
-    const channels = buffer.numberOfChannels;
-    const sampleRate = buffer.sampleRate;
-    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
-    const left = floatTo16(buffer.getChannelData(0));
-    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
-
-    const chunks = [];
-    const blockSize = 1152;
-    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
-      const l = left.subarray(i, i + blockSize);
-      const r = right ? right.subarray(i, i + blockSize) : undefined;
-      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
-      if (mp3buf.length > 0) chunks.push(mp3buf);
-      if (n % 200 === 0){
-        if (onProgress) onProgress(i / left.length);
-        await new Promise(r => setTimeout(r, 0));
-      }
-    }
-    const end = encoder.flush();
-    if (end.length > 0) chunks.push(end);
-    return new Blob(chunks, { type: 'audio/mp3' });
-  }
 
   // ---------- single-file export ----------
   downloadBtn.addEventListener('click', async () => {
@@ -295,7 +261,7 @@
         batchStatus.textContent = 'Saving as MP3…';
       }
       const blob = format === 'mp3'
-        ? await encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
+        ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
         : Haven.encodeWav(rendered);
       const ext = format === 'mp3' ? 'mp3' : 'wav';
       const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
@@ -350,7 +316,7 @@
         source.start();
         const rendered = await offlineCtx.startRendering();
         const blob = format === 'mp3'
-          ? await encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; })
+          ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; })
           : Haven.encodeWav(rendered);
         results.push({ name: Haven.baseName(item.name) + ' (' + (suffix || 'edited') + ').' + ext, blob });
       } catch (err){

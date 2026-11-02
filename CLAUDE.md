@@ -88,7 +88,12 @@ preview), `warnBeforeUnload`, `createCanvasHistory` (undo/redo),
 `strokeHalo`, `wireVideoControls`, `recordCanvasFromVideo` (re-render video through a canvas
 with MediaRecorder; real time, optional bitrates; it seeks before capturing the source's
 audio, because a just-loaded video swaps its audio track while seeking, which once made
-batch exports silent and cut short), `pickVideoMimeType`, `encodeWav`,
+batch exports silent and cut short; it draws per source frame with
+`requestVideoFrameCallback` so 60 fps stays 60, and defaults to about 4 bits per pixel per
+second because Chrome's own default was 1 to 2 Mbps), `pickVideoMimeType` (asks for H.264
+by name: a bare `video/mp4` got VP9 and Opus in an .mp4), `MP4_TYPES`,
+`defaultRecorderBitrates`, `encodeMp3` (lamejs, yields with progress, optional ID3 tag in
+front), `encodeWav`,
 `formatBytes`, `formatClipTime`, `formatDuration`, `baseName`.
 
 Only genuinely shared plumbing goes in shell.js/shell.css. A tool's own algorithm and
@@ -104,9 +109,15 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=15`, `shell.js?v=16`.
+  content changes. Currently `shell.css?v=15`, `shell.js?v=17`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
-  tools use a fixed name like `merged.png`. Image Merge's grid can crop to fill or show each
+  tools use a fixed name like `merged.png`.
+- **Output follows the input's format** unless she picks one. A lossless format for a lossy
+  input is the "ballooning" bug (PNG for photos, WAV for MP3s): Image Merge, Adjust, Redact,
+  Transform and Watermark keep JPEG/WebP; Audio Edit, Merge and Speed use MP3 unless every
+  input is lossless; image-in-PDF uses JPEG for opaque photos. Image Metadata strips JPEG
+  segments without re-encoding (keeps the ICC profile and Orientation). Merge and Organize
+  keep fillable form fields. Image Merge's grid can crop to fill or show each
   image whole (cells take the median shape, never upscale). Image Merge picks JPEG when any input is a JPEG
   (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
 - **Batch tools** (13 of them) share one pattern: a `.file-list` with `data-id` rows, a

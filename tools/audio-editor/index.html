@@ -104,7 +104,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
@@ -198,39 +198,7 @@
     setFormat('mp3');
   }
 
-  // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert's encodeMp3: lamejs takes 16-bit PCM in
-  // 1152-sample chunks, and the loop pauses now and then so a long file can
-  // report progress instead of freezing the page.
-  function floatTo16(data){
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++){
-      const s = Math.max(-1, Math.min(1, data[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
 
-  async function encodeMp3(buffer, bitrate, onProgress){
-    const channels = buffer.numberOfChannels;
-    const encoder = new lamejs.Mp3Encoder(channels, buffer.sampleRate, bitrate);
-    const left = floatTo16(buffer.getChannelData(0));
-    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
-    const chunks = [];
-    const blockSize = 1152;
-    for (let i = 0, n = 1; i < left.length; i += blockSize, n++){
-      const l = left.subarray(i, i + blockSize);
-      const mp3buf = right ? encoder.encodeBuffer(l, right.subarray(i, i + blockSize)) : encoder.encodeBuffer(l);
-      if (mp3buf.length > 0) chunks.push(mp3buf);
-      if (n % 200 === 0){
-        if (onProgress) onProgress(i / left.length);
-        await new Promise(r => setTimeout(r, 0));
-      }
-    }
-    const end = encoder.flush();
-    if (end.length > 0) chunks.push(end);
-    return new Blob(chunks, { type: 'audio/mp3' });
-  }
 
   function showStatus(text){
     exportStatus.style.display = text ? 'block' : 'none';
@@ -470,7 +438,7 @@
       let blob;
       if (format === 'mp3'){
         showStatus('Saving as MP3…');
-        blob = await encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`));
+        blob = await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`));
       } else {
         blob = Haven.encodeWav(rendered);
       }

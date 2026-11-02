@@ -74,7 +74,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=16"></script>
+<script src="../../shell.js?v=17"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-strip' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-strip' });
@@ -221,37 +221,7 @@
     renderFileList();
   }
 
-  // ---------- MP3 encoding ----------
-  // Same recipe as Audio Convert/Merge's encodeMp3: lamejs expects 16-bit
-  // PCM fed through in 1152-sample chunks (one MP3 frame's worth).
-  function floatTo16(data){
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++){
-      const s = Math.max(-1, Math.min(1, data[i]));
-      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
-    }
-    return out;
-  }
 
-  function encodeMp3(buffer, bitrate){
-    const channels = buffer.numberOfChannels;
-    const sampleRate = buffer.sampleRate;
-    const encoder = new lamejs.Mp3Encoder(channels, sampleRate, bitrate);
-    const left = floatTo16(buffer.getChannelData(0));
-    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
-
-    const chunks = [];
-    const blockSize = 1152;
-    for (let i = 0; i < left.length; i += blockSize){
-      const l = left.subarray(i, i + blockSize);
-      const r = right ? right.subarray(i, i + blockSize) : undefined;
-      const mp3buf = right ? encoder.encodeBuffer(l, r) : encoder.encodeBuffer(l);
-      if (mp3buf.length > 0) chunks.push(mp3buf);
-    }
-    const end = encoder.flush();
-    if (end.length > 0) chunks.push(end);
-    return new Blob(chunks, { type: 'audio/mp3' });
-  }
 
   // ---------- export ----------
   // Decodes a video file's audio track directly via decodeAudioData rather
@@ -296,7 +266,7 @@
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
     const buffer = await audioCtx.decodeAudioData(arrayBuf);
     await audioCtx.close();
-    return format === 'mp3' ? encodeMp3(buffer, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(buffer);
+    return format === 'mp3' ? Haven.encodeMp3(buffer, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(buffer);
   }
 
   exportBtn.addEventListener('click', async () => {

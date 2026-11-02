@@ -371,6 +371,38 @@ window.Haven = (function () {
   // before this). No library needed: WAV's format is simple enough to
   // write directly, same reasoning as compress's own hand-rolled PNG
   // encoder.
+  // MP3 encoding with lamejs (the tool page loads vendor/lame.min.js). It pauses every 200
+  // frames so a long file doesn't freeze the page, reporting progress from 0 to 1. An ID3v2
+  // tag passed in (title, artist, cover art) is placed in front of the audio.
+  function floatTo16(data) {
+    const out = new Int16Array(data.length);
+    for (let i = 0; i < data.length; i++) {
+      const s = Math.max(-1, Math.min(1, data[i]));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+  async function encodeMp3(buffer, bitrate, onProgress, tag) {
+    const channels = buffer.numberOfChannels;
+    const encoder = new lamejs.Mp3Encoder(channels, buffer.sampleRate, bitrate);
+    const left = floatTo16(buffer.getChannelData(0));
+    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
+    const chunks = tag ? [tag] : [];
+    const blockSize = 1152;
+    for (let i = 0, n = 1; i < left.length; i += blockSize, n++) {
+      const l = left.subarray(i, i + blockSize);
+      const mp3buf = right ? encoder.encodeBuffer(l, right.subarray(i, i + blockSize)) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(mp3buf);
+      if (n % 200 === 0) {
+        if (onProgress) onProgress(i / left.length);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    const end = encoder.flush();
+    if (end.length > 0) chunks.push(end);
+    return new Blob(chunks, { type: 'audio/mp3' });
+  }
+
   function encodeWav(buffer) {
     const numChannels = buffer.numberOfChannels;
     const sampleRate = buffer.sampleRate;
@@ -417,15 +449,31 @@ window.Haven = (function () {
   // canvas-re-render video tool (Trim/Transform/Adjust/Watermark) so they
   // all get whichever format is actually best for the visitor's browser,
   // rather than each hardcoding one.
+  // Ask for H.264 by name. Chrome rejects 'avc1,mp4a' (AAC has to be written mp4a.40.2),
+  // and a bare 'video/mp4' let it fill the .mp4 with VP9 and Opus, which many players and
+  // editors won't open.
+  const MP4_TYPES = [
+    'video/mp4;codecs=avc1.640033,mp4a.40.2',
+    'video/mp4;codecs=avc1,mp4a.40.2',
+    'video/mp4;codecs=avc1,opus',
+    'video/mp4;codecs=avc1'
+  ];
   function pickVideoMimeType() {
     const candidates = [
-      'video/mp4;codecs=avc1,mp4a',
-      'video/mp4',
+      ...MP4_TYPES,
       'video/webm;codecs=vp9,opus',
       'video/webm;codecs=vp8,opus',
       'video/webm'
     ];
     return candidates.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || 'video/webm';
+  }
+
+  // Without a bitrate Chrome picked about 1 to 2 Mbps, so a 34 Mbps 1440p60 recording came
+  // out blocky with shifted colors. About 4 bits per pixel per second keeps it clean:
+  // roughly 15 Mbps at 1440p, 8 Mbps at 1080p. Tools that set their own (Compress) win.
+  function defaultRecorderBitrates(canvas) {
+    const video = Math.round(Math.min(40e6, Math.max(1.5e6, canvas.width * canvas.height * 4)));
+    return { videoBitsPerSecond: video, audioBitsPerSecond: 256000 };
   }
 
   // Seeks and resolves once the frame there is ready. The listener goes on before the seek
@@ -455,14 +503,22 @@ window.Haven = (function () {
 
     const mimeType = pickVideoMimeType();
     const outStream = new MediaStream();
-    canvas.captureStream(fps).getVideoTracks().forEach(t => outStream.addTrack(t));
+    // With requestVideoFrameCallback the canvas is drawn once per source frame, so the
+    // stream takes frames as they're drawn and a 60 fps clip stays 60 fps. The fixed rate
+    // (fps, 30 by default) is only for browsers without it, where drawing follows the
+    // screen's refresh rate instead.
+    const perFrame = 'requestVideoFrameCallback' in video;
+    (perFrame ? canvas.captureStream() : canvas.captureStream(fps)).getVideoTracks().forEach(t => outStream.addTrack(t));
     if (video.captureStream) {
       video.captureStream().getAudioTracks().forEach(t => outStream.addTrack(t));
     }
 
-    const recorderOpts = { mimeType };
-    if (videoBitsPerSecond) recorderOpts.videoBitsPerSecond = videoBitsPerSecond;
-    if (audioBitsPerSecond) recorderOpts.audioBitsPerSecond = audioBitsPerSecond;
+    const defaults = defaultRecorderBitrates(canvas);
+    const recorderOpts = {
+      mimeType,
+      videoBitsPerSecond: videoBitsPerSecond || defaults.videoBitsPerSecond,
+      audioBitsPerSecond: audioBitsPerSecond || defaults.audioBitsPerSecond
+    };
     const recorder = new MediaRecorder(outStream, recorderOpts);
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
@@ -474,16 +530,23 @@ window.Haven = (function () {
     await video.play();
 
     await new Promise(resolveDraw => {
-      function tick() {
-        if (video.paused || video.ended || video.currentTime >= end) {
-          video.pause();
-          resolveDraw();
-          return;
-        }
-        drawFrame(video, canvas, ctx);
-        requestAnimationFrame(tick);
+      const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
+      let done = false;
+      function finish() {
+        if (done) return;
+        done = true;
+        video.pause();
+        resolveDraw();
       }
-      requestAnimationFrame(tick);
+      // A frame callback never fires again once the video ends, so 'ended' finishes too.
+      video.addEventListener('ended', finish, { once: true });
+      function tick() {
+        if (done) return;
+        if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
+        drawFrame(video, canvas, ctx);
+        next(tick);
+      }
+      next(tick);
     });
 
     recorder.stop();
@@ -832,5 +895,5 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, pickVideoMimeType, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
 })();
