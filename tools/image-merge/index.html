@@ -79,6 +79,16 @@
           <button type="button" class="btn stepper-btn" id="gridColsUpBtn" aria-label="Increase columns">+</button>
         </div>
       </div>
+      <div id="gridFitField" style="display:none;margin-top:10px;">
+        <div class="modes" id="gridFitModes">
+          <button class="mode-btn active" data-fit="cover">Crop to fill</button>
+          <button class="mode-btn" data-fit="contain">Show whole</button>
+        </div>
+        <div class="field" id="gridBgField" style="display:none;margin-top:10px;">
+          <label>Background</label>
+          <input type="color" id="gridBgInput" value="#FFFFFF">
+        </div>
+      </div>
     </fieldset>
 
     <fieldset>
@@ -156,6 +166,10 @@
   const gridColsInput = document.getElementById('gridColsInput');
   const gridColsDownBtn = document.getElementById('gridColsDownBtn');
   const gridColsUpBtn = document.getElementById('gridColsUpBtn');
+  const gridFitField = document.getElementById('gridFitField');
+  const gridFitButtons = document.querySelectorAll('#gridFitModes .mode-btn');
+  const gridBgField = document.getElementById('gridBgField');
+  const gridBgInput = document.getElementById('gridBgInput');
   const borderButtons = document.querySelectorAll('#borderModes .mode-btn');
   const borderColorField = document.getElementById('borderColorField');
   const borderColorInput = document.getElementById('borderColorInput');
@@ -176,6 +190,7 @@
   let nextId = 1;
   let direction = 'vertical';       // vertical | horizontal | grid
   let gridColsManual = false;       // true once the user edits Columns themselves
+  let gridFit = 'cover';            // cover (crop to fill) | contain (show whole)
   let borderMode = 'none';          // none | color
   let borderWidth = parseInt(borderWidthSlider.value, 10);
   let format = 'image/png';        // image/jpeg | image/png | image/webp
@@ -298,6 +313,7 @@
       btn.classList.add('active');
       direction = btn.dataset.direction;
       gridColsField.style.display = direction === 'grid' ? 'flex' : 'none';
+      gridFitField.style.display = direction === 'grid' ? 'block' : 'none';
       render();
     });
   });
@@ -363,6 +379,17 @@
     render();
   });
 
+  gridFitButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      gridFitButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      gridFit = btn.dataset.fit;
+      gridBgField.style.display = gridFit === 'contain' ? 'flex' : 'none';
+      render();
+    });
+  });
+  gridBgInput.addEventListener('input', render);
+
   borderButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       borderButtons.forEach(b => b.classList.remove('active'));
@@ -412,8 +439,9 @@
   // Vertical/horizontal: each image is scaled to the narrowest width or
   // shortest height in the set, preserving aspect ratio, so nothing gets
   // upscaled and edges line up cleanly. Grid: every cell has to be the same
-  // size, so instead each image is center-cropped to fill its cell (the
-  // same approach a photo grid/contact sheet uses), not scaled to fit whole.
+  // size. "Crop to fill" center-crops each image to fill its cell, like a
+  // photo grid. "Show whole" fits each image inside its cell, centered, with
+  // the background color around it.
   function render(){
     if (!images.length || images.some(i => !i.img)) return;
     const gap = borderMode === 'color' ? borderWidth : 0;
@@ -423,8 +451,19 @@
       syncGridColsBounds();
       const cols = Math.max(1, Math.min(parseInt(gridColsInput.value, 10) || 1, images.length));
       const rows = Math.ceil(images.length / cols);
-      const cellW = Math.min(...images.map(i => i.img.naturalWidth));
-      const cellH = Math.min(...images.map(i => i.img.naturalHeight));
+      let cellW, cellH;
+      if (gridFit === 'contain'){
+        // Cells take the typical (median) shape of the set, so most images fill
+        // their cell, and the cell is no bigger than any image in either
+        // direction, so nothing gets upscaled.
+        const ratios = images.map(i => i.img.naturalHeight / i.img.naturalWidth).sort((a, b) => a - b);
+        const ratio = ratios[Math.floor(ratios.length / 2)];
+        cellW = Math.floor(Math.min(...images.map(i => Math.min(i.img.naturalWidth, i.img.naturalHeight / ratio))));
+        cellH = Math.floor(cellW * ratio);
+      } else {
+        cellW = Math.min(...images.map(i => i.img.naturalWidth));
+        cellH = Math.min(...images.map(i => i.img.naturalHeight));
+      }
       canvasW = cols * cellW + gap * (cols + 1);
       canvasH = rows * cellH + gap * (rows + 1);
 
@@ -437,6 +476,20 @@
       }
 
       images.forEach((item, idx) => {
+        if (gridFit === 'contain'){
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const x = gap + col * (cellW + gap);
+          const y = gap + row * (cellH + gap);
+          const img = item.img;
+          const scale = Math.min(cellW / img.naturalWidth, cellH / img.naturalHeight);
+          const dw = img.naturalWidth * scale;
+          const dh = img.naturalHeight * scale;
+          ctx.fillStyle = gridBgInput.value;
+          ctx.fillRect(x, y, cellW, cellH);
+          ctx.drawImage(img, x + (cellW - dw) / 2, y + (cellH - dh) / 2, dw, dh);
+          return;
+        }
         const col = idx % cols;
         const row = Math.floor(idx / cols);
         const x = gap + col * (cellW + gap);

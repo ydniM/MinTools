@@ -106,7 +106,8 @@ the identical thing, not before.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
   content changes. Currently `shell.css?v=15`, `shell.js?v=16`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
-  tools use a fixed name like `merged.png`. Image Merge picks JPEG when any input is a JPEG
+  tools use a fixed name like `merged.png`. Image Merge's grid can crop to fill or show each
+  image whole (cells take the median shape, never upscale). Image Merge picks JPEG when any input is a JPEG
   (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
 - **Batch tools** (13 of them) share one pattern: a `.file-list` with `data-id` rows, a
   "Download all" button, `Haven.wireFileList`, `Haven.downloadSequentially`, and a
