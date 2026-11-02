@@ -97,6 +97,19 @@
       </div>
     </fieldset>
 
+    <fieldset>
+      <legend>Format</legend>
+      <div class="modes" id="formatModes">
+        <button class="mode-btn" data-format="image/jpeg">JPEG</button>
+        <button class="mode-btn active" data-format="image/png">PNG</button>
+        <button class="mode-btn" data-format="image/webp">WebP</button>
+      </div>
+      <div class="field" id="qualityField" style="display:none;margin-top:10px;">
+        <label>Quality <span id="qualityOut">90%</span></label>
+        <input type="range" id="qualitySlider" min="1" max="100" step="1" value="90">
+      </div>
+    </fieldset>
+
     <div class="actions">
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
     </div>
@@ -150,6 +163,10 @@
   const borderWidthSlider = document.getElementById('borderWidthSlider');
   const borderWidthOut = document.getElementById('borderWidthOut');
 
+  const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const qualityField = document.getElementById('qualityField');
+  const qualitySlider = document.getElementById('qualitySlider');
+  const qualityOut = document.getElementById('qualityOut');
   const downloadBtn = document.getElementById('downloadBtn');
   const countOut = document.getElementById('countOut');
   const dimsOut = document.getElementById('dimsOut');
@@ -161,6 +178,9 @@
   let gridColsManual = false;       // true once the user edits Columns themselves
   let borderMode = 'none';          // none | color
   let borderWidth = parseInt(borderWidthSlider.value, 10);
+  let format = 'image/png';        // image/jpeg | image/png | image/webp
+  let formatManual = false;         // true once the user picks a format themselves
+  let encodeToken = 0;              // drops results from an older, slower encode
   let currentBlob = null;
   let downloaded = false;
 
@@ -174,7 +194,7 @@
     if (!files.length) return;
     // Pre-allocate slots in drop order so async decode timing can't scramble it.
     const batch = files.map(file => ({
-      id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, size: file.size
+      id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, size: file.size, type: file.type
     }));
     images.push(...batch);
     let remaining = batch.length;
@@ -186,6 +206,7 @@
           images = images.filter(i => i.img);
           alert(`Couldn't load ${failedNames.length === 1 ? failedNames[0] : failedNames.length + ' of the files'}. Try a different file or format.`);
         }
+        syncDefaultFormat();
         renderFileList();
         updateStageVisibility();
         render();
@@ -261,6 +282,7 @@
     images = [];
     currentBlob = null;
     gridColsManual = false;
+    formatManual = false;
     renderFileList();
     updateStageVisibility();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -360,6 +382,32 @@
     render();
   });
 
+  // ---------- output format ----------
+  // Saving merged photos as PNG made the file far bigger than the originals put
+  // together: PNG is lossless, and photos barely compress losslessly. So until
+  // the user picks a format, the output follows the inputs: JPEG if any of them
+  // is a JPEG, otherwise PNG (keeps screenshots sharp and transparency intact).
+  function syncDefaultFormat(){
+    if (formatManual || !images.length) return;
+    setFormat(images.some(i => i.type === 'image/jpeg') ? 'image/jpeg' : 'image/png');
+  }
+  function setFormat(f){
+    format = f;
+    formatButtons.forEach(b => b.classList.toggle('active', b.dataset.format === f));
+    qualityField.style.display = f === 'image/png' ? 'none' : 'flex';
+  }
+  formatButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      formatManual = true;
+      setFormat(btn.dataset.format);
+      encodeOutput();
+    });
+  });
+  qualitySlider.addEventListener('input', () => {
+    qualityOut.textContent = qualitySlider.value + '%';
+    encodeOutput();
+  });
+
   // ---------- merge rendering ----------
   // Vertical/horizontal: each image is scaled to the narrowest width or
   // shortest height in the set, preserving aspect ratio, so nothing gets
@@ -447,13 +495,28 @@
   function encodeOutput(){
     const imgWord = images.length === 1 ? 'image' : 'images';
     canvas.setAttribute('aria-label', `Merged image preview, ${images.length} ${imgWord}, ${canvas.width} by ${canvas.height} pixels`);
-    canvas.toBlob(blob => {
-      currentBlob = blob;
-      downloaded = false;
+    const token = ++encodeToken;
+    const outFormat = format;
+    // JPEG has no transparency, so empty grid cells would save as black.
+    const source = outFormat === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
+    const q = outFormat === 'image/png' ? undefined : parseInt(qualitySlider.value, 10) / 100;
+    source.toBlob(blob => {
+      if (token !== encodeToken) return;
       countOut.textContent = images.length;
       dimsOut.textContent = canvas.width + ' × ' + canvas.height;
+      if (!blob){
+        // The browser returns nothing when the canvas is too large to encode.
+        currentBlob = null;
+        downloadBtn.disabled = true;
+        fileSizeOut.textContent = 'Too large to save';
+        return;
+      }
+      currentBlob = blob;
+      currentBlob.ext = outFormat === 'image/jpeg' ? 'jpg' : (outFormat === 'image/webp' ? 'webp' : 'png');
+      downloaded = false;
+      downloadBtn.disabled = images.length < 2;
       fileSizeOut.textContent = Haven.formatBytes(blob.size);
-    }, 'image/png');
+    }, outFormat, q);
   }
 
   downloadBtn.addEventListener('click', () => {
@@ -461,7 +524,7 @@
     const url = URL.createObjectURL(currentBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'merged.png';
+    a.download = 'merged.' + currentBlob.ext;
     a.click();
     URL.revokeObjectURL(url);
     downloaded = true;
