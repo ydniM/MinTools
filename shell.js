@@ -530,11 +530,9 @@ window.Haven = (function () {
         const g = audioCtx.createGain();
         g.gain.value = gain === undefined ? 1 : gain;
         audioCtx.createMediaStreamSource(new MediaStream(audioTracks)).connect(g).connect(dest);
+        // Only when there's real audio: an audio track fed by nothing makes the recorder
+        // wait for sound that never comes, and the file comes out a fraction of a second long.
         dest.stream.getAudioTracks().forEach(t => { tracks.push(t); outStream.addTrack(t); });
-      } else {
-        // Only real audio: an audio track fed by nothing makes the recorder wait for sound
-        // that never comes, and the file comes out a fraction of a second long.
-        audioTracks.forEach(t => outStream.addTrack(t));
       }
 
       const defaults = defaultRecorderBitrates(canvas);
@@ -549,13 +547,15 @@ window.Haven = (function () {
         recorder.onstop = res;
         recorder.onerror = e => rej(e.error || new Error('The recorder stopped with an error.'));
       });
+      // Awaited below; this only stops an error after an early exit going unreported.
+      stopped.catch(() => {});
 
       const end = endTime === undefined || !isFinite(endTime) ? Infinity : endTime;
 
       recorder.start();
+      const startedAt = performance.now();
       await video.play();
 
-      let lastTime = startTime;
       await new Promise((resolveDraw, rejectDraw) => {
         const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
         let done = false;
@@ -572,7 +572,6 @@ window.Haven = (function () {
           if (done) return;
           if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
           try { drawFrame(video, canvas, ctx); } catch (e) { finish(e); return; }
-          lastTime = video.currentTime;
           next(tick);
         }
         next(tick);
@@ -583,10 +582,8 @@ window.Haven = (function () {
 
       let blob = new Blob(chunks, { type: mimeType });
       const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-      if (ext === 'webm') {
-        const stop = Math.min(end, isFinite(video.duration) ? video.duration : Infinity);
-        blob = await fixWebmDuration(blob, ((isFinite(stop) ? stop : lastTime) - startTime) * 1000);
-      }
+      // Wall-clock time is the recording's real length, also when playbackRate isn't 1.
+      if (ext === 'webm') blob = await fixWebmDuration(blob, performance.now() - startedAt);
       return { blob, mimeType, ext };
     } finally {
       if (onEnded) video.removeEventListener('ended', onEnded);
@@ -656,19 +653,22 @@ window.Haven = (function () {
   }
 
   // MediaRecorder WebM files often report a duration of Infinity until the end has been
-  // read. Seeking far past the end makes Chrome work out the real length.
+  // read. Seeking far past the end makes Chrome work out the real length. If it can't,
+  // this still returns Infinity, which callers treat as "to the end".
   async function finiteDuration(video) {
+    if (video.readyState < 1) await new Promise(res => video.addEventListener('loadedmetadata', res, { once: true }));
     if (isFinite(video.duration)) return video.duration;
     await new Promise(res => {
-      const done = () => { video.removeEventListener('durationchange', check); res(); };
-      const check = () => { if (isFinite(video.duration)) done(); };
+      const timer = setTimeout(done, 3000);
+      function done() { clearTimeout(timer); video.removeEventListener('durationchange', check); res(); }
+      function check() { if (isFinite(video.duration)) done(); }
       video.addEventListener('durationchange', check);
-      setTimeout(done, 3000);
       video.currentTime = 1e9;
     });
     const d = video.duration;
+    if (video.seeking) await new Promise(res => video.addEventListener('seeked', res, { once: true }));
     await seekTo(video, 0);
-    return isFinite(d) ? d : 0;
+    return d > 0 ? d : Infinity;
   }
 
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 4l14 8-14 8V4z"/></svg>';

@@ -1311,3 +1311,6 @@ section.other-tools{
 
 /* Only weights 400 and 600 are loaded, so bold text uses 600 rather than a faked 700. */
 b, strong{font-weight:600;}
+
+/* A file row reachable with Tab shows focus the way buttons show hover. */
+.file-row.selectable:hover, .file-row.selectable:focus-visible{border-color:var(--accent);}
