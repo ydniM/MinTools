@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   #canvas{cursor:crosshair;}
   #canvas:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent);}
@@ -192,7 +192,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });
@@ -306,6 +306,7 @@
       btn.dataset.portrait = 'false';
       if (btn.dataset.labelLandscape) btn.textContent = btn.dataset.labelLandscape;
       cropRatio = btn.dataset.ratio === 'free' ? null : parseFloat(btn.dataset.ratio);
+      refitPendingCrop();
     });
   });
 
@@ -317,8 +318,25 @@
       presetBtn.dataset.portrait = goingPortrait ? 'true' : 'false';
       presetBtn.textContent = goingPortrait ? presetBtn.dataset.labelPortrait : presetBtn.dataset.labelLandscape;
       cropRatio = goingPortrait ? parseFloat(presetBtn.dataset.ratioPortrait) : parseFloat(presetBtn.dataset.ratio);
+      refitPendingCrop();
     });
   });
+
+  // Reshapes a pending selection to a newly picked ratio around the same center, with
+  // about the same area, so Apply crop never crops the old shape.
+  function refitPendingCrop(){
+    if (!pendingCrop || !cropRatio) return;
+    const cx = pendingCrop.x + pendingCrop.w / 2, cy = pendingCrop.y + pendingCrop.h / 2;
+    let w = Math.sqrt(pendingCrop.w * pendingCrop.h * cropRatio);
+    let h = w / cropRatio;
+    if (w > canvas.width){ w = canvas.width; h = w / cropRatio; }
+    if (h > canvas.height){ h = canvas.height; w = h * cropRatio; }
+    const x = Math.max(0, Math.min(cx - w / 2, canvas.width - w));
+    const y = Math.max(0, Math.min(cy - h / 2, canvas.height - h));
+    pendingCrop = { x, y, w, h };
+    drawCropPreview(pendingCrop);
+    syncCropSizeInputs(pendingCrop);
+  }
 
   // Mirrors a pending crop selection's size into the width/height fields,
   // so they always reflect whatever's actually drawn on the canvas.
@@ -455,7 +473,6 @@
 
   function loadFile(file){
     if (!file || !file.type.startsWith('image/')) return;
-    originalName = Haven.baseName(file.name);
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.onerror = () => {
@@ -464,6 +481,13 @@
       alert("Couldn't load that image. Try a different file or format.");
     };
     img.onload = () => {
+      // An SVG with no width or height of its own has no size to draw at.
+      if (!img.naturalWidth || !img.naturalHeight){
+        URL.revokeObjectURL(url);
+        alert(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+        return;
+      }
+      originalName = file.name;
       originalType = file.type;
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
@@ -565,6 +589,10 @@
     if (pendingCrop && pendingCrop.w > 2 && pendingCrop.h > 2){
       applyCropBtn.disabled = false;
       canvas.focus(); // so arrow keys can nudge the selection right away
+    } else {
+      pendingCrop = null;
+      applyCropBtn.disabled = true;
+      clearOverlay();
     }
   }
 
@@ -593,10 +621,13 @@
 
   applyCropBtn.addEventListener('click', () => {
     if (!pendingCrop) return;
-    const { x, y, w, h } = pendingCrop;
-    const cropped = ctx.getImageData(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-    canvas.width = Math.round(w);
-    canvas.height = Math.round(h);
+    const x = Math.max(0, Math.min(Math.round(pendingCrop.x), canvas.width - 1));
+    const y = Math.max(0, Math.min(Math.round(pendingCrop.y), canvas.height - 1));
+    const w = Math.max(1, Math.min(Math.round(pendingCrop.w), canvas.width - x));
+    const h = Math.max(1, Math.min(Math.round(pendingCrop.h), canvas.height - y));
+    const cropped = ctx.getImageData(x, y, w, h);
+    canvas.width = w;
+    canvas.height = h;
     overlay.width = canvas.width;
     overlay.height = canvas.height;
     ctx.putImageData(cropped, 0, 0);
@@ -718,6 +749,7 @@
 
   flipHBtn.addEventListener('click', () => {
     const temp = snapshotCurrentCanvas();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
@@ -729,6 +761,7 @@
 
   flipVBtn.addEventListener('click', () => {
     const temp = snapshotCurrentCanvas();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(0, canvas.height);
     ctx.scale(1, -1);
@@ -762,25 +795,13 @@
     fileInput.value = '';
   });
 
-  // Saving every result as PNG made a phone photo about 12 times bigger than
-  // the JPEG it came from, so the output keeps the input's format: JPEG stays
-  // JPEG, WebP stays WebP, and anything else is saved as PNG.
-  downloadBtn.addEventListener('click', () => {
-    const fmt = originalType === 'image/jpeg' ? { mime: 'image/jpeg', ext: 'jpg', q: 0.9 }
-      : originalType === 'image/webp' ? { mime: 'image/webp', ext: 'webp', q: 0.9 }
-      : { mime: 'image/png', ext: 'png' };
-    const source = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
-    source.toBlob(blob => {
-      // The browser hands back nothing when an image is too large to encode.
-      if (!blob){ alert('This image is too large for the browser to save.'); return; }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (transformed).' + fmt.ext;
-      a.click();
-      URL.revokeObjectURL(url);
-      downloaded = true;
-    }, fmt.mime, fmt.q);
+  downloadBtn.addEventListener('click', async () => {
+    downloadBtn.disabled = true;
+    try {
+      if (await Haven.saveCanvasKeepingFormat(canvas, originalType, originalName, 'transformed')) downloaded = true;
+    } finally {
+      syncActionButtons();
+    }
   });
   Haven.rememberSettings('image-transform');
 })();

@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -39,7 +39,7 @@
         </select>
       </div>
       <div class="field" id="qualityField" style="display:none;margin-top:10px;">
-        <label>Quality <span id="qualityOut">85%</span></label>
+        <label for="qualitySlider">Quality <span id="qualityOut">85%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="85">
       </div>
     </div>
@@ -66,7 +66,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-convert' });
@@ -112,18 +112,27 @@
       const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
       files.push(item);
       const img = new Image();
-      img.onload = () => {
-        item.img = img;
-        renderFileList();
-        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
-      };
-      img.onerror = () => {
-        console.error(`Couldn't decode image: ${file.name}`);
+      function fail(message){
         URL.revokeObjectURL(item.url);
         files = files.filter(f => f !== item);
         renderFileList();
         if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
-        alert(`Couldn't load ${file.name}. Try a different file or format.`);
+        alert(message);
+      }
+      img.onload = () => {
+        // An SVG with no width or height of its own has no size to draw at.
+        if (!img.naturalWidth || !img.naturalHeight){
+          fail(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+          return;
+        }
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+        else if (files[activeIndex] === item) selectFile(activeIndex);
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        fail(`Couldn't load ${file.name}. Try a different file or format.`);
       };
       img.src = item.url;
     });
@@ -222,20 +231,25 @@
   }
 
   formatSelect.addEventListener('change', reencode);
+  // Debounced: re-encoding a large image on every slider tick made dragging lag.
+  let debounceTimer = null;
   qualitySlider.addEventListener('input', () => {
     qualityOut.textContent = qualitySlider.value + '%';
-    reencode();
+    currentBlob = null;
+    downloadBtn.disabled = true;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(reencode, 200);
   });
 
-  downloadBtn.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', async () => {
     if (!currentBlob) return;
-    const url = URL.createObjectURL(currentBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = originalName + ' (converted).' + currentBlob.ext;
-    a.click();
-    URL.revokeObjectURL(url);
-    downloaded = true;
+    downloadBtn.disabled = true;
+    try {
+      await Haven.downloadSequentially([{ name: originalName + ' (converted).' + currentBlob.ext, blob: currentBlob }]);
+      downloaded = true;
+    } finally {
+      downloadBtn.disabled = !currentBlob;
+    }
   });
 
   // ---------- encode one image to a blob, independent of the live preview ----------
@@ -257,27 +271,39 @@
     const useQuality = format !== 'image/png';
     const q = useQuality ? parseInt(qualitySlider.value, 10) / 100 : undefined;
     const ext = format.replace('image/', '').replace('jpeg', 'jpg');
+    // A copy, so removing or adding files while this runs doesn't shift the loop.
+    const queue = files.slice();
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
     const failed = [];
-    for (let i = 0; i < files.length; i++){
-      batchStatus.textContent = `Converting ${i + 1} of ${files.length}…`;
-      const item = files[i];
-      if (!item.img) continue;
-      const blob = await encodeImage(item.img, format, q);
-      if (!blob){ failed.push(item.name); continue; }
-      results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
+    const notReady = [];
+    try {
+      for (let i = 0; i < queue.length; i++){
+        batchStatus.textContent = `Converting ${i + 1} of ${queue.length}…`;
+        const item = queue[i];
+        if (!item.img){ notReady.push(item.name); continue; }
+        const blob = await encodeImage(item.img, format, q);
+        if (!blob){ failed.push(item.name); continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
+      }
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      const notes = [];
+      if (failed.length) notes.push(`${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`);
+      if (notReady.length) notes.push(`${notReady.join(', ')} ${notReady.length === 1 ? 'was' : 'were'} still loading, so ${notReady.length === 1 ? 'it was' : 'they were'} skipped.`);
+      if (notes.length){
+        batchStatus.textContent = `Saved ${results.length}. ${notes.join(' ')}`;
+      } else {
+        batchStatus.style.display = 'none';
+      }
+      downloaded = true;
+    } catch (err) {
+      console.error(err);
+      batchStatus.textContent = 'Something went wrong while saving. Please try again.';
+    } finally {
+      downloadAllBtn.disabled = files.length < 2;
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    if (failed.length){
-      batchStatus.textContent = `Saved ${results.length}. Couldn't save ${failed.join(', ')}: too large for the browser to save.`;
-    } else {
-      batchStatus.style.display = 'none';
-    }
-    downloadAllBtn.disabled = files.length < 2;
-    downloaded = true;
   });
   Haven.rememberSettings('image-convert');
 })();

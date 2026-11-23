@@ -10,33 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
-<style>
-  input[type=color]{
-    -webkit-appearance:none;
-    appearance:none;
-    width:100%;
-    height:36px;
-    border:var(--border-default);
-    border-radius:var(--radius);
-    padding:2px;
-    background:var(--panel-bg-solid);
-    cursor:pointer;
-    transition:var(--transition-hover);
-  }
-  /* Same hover recipe as a plain (non-active) mode-btn. */
-  input[type=color]:hover, input[type=color]:focus-visible{
-    border-color:var(--accent);
-    transform:var(--hover-lift);
-    box-shadow:var(--shadow-pop);
-  }
-  input[type=color]:focus-visible{outline:none;}
-  input[type=color]::-webkit-color-swatch-wrapper{padding:0;}
-  /* 3px = --radius (5px) minus the input's own 2px padding, so the inner
-     swatch stays concentric with the outer border. Keep in sync if
-     --radius or the padding above ever changes. */
-  input[type=color]::-webkit-color-swatch{border:none;border-radius:3px;}
-</style>
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -85,7 +59,7 @@
           <button class="mode-btn" data-fit="contain">Show whole</button>
         </div>
         <div class="field" id="gridBgField" style="display:none;margin-top:10px;">
-          <label>Background</label>
+          <label for="gridBgInput">Background</label>
           <input type="color" id="gridBgInput" data-remember="grid-background" value="#FFFFFF">
         </div>
       </div>
@@ -98,11 +72,11 @@
         <button class="mode-btn" data-border="color">Colored border</button>
       </div>
       <div class="field" id="borderColorField" style="display:none;margin-top:10px;">
-        <label>Color</label>
+        <label for="borderColorInput">Color</label>
         <input type="color" id="borderColorInput" data-remember="border-color" value="#FF6FD0">
       </div>
       <div class="field" id="borderWidthField" style="display:none;margin-top:10px;">
-        <label>Thickness <span id="borderWidthOut">5px</span></label>
+        <label for="borderWidthSlider">Thickness <span id="borderWidthOut">5px</span></label>
         <input type="range" id="borderWidthSlider" data-remember="border-width" min="1" max="50" step="1" value="5">
       </div>
     </fieldset>
@@ -115,7 +89,7 @@
         <button class="mode-btn" data-format="image/webp">WebP</button>
       </div>
       <div class="field" id="qualityField" style="display:none;margin-top:10px;">
-        <label>Quality <span id="qualityOut">90%</span></label>
+        <label for="qualitySlider">Quality <span id="qualityOut">90%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="90">
       </div>
     </fieldset>
@@ -142,7 +116,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
@@ -229,7 +203,17 @@
     }
     batch.forEach(item => {
       const img = new Image();
-      img.onload = () => { item.img = img; settle(); };
+      img.onload = () => {
+        // An SVG with no width or height of its own has no size to draw at.
+        if (!img.naturalWidth || !img.naturalHeight){
+          URL.revokeObjectURL(item.url);
+          failedNames.push(item.name);
+          settle();
+          return;
+        }
+        item.img = img;
+        settle();
+      };
       img.onerror = () => {
         console.error(`Couldn't decode image: ${item.name}`);
         URL.revokeObjectURL(item.url);
@@ -284,7 +268,7 @@
     resultPanel.classList.toggle('active', has);
     // Merging needs 2+ images: a single image has nothing to merge with,
     // so downloading it back out unchanged would be pointless.
-    downloadBtn.disabled = images.length < 2;
+    downloadBtn.disabled = images.length < 2 || !currentBlob;
   }
 
   // ---------- file loading ----------
@@ -296,6 +280,7 @@
     images.forEach(i => URL.revokeObjectURL(i.url));
     images = [];
     currentBlob = null;
+    encodeToken++;
     gridColsManual = false;
     formatManual = false;
     renderFileList();
@@ -413,10 +398,12 @@
   // Saving merged photos as PNG made the file far bigger than the originals put
   // together: PNG is lossless, and photos barely compress losslessly. So until
   // the user picks a format, the output follows the inputs: JPEG if any of them
-  // is a JPEG, otherwise PNG (keeps screenshots sharp and transparency intact).
+  // is a JPEG, else WebP if any is a WebP, otherwise PNG (keeps screenshots sharp
+  // and transparency intact).
   function syncDefaultFormat(){
     if (formatManual || !images.length) return;
-    setFormat(images.some(i => i.type === 'image/jpeg') ? 'image/jpeg' : 'image/png');
+    setFormat(images.some(i => i.type === 'image/jpeg') ? 'image/jpeg'
+      : images.some(i => i.type === 'image/webp') ? 'image/webp' : 'image/png');
   }
   function setFormat(f){
     format = f;
@@ -549,6 +536,9 @@
     const imgWord = images.length === 1 ? 'image' : 'images';
     canvas.setAttribute('aria-label', `Merged image preview, ${images.length} ${imgWord}, ${canvas.width} by ${canvas.height} pixels`);
     const token = ++encodeToken;
+    // Download waits for this encode, so a quick click can't save the previous merge.
+    currentBlob = null;
+    downloadBtn.disabled = true;
     const outFormat = format;
     // JPEG has no transparency, so empty grid cells would save as black.
     const source = outFormat === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
@@ -572,15 +562,15 @@
     }, outFormat, q);
   }
 
-  downloadBtn.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', async () => {
     if (!currentBlob) return;
-    const url = URL.createObjectURL(currentBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'merged.' + currentBlob.ext;
-    a.click();
-    URL.revokeObjectURL(url);
-    downloaded = true;
+    downloadBtn.disabled = true;
+    try {
+      await Haven.downloadSequentially([{ name: 'merged.' + currentBlob.ext, blob: currentBlob }]);
+      downloaded = true;
+    } finally {
+      downloadBtn.disabled = images.length < 2 || !currentBlob;
+    }
   });
   Haven.rememberSettings('image-merge');
 })();

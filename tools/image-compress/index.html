@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   .target-row{display:flex;gap:8px;}
   .target-row input[type=number]{flex:1;}
@@ -54,7 +54,7 @@
       </div>
       <p class="hint-text" id="pngTargetHint" style="display:none;margin-top:8px;">PNG can’t be compressed to a set file size. Pick JPEG or WebP to use File size.</p>
       <div class="field" id="qualityField" style="margin-top:10px;">
-        <label>Quality <span id="qualityOut">75%</span></label>
+        <label for="qualitySlider">Quality <span id="qualityOut">75%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="75">
       </div>
       <div class="field" id="targetFields" style="margin-top:10px;">
@@ -97,7 +97,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-compress' });
@@ -311,18 +311,27 @@ const PngEncoder = (function(){
       const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
       files.push(item);
       const img = new Image();
-      img.onload = () => {
-        item.img = img;
-        renderFileList();
-        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
-      };
-      img.onerror = () => {
-        console.error(`Couldn't decode image: ${file.name}`);
+      function fail(message){
         URL.revokeObjectURL(item.url);
         files = files.filter(f => f !== item);
         renderFileList();
         if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
-        alert(`Couldn't load ${file.name}. Try a different file or format.`);
+        alert(message);
+      }
+      img.onload = () => {
+        // An SVG with no width or height of its own has no size to draw at.
+        if (!img.naturalWidth || !img.naturalHeight){
+          fail(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+          return;
+        }
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
+        else if (files[activeIndex] === item) selectFile(activeIndex);
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        fail(`Couldn't load ${file.name}. Try a different file or format.`);
       };
       img.src = item.url;
     });
@@ -462,13 +471,13 @@ const PngEncoder = (function(){
       reductionOut.textContent = 'Same size';
       newSizeOut.classList.remove('good');
       reductionOut.classList.remove('good');
-      showStatus(`This image is already under ${Haven.formatBytes(limit)}, so there’s nothing to download. The original is what you keep.`);
+      showStatus(`This image is already under ${Haven.formatBytes(limit)}, so there’s nothing to download.`);
       return;
     }
     if (fit.status === 'failed'){
       newSizeOut.textContent = fit.tooLarge ? 'Too large to save' : 'Couldn’t fit';
       newSizeOut.classList.remove('good');
-      showStatus(fit.tooLarge ? 'This image is too large for the browser to save.' : `Couldn’t get this image under ${Haven.formatBytes(limit)}. Try a larger file size.`);
+      showStatus(fit.tooLarge ? 'This image is too big for the browser to save. Try making it smaller in Image Transform first.' : `Couldn’t get this image under ${Haven.formatBytes(limit)}. Try a larger file size.`);
       return;
     }
     qualityStatOut.textContent = fit.q + '%';
@@ -642,15 +651,15 @@ const PngEncoder = (function(){
     return encodeCanvas(off, format, q);
   }
 
-  downloadBtn.addEventListener('click', () => {
+  downloadBtn.addEventListener('click', async () => {
     if (!currentBlob) return;
-    const url = URL.createObjectURL(currentBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = originalName + ' (compressed).' + currentBlob.ext;
-    a.click();
-    URL.revokeObjectURL(url);
-    downloaded = true;
+    downloadBtn.disabled = true;
+    try {
+      await Haven.downloadSequentially([{ name: originalName + ' (compressed).' + currentBlob.ext, blob: currentBlob }]);
+      downloaded = true;
+    } finally {
+      downloadBtn.disabled = !currentBlob;
+    }
   });
 
   downloadAllBtn.addEventListener('click', async () => {
@@ -663,51 +672,61 @@ const PngEncoder = (function(){
     const key = fitKey();
     const unfit = [];
     let resizedCount = 0;
+    // A copy, so removing or adding files while this runs doesn't shift the loop.
+    const queue = files.slice();
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
     const kept = [];
     const failed = [];
-    for (let i = 0; i < files.length; i++){
-      batchStatus.textContent = `Compressing ${i + 1} of ${files.length}…`;
-      const item = files[i];
-      if (!item.img) continue;
-      if (limit){
-        const off = document.createElement('canvas');
-        off.width = item.img.naturalWidth;
-        off.height = item.img.naturalHeight;
-        off.getContext('2d').drawImage(item.img, 0, 0);
-        const fit = await fitUnderSize(off, format, limit, item.size, () => false);
-        item.fit = Object.assign({ key }, fit, { blob: undefined });
-        renderFileList();
-        if (fit.status === 'fits'){ kept.push(item.name); continue; }
-        if (fit.status !== 'ok'){ (fit.tooLarge ? failed : unfit).push(item.name); continue; }
-        if (fit.resized) resizedCount++;
-        results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob: fit.blob });
-        continue;
+    const notReady = [];
+    try {
+      for (let i = 0; i < queue.length; i++){
+        batchStatus.textContent = `Compressing ${i + 1} of ${queue.length}…`;
+        const item = queue[i];
+        if (!item.img){ notReady.push(item.name); continue; }
+        if (limit){
+          const off = document.createElement('canvas');
+          off.width = item.img.naturalWidth;
+          off.height = item.img.naturalHeight;
+          off.getContext('2d').drawImage(item.img, 0, 0);
+          const fit = await fitUnderSize(off, format, limit, item.size, () => false);
+          item.fit = Object.assign({ key }, fit, { blob: undefined });
+          renderFileList();
+          if (fit.status === 'fits'){ kept.push(item.name); continue; }
+          if (fit.status !== 'ok'){ (fit.tooLarge ? failed : unfit).push(item.name); continue; }
+          if (fit.resized) resizedCount++;
+          results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob: fit.blob });
+          continue;
+        }
+        const blob = await encodeImage(item.img, format, q);
+        if (!blob){ failed.push(item.name); continue; }
+        if (blob.size >= item.size){ kept.push(item.name); continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob });
       }
-      const blob = await encodeImage(item.img, format, q);
-      if (!blob){ failed.push(item.name); continue; }
-      if (blob.size >= item.size){ kept.push(item.name); continue; }
-      results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob });
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      const notes = [];
+      if (kept.length) notes.push(limit
+        ? `Kept the original of ${kept.join(', ')}, since ${kept.length === 1 ? 'it’s' : 'they’re'} already under ${Haven.formatBytes(limit)}.`
+        : `Kept the original of ${kept.join(', ')}, since compressing didn’t make ${kept.length === 1 ? 'it' : 'them'} smaller.`);
+      if (unfit.length) notes.push(`Couldn’t get ${unfit.join(', ')} under ${Haven.formatBytes(limit)}.`);
+      if (failed.length) notes.push(`${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`);
+      if (notReady.length) notes.push(`${notReady.join(', ')} ${notReady.length === 1 ? 'was' : 'were'} still loading, so ${notReady.length === 1 ? 'it was' : 'they were'} skipped.`);
+      if (resizedCount) notes.push(`${resizedCount === 1 ? 'One image was' : resizedCount + ' images were'} also made smaller to fit, since even low quality was too big.`);
+      if (limit && results.length) notes.push('Each file’s new size and quality are listed under its name.');
+      if (notes.length){
+        batchStatus.textContent = `Saved ${results.length}. ` + notes.join(' ');
+      } else {
+        hideStatus();
+      }
+      downloaded = true;
+    } catch (err) {
+      console.error(err);
+      showStatus('Something went wrong while saving. Please try again.');
+    } finally {
+      downloadAllBtn.disabled = files.length < 2;
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    const notes = [];
-    if (kept.length) notes.push(limit
-      ? `Kept the original of ${kept.join(', ')}, since ${kept.length === 1 ? 'it’s' : 'they’re'} already under ${Haven.formatBytes(limit)}.`
-      : `Kept the original of ${kept.join(', ')}, since compressing didn’t make ${kept.length === 1 ? 'it' : 'them'} smaller.`);
-    if (unfit.length) notes.push(`Couldn’t get ${unfit.join(', ')} under ${Haven.formatBytes(limit)}.`);
-    if (failed.length) notes.push(`Couldn't save ${failed.join(', ')}: too large for the browser to save.`);
-    if (resizedCount) notes.push(`${resizedCount === 1 ? 'One image was' : resizedCount + ' images were'} also made smaller to fit, since even low quality was too big.`);
-    if (limit && results.length) notes.push('Each file’s new size and quality are listed under its name.');
-    if (notes.length){
-      batchStatus.textContent = `Saved ${results.length}. ` + notes.join(' ');
-    } else {
-      hideStatus();
-    }
-    downloadAllBtn.disabled = files.length < 2;
-    downloaded = true;
   });
   Haven.rememberSettings('image-compress');
 })();

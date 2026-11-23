@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -32,15 +32,15 @@
     <fieldset>
       <legend>Adjust</legend>
       <div class="field" id="brightnessField" style="margin-top:10px;">
-        <label>Brightness <span id="brightnessOut">0%</span></label>
+        <label for="brightnessSlider">Brightness <span id="brightnessOut">0%</span></label>
         <input type="range" id="brightnessSlider" min="-100" max="100" step="1" value="0" disabled>
       </div>
       <div class="field" id="contrastField" style="margin-top:10px;">
-        <label>Contrast <span id="contrastOut">0%</span></label>
+        <label for="contrastSlider">Contrast <span id="contrastOut">0%</span></label>
         <input type="range" id="contrastSlider" min="-100" max="100" step="1" value="0" disabled>
       </div>
       <div class="field" id="saturationField" style="margin-top:10px;">
-        <label>Saturation <span id="saturationOut">0%</span></label>
+        <label for="saturationSlider">Saturation <span id="saturationOut">0%</span></label>
         <input type="range" id="saturationSlider" min="-100" max="100" step="1" value="0" disabled>
       </div>
       <div class="actions" style="margin-top:10px;">
@@ -87,7 +87,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-adjust' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-adjust' });
@@ -113,7 +113,7 @@
     { input: document.getElementById('saturationSlider'), out: document.getElementById('saturationOut') }
   ];
   const [brightnessSlider, contrastSlider, saturationSlider] = sliders.map(s => s.input);
-  const [brightnessOut, contrastOut] = sliders.map(s => s.out);
+  const [brightnessOut, contrastOut, saturationOut] = sliders.map(s => s.out);
 
   const backBtn = document.getElementById('backBtn');
   const forwardBtn = document.getElementById('forwardBtn');
@@ -143,9 +143,8 @@
   let hasImage = false;
   let originalName = 'image';
 
-  // The fixed baseline every slider's value is measured against: NOT
-  // re-synced on every commit, only when the visible canvas actually
-  // changes to a different checkpoint (undo/redo/reset/a new image loads).
+  // The fixed baseline every slider's value is measured against: the
+  // selected image's untouched original, synced only when an image is selected.
   // Sliders hold absolute values relative to this baseline, so nudging one
   // slider after releasing another re-renders BOTH from the same
   // untouched baseline instead of compounding the first onto the second.
@@ -171,6 +170,13 @@
     lastCommitted = { ...NEUTRAL_VALUES };
   }
 
+  function setSliders(v){
+    [[brightnessSlider, brightnessOut, v.brightness], [contrastSlider, contrastOut, v.contrast], [saturationSlider, saturationOut, v.saturation]]
+      .forEach(([input, out, value]) => { input.value = value; updateSliderOutput(input, out); });
+    setFilterMode(v.filter);
+    lastCommitted = { ...v };
+  }
+
   function currentValues(){
     return {
       brightness: parseInt(brightnessSlider.value, 10),
@@ -184,11 +190,13 @@
     return a.brightness === b.brightness && a.contrast === b.contrast && a.saturation === b.saturation && a.filter === b.filter;
   }
 
+  // Each history step stores the slider and filter values it was made with. Every step is
+  // the untouched original (sourceCanvas) rendered through those values, so undo and redo
+  // put the sliders back to match, and Download all applies what's on screen.
   const canvasHistory = Haven.createCanvasHistory(canvas, ctx, {
     backBtn, forwardBtn,
-    onRestore(){
-      syncSourceFromCanvas();
-      resetSliders();
+    onRestore(entry){
+      setSliders(entry.values || NEUTRAL_VALUES);
       syncActionButtons();
     }
   });
@@ -234,6 +242,7 @@
     const current = currentValues();
     if (valuesEqual(current, lastCommitted)) return;
     canvasHistory.commit();
+    canvasHistory.current().values = current;
     lastCommitted = current;
     syncActionButtons();
   }
@@ -279,8 +288,7 @@
   // baseline (sourceCanvas, not the live-previewed canvas), clip the
   // darkest/lightest 0.5% as outliers, then compute brightness/contrast
   // values that nudge the image toward using more of 0-255. Heuristic,
-  // not an exact stretch-to-full-range solve: real auto-enhance tools
-  // are tuned by eye the same way, not derived from a closed-form formula.
+  // not an exact stretch-to-full-range solve.
   function computeAutoLevels(){
     const data = sourcePixels();
     const hist = new Array(256).fill(0);
@@ -348,18 +356,27 @@
       const item = { id: nextId++, file, url: URL.createObjectURL(file), name: file.name, size: file.size, img: null };
       files.push(item);
       const img = new Image();
-      img.onload = () => {
-        item.img = img;
-        renderFileList();
-        selectFirstIfReady();
-      };
-      img.onerror = () => {
-        console.error(`Couldn't decode image: ${file.name}`);
+      function fail(message){
         URL.revokeObjectURL(item.url);
         files = files.filter(f => f !== item);
         renderFileList();
         selectFirstIfReady();
-        alert(`Couldn't load ${file.name}. Try a different file or format.`);
+        alert(message);
+      }
+      img.onload = () => {
+        // An SVG with no width or height of its own has no size to draw at.
+        if (!img.naturalWidth || !img.naturalHeight){
+          fail(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+          return;
+        }
+        item.img = img;
+        renderFileList();
+        if (activeIndex === -1) selectFirstIfReady();
+        else if (files[activeIndex] === item) selectFile(activeIndex);
+      };
+      img.onerror = () => {
+        console.error(`Couldn't decode image: ${file.name}`);
+        fail(`Couldn't load ${file.name}. Try a different file or format.`);
       };
       img.src = item.url;
     });
@@ -371,7 +388,7 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
-          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${Haven.formatBytes(item.size)}</span></span>
         </div>
         <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
@@ -416,13 +433,12 @@
   // edited pixels), then re-applies whatever the CURRENT slider/filter
   // settings are. If those settings are non-neutral, that render is
   // immediately committed as this image's first real edit (so Download
-  // and Undo both make sense right away), matching how a fresh single-file
-  // load used to always start neutral with nothing to commit.
+  // and Undo both make sense right away).
   function selectFile(idx){
     activeIndex = idx;
     const item = files[idx];
     if (!item || !item.img) return;
-    originalName = Haven.baseName(item.name);
+    originalName = item.name;
     canvas.width = item.img.naturalWidth;
     canvas.height = item.img.naturalHeight;
     ctx.drawImage(item.img, 0, 0);
@@ -441,7 +457,10 @@
 
     renderPreview();
     const current = currentValues();
-    if (!valuesEqual(current, NEUTRAL_VALUES)) canvasHistory.commit();
+    if (!valuesEqual(current, NEUTRAL_VALUES)){
+      canvasHistory.commit();
+      canvasHistory.current().values = current;
+    }
     lastCommitted = current;
 
     syncActionButtons();
@@ -465,34 +484,15 @@
     }
   });
 
-  // Saving every result as PNG made a phone photo about 12 times bigger than
-  // the JPEG it came from, so the output keeps the input's format: JPEG stays
-  // JPEG, WebP stays WebP, and anything else is saved as PNG.
-  function outputFormat(type){
-    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', q: 0.9 };
-    if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', q: 0.9 };
-    return { mime: 'image/png', ext: 'png' };
-  }
-
-  function encodeCanvas(source, fmt){
-    const c = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(source, source.width, source.height) : source;
-    return new Promise(res => c.toBlob(res, fmt.mime, fmt.q));
-  }
-
   downloadBtn.addEventListener('click', async () => {
     const item = files[activeIndex];
     if (!item) return;
-    const fmt = outputFormat(item.file.type);
-    const blob = await encodeCanvas(canvas, fmt);
-    // The browser hands back nothing when an image is too large to encode.
-    if (!blob){ alert('This image is too large for the browser to save.'); return; }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = originalName + ' (adjusted).' + fmt.ext;
-    a.click();
-    URL.revokeObjectURL(url);
-    downloaded = true;
+    downloadBtn.disabled = true;
+    try {
+      if (await Haven.saveCanvasKeepingFormat(canvas, item.file.type, originalName, 'adjusted')) downloaded = true;
+    } finally {
+      syncActionButtons();
+    }
   });
 
   // ---------- batch download ----------
@@ -508,34 +508,46 @@
     const octx = off.getContext('2d');
     octx.filter = filterString;
     octx.drawImage(img, 0, 0);
-    return encodeCanvas(off, fmt);
+    return Haven.canvasToBlob(off, fmt.mime, fmt.quality);
   }
 
   downloadAllBtn.addEventListener('click', async () => {
     if (files.length < 2) return;
     const filterString = currentFilter();
+    // A copy, so removing or adding files while this runs doesn't shift the loop.
+    const queue = files.slice();
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
     const results = [];
     const failed = [];
-    for (let i = 0; i < files.length; i++){
-      batchStatus.textContent = `Processing ${i + 1} of ${files.length}…`;
-      const item = files[i];
-      if (!item.img) continue;
-      const fmt = outputFormat(item.file.type);
-      const blob = await encodeImage(item.img, filterString, fmt);
-      if (!blob){ failed.push(item.name); continue; }
-      results.push({ name: Haven.baseName(item.name) + ' (adjusted).' + fmt.ext, blob });
+    const notReady = [];
+    try {
+      for (let i = 0; i < queue.length; i++){
+        batchStatus.textContent = `Adjusting ${i + 1} of ${queue.length}…`;
+        const item = queue[i];
+        if (!item.img){ notReady.push(item.name); continue; }
+        const fmt = Haven.keepImageFormat(item.file.type);
+        const blob = await encodeImage(item.img, filterString, fmt);
+        if (!blob){ failed.push(item.name); continue; }
+        results.push({ name: Haven.baseName(item.name) + ' (adjusted).' + fmt.ext, blob });
+      }
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      downloaded = true;
+      const notes = [];
+      if (failed.length) notes.push(`${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`);
+      if (notReady.length) notes.push(`${notReady.join(', ')} ${notReady.length === 1 ? 'was' : 'were'} still loading, so ${notReady.length === 1 ? 'it was' : 'they were'} skipped.`);
+      if (notes.length){
+        batchStatus.textContent = `Saved ${results.length}. ${notes.join(' ')}`;
+      } else {
+        batchStatus.style.display = 'none';
+      }
+    } catch (err) {
+      console.error(err);
+      batchStatus.textContent = 'Something went wrong while saving. Please try again.';
+    } finally {
+      downloadAllBtn.disabled = files.length < 2;
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    if (failed.length){
-      batchStatus.textContent = `Saved ${results.length}. Couldn't save ${failed.join(', ')}: too large for the browser to save.`;
-    } else {
-      batchStatus.style.display = 'none';
-    }
-    downloadAllBtn.disabled = files.length < 2;
-    downloaded = true;
   });
 })();
 </script>

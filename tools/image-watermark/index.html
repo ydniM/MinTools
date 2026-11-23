@@ -10,12 +10,9 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   #imageList .file-row .btn{flex-shrink:0;width:28px;height:28px;padding:0;display:flex;align-items:center;justify-content:center;}
-  /* Same reason as .file-row .name in shell.css: shows the chosen
-     watermark image's real file name, not our own copy. */
-  #wmLogoName{text-transform:none;}
 </style>
 </head>
 <body>
@@ -30,7 +27,7 @@
       <legend>Images</legend>
       <ul class="file-list" id="imageList"></ul>
       <div class="actions" style="margin-top:10px;">
-        <button class="btn" id="addImagesBtn">Add images</button>
+        <button class="btn" id="addImagesBtn">+ Add images</button>
       </div>
     </fieldset>
 
@@ -42,15 +39,15 @@
       </div>
 
       <div class="field" id="wmTextField" style="margin-top:10px;">
-        <label>Watermark text</label>
+        <label for="wmTextInput">Watermark text</label>
         <input type="text" id="wmTextInput" data-remember="text" placeholder="Your text" maxlength="60" disabled>
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
-        <label>Text size <span id="wmFontSizeOut">5%</span></label>
+        <label for="wmFontSizeSlider">Text size <span id="wmFontSizeOut">5%</span></label>
         <input type="range" id="wmFontSizeSlider" data-remember="text-size" min="1" max="25" step="1" value="5" disabled>
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
-        <label>Text color</label>
+        <label for="wmColorInput">Text color</label>
         <input type="color" id="wmColorInput" data-remember="text-color" value="#ffffff" disabled>
       </div>
 
@@ -63,7 +60,7 @@
         <p class="hint-text" id="wmLogoName" style="margin-top:8px;display:none;"></p>
       </div>
       <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
-        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <label for="wmScaleSlider">Image size <span id="wmScaleOut">25%</span></label>
         <input type="range" id="wmScaleSlider" data-remember="image-size" min="5" max="100" step="1" value="25" disabled>
       </div>
     </fieldset>
@@ -75,7 +72,7 @@
         <button class="mode-btn" data-layout="tiled" disabled>Repeating pattern</button>
       </div>
       <div class="field" id="wmOpacityField" style="margin-top:10px;">
-        <label>Opacity <span id="wmOpacityOut">50%</span></label>
+        <label for="wmOpacitySlider">Opacity <span id="wmOpacityOut">50%</span></label>
         <input type="range" id="wmOpacitySlider" data-remember="opacity" min="5" max="100" step="1" value="50" disabled>
       </div>
 
@@ -93,11 +90,11 @@
       </div>
 
       <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
-        <label>Angle <span id="wmAngleOut">-30°</span></label>
+        <label for="wmAngleSlider">Angle <span id="wmAngleOut">-30°</span></label>
         <input type="range" id="wmAngleSlider" data-remember="angle" min="-90" max="90" step="1" value="-30" disabled>
       </div>
       <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
-        <label>Spacing <span id="wmSpacingOut">3%</span></label>
+        <label for="wmSpacingSlider">Spacing <span id="wmSpacingOut">3%</span></label>
         <input type="range" id="wmSpacingSlider" data-remember="spacing" min="0" max="20" step="1" value="3" disabled>
       </div>
 
@@ -117,7 +114,7 @@
         </button>
       </div>
       <button class="btn" id="resetBtn" disabled>Reset image</button>
-      <button class="btn" id="chooseAnotherBtn" disabled>Remove all images</button>
+      <button class="btn" id="chooseAnotherBtn" disabled>Clear all</button>
       <button class="btn primary" id="downloadBtn" disabled>Download</button>
       <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
@@ -125,7 +122,7 @@
   </section>
 
   <section class="preview-area">
-    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop one or more images here, or press Enter to choose files">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
       <div class="drop-title">Drop your images here</div>
       <div class="hint">Or click to choose files.</div>
       <input type="file" id="fileInput" accept="image/*" multiple>
@@ -136,7 +133,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-watermark' });
@@ -192,29 +189,12 @@
   const downloadAllBtn = document.getElementById('downloadAllBtn');
   const batchStatus = document.getElementById('batchStatus');
 
-  // These enable as soon as an image is loaded, regardless of whether a
-  // watermark has actually been configured yet: they're the "entry
-  // points" (type text, pick a logo) or apply to the tool as a whole
-  // (reset/remove/download). Everything about *how* the watermark looks
-  // (font size, color, image size, opacity, layout, position) only makes
-  // sense once there's actual content, so those are gated separately by
-  // updatePlacementControls() below instead of living in this list.
-  // resetBtn/downloadBtn are deliberately not in this list: unlike these
-  // fields (which just need *an* image loaded), they only make sense once
-  // an edit exists to reset or download. syncNavButtons() below gates them
-  // on canUndo() instead.
+  // Enabled once an image loads. Reset and Download wait for an edit. Style and placement controls wait for watermark text or an image.
   const fieldsToToggle = [
     wmTextInput, chooseLogoBtn,
     chooseAnotherBtn
   ];
 
-  // Fields that only matter once there's an actual watermark to configure
-  // (non-empty text, or a chosen logo image): greyed out otherwise, same
-  // "don't let a control look interactive when it can't do anything yet"
-  // rule already applied to Adjust's sliders and Transform's crop fields.
-  // Includes font size/color/image size too (adjusting how a watermark
-  // looks is meaningless before there's a watermark to look at), not just
-  // the Placement fieldset's own opacity/angle/spacing/layout/position.
   const placementControls = [
     wmFontSizeSlider, wmColorInput, wmScaleSlider,
     wmOpacitySlider, wmAngleSlider, wmSpacingSlider
@@ -233,7 +213,6 @@
   // delegate to whichever image is currently active.
   let images = [];
   let activeIndex = -1;
-  let totalBytes = 0;
   let mode = 'text';           // text | image
   let layout = 'single';       // single | tiled
   let currentAnchor = 'top-left';
@@ -282,7 +261,7 @@
   function renderImageList(){
     imageListEl.innerHTML = images.map((entry, i) => `
       <li class="file-row selectable${i === activeIndex ? ' active' : ''}" data-index="${i}">
-        <span class="name" title="${Haven.escapeHtml(entry.name)}">${Haven.escapeHtml(entry.name)}</span>
+        <span class="name-stack"><span class="name" title="${Haven.escapeHtml(entry.name)}">${Haven.escapeHtml(entry.name)}</span><span class="hint-text">${Haven.formatBytes(entry.size)}</span></span>
         <button type="button" class="btn" data-remove="${i}" title="Remove" aria-label="Remove ${Haven.escapeHtml(entry.name)}">&times;</button>
       </li>
     `).join('');
@@ -341,7 +320,6 @@
   function resetToEmptyState(){
     images = [];
     activeIndex = -1;
-    totalBytes = 0;
     logoImg = null;
     wmLogoName.style.display = 'none';
     wmLogoInput.value = '';
@@ -449,6 +427,11 @@
       alert("Couldn't load that image. Try a different file or format.");
     };
     img.onload = () => {
+      if (!img.naturalWidth || !img.naturalHeight){
+        URL.revokeObjectURL(url);
+        alert(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+        return;
+      }
       logoImg = img;
       wmLogoName.textContent = file.name + ' selected';
       wmLogoName.style.display = 'block';
@@ -520,15 +503,33 @@
   // Re-renders from the active image's sourceCanvas (its last committed
   // state) every time, so dragging a slider or retyping the text never
   // compounds a half-applied watermark on top of itself.
+  // An image whose current step already has this exact watermark applied isn't stamped
+  // again, or the preview would show two and a single Download would differ from the
+  // applied step.
+  function settingsKey(){
+    return JSON.stringify([mode, wmTextInput.value.trim(), wmFontSizeSlider.value, wmColorInput.value,
+      logoImg ? logoImg.src : '', wmScaleSlider.value, wmOpacitySlider.value, layout, currentAnchor,
+      wmAngleSlider.value, wmSpacingSlider.value]);
+  }
+
+  function markApplied(entry){
+    entry.canvasHistory.current().appliedKey = settingsKey();
+  }
+
   function renderPreview(){
     const entry = activeEntry();
     if (!entry) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(entry.sourceCanvas, 0, 0);
-    const hasContent = stampWatermark();
-    applyWatermarkBtn.disabled = !hasContent;
+    const alreadyApplied = entry.canvasHistory.current().appliedKey === settingsKey();
+    const hasContent = alreadyApplied ? hasWatermarkContent() : stampWatermark();
+    applyWatermarkBtn.disabled = !hasContent || alreadyApplied;
     applyAllBtn.disabled = !hasContent;
     updatePlacementControls(hasContent);
+  }
+
+  function hasWatermarkContent(){
+    return mode === 'text' ? !!wmTextInput.value.trim() : !!logoImg;
   }
 
   wmTextInput.addEventListener('input', renderPreview);
@@ -564,8 +565,10 @@
     const entry = activeEntry();
     if (!entry || applyWatermarkBtn.disabled) return;
     entry.canvasHistory.commit();
+    markApplied(entry);
     syncSourceFromCanvas(entry);
     syncNavButtons();
+    applyWatermarkBtn.disabled = true;
   });
 
   // Applies the same configured watermark to every loaded image, not just
@@ -586,6 +589,7 @@
       ctx.drawImage(entry.sourceCanvas, 0, 0);
       stampWatermark();
       entry.canvasHistory.commit();
+      markApplied(entry);
       syncSourceFromCanvas(entry);
     });
     const active = activeEntry();
@@ -595,6 +599,7 @@
       ctx.drawImage(active.sourceCanvas, 0, 0);
     }
     syncNavButtons();
+    renderPreview();
   });
 
   // ---------- file loading ----------
@@ -628,9 +633,17 @@
         alert(`Couldn't load ${file.name}. Try a different file or format.`);
       };
       img.onload = () => {
+        if (!img.naturalWidth || !img.naturalHeight){
+          URL.revokeObjectURL(url);
+          batch.failed.add(order);
+          showFirstOfBatch();
+          alert(`Couldn't load ${file.name}. It has no size Chrome can read.`);
+          return;
+        }
         const entry = {
           order,
-          name: Haven.baseName(file.name),
+          name: file.name,
+          size: file.size,
           type: file.type,
           sourceCanvas: document.createElement('canvas'),
           sourceCtx: null,
@@ -662,7 +675,6 @@
         if (at === -1) at = images.length;
         images.splice(at, 0, entry);
         if (activeIndex >= at) activeIndex++;
-        totalBytes += file.size;
 
         dropzone.style.display = 'none';
         canvasWrap.classList.add('active');
@@ -687,20 +699,18 @@
     renderPreview();
   });
 
-  chooseAnotherBtn.addEventListener('click', resetToEmptyState);
+  chooseAnotherBtn.addEventListener('click', () => {
+    if (!images.length) return;
+    if (!confirm(`Remove all ${images.length} image${images.length === 1 ? '' : 's'} from this list?`)) return;
+    resetToEmptyState();
+  });
 
-  // Saving every result as PNG made a phone photo about 12 times bigger than
-  // the JPEG it came from, so each output keeps its input's format: JPEG stays
-  // JPEG, WebP stays WebP, and anything else is saved as PNG.
-  function outputFormat(type){
-    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', q: 0.9 };
-    if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', q: 0.9 };
-    return { mime: 'image/png', ext: 'png' };
-  }
-
-  function encodeCanvas(source, fmt){
-    const c = fmt.mime === 'image/jpeg' ? Haven.flattenOnWhite(source, source.width, source.height) : source;
-    return new Promise(res => c.toBlob(res, fmt.mime, fmt.q));
+  function snapshotCanvas(snap){
+    const off = document.createElement('canvas');
+    off.width = snap.width;
+    off.height = snap.height;
+    off.getContext('2d').putImageData(snap.data, 0, 0);
+    return off;
   }
 
   // Saves every image's applied watermark (its latest undo step), in list order. An image
@@ -713,23 +723,18 @@
     const results = [];
     const failed = [];
     for (let i = 0; i < ready.length; i++){
-      batchStatus.textContent = `Processing ${i + 1} of ${ready.length}…`;
-      const snap = ready[i].canvasHistory.current();
-      const off = document.createElement('canvas');
-      off.width = snap.width;
-      off.height = snap.height;
-      off.getContext('2d').putImageData(snap.data, 0, 0);
-      const fmt = outputFormat(ready[i].type);
-      const blob = await encodeCanvas(off, fmt);
+      batchStatus.textContent = `Saving ${i + 1} of ${ready.length}…`;
+      const fmt = Haven.keepImageFormat(ready[i].type);
+      const blob = await Haven.canvasToBlob(snapshotCanvas(ready[i].canvasHistory.current()), fmt.mime, fmt.quality);
       if (!blob){ failed.push(ready[i].name); continue; }
-      results.push({ name: ready[i].name + ' (watermarked).' + fmt.ext, blob });
+      results.push({ name: Haven.baseName(ready[i].name) + ' (watermarked).' + fmt.ext, blob });
+      ready[i].downloaded = true;
     }
     batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
     await Haven.downloadSequentially(results);
-    ready.forEach(e => { e.downloaded = true; });
     const skipped = images.length - ready.length;
     if (failed.length){
-      batchStatus.textContent = `Saved ${results.length}. Couldn't save ${failed.join(', ')}: too large for the browser to save.`;
+      batchStatus.textContent = `Saved ${results.length}. ${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`;
     } else if (skipped){
       batchStatus.textContent = `Saved ${results.length}. Skipped ${skipped} without a watermark yet: use “Apply to all images” to include ${skipped === 1 ? 'it' : 'them'}.`;
     } else {
@@ -738,20 +743,16 @@
     syncNavButtons();
   });
 
+  // Saves the active image's applied step, not the live preview on the canvas.
   downloadBtn.addEventListener('click', async () => {
     const entry = activeEntry();
     if (!entry) return;
-    const fmt = outputFormat(entry.type);
-    const blob = await encodeCanvas(canvas, fmt);
-    // The browser hands back nothing when an image is too large to encode.
-    if (!blob){ alert('This image is too large for the browser to save.'); return; }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = entry.name + ' (watermarked).' + fmt.ext;
-    a.click();
-    URL.revokeObjectURL(url);
-    entry.downloaded = true;
+    downloadBtn.disabled = true;
+    try {
+      if (await Haven.saveCanvasKeepingFormat(snapshotCanvas(entry.canvasHistory.current()), entry.type, entry.name, 'watermarked')) entry.downloaded = true;
+    } finally {
+      syncNavButtons();
+    }
   });
   Haven.rememberSettings('image-watermark');
 })();
