@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -36,7 +36,7 @@
         <button class="mode-btn" data-format="wav">WAV</button>
       </div>
       <div class="field" id="bitrateField" style="margin-top:10px;">
-        <label>Quality</label>
+        <label for="bitrateSelect">Quality</label>
         <select id="bitrateSelect" data-remember="quality">
           <option value="match" selected>Match original</option>
           <option value="96">96 kbps</option>
@@ -71,7 +71,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-convert' });
@@ -104,6 +104,7 @@
   let activeIndex = -1;
   let audioCtx = null;
   let downloaded = false;
+  let batchBusy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   function ensureAudioCtx(){
@@ -121,31 +122,15 @@
   });
 
 
-  // An MP3's title, artist and cover art live in an ID3v2 tag at the very start of
-  // the file. The encoder writes none, so an MP3 made from an MP3 copies the
-  // original's tag across rather than losing it.
-  async function readId3Tag(file){
-    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
-    if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return null;
-    const size = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
-    const footer = head[5] & 0x10 ? 10 : 0;
-    return file.slice(0, 10 + size + footer);
-  }
-
   // "Match original" picks, per file, the listed bitrate nearest the source's own,
-  // so a 320 kbps MP3 isn't quietly lowered to 128. The source's bitrate is its
-  // audio size (the tag and cover art left out) over its duration. Lossless files
-  // get the top quality.
-  const BITRATES = [96, 128, 192, 256, 320];
-  function isLossless(file){
-    return /wav|flac|aiff/i.test(file.type) || /\.(wav|flac|aiff?)$/i.test(file.name);
-  }
+  // so a 320 kbps MP3 isn't quietly lowered to 128. Lossless files get the top quality.
+  // The encoder writes no tag, so an MP3 made from an MP3 copies the original's
+  // ID3 tag (title, artist, cover art) across rather than losing it.
+  const BITRATES = Array.from(bitrateSelect.options, o => parseInt(o.value, 10)).filter(v => v > 0);
   async function bitrateFor(file, duration){
     if (bitrateSelect.value !== 'match') return parseInt(bitrateSelect.value, 10);
-    if (isLossless(file) || !duration) return 320;
-    const tag = await readId3Tag(file);
-    const kbps = (file.size - (tag ? tag.size : 0)) * 8 / duration / 1000;
-    return BITRATES.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best);
+    if (Haven.isLosslessAudio(file)) return Math.max(...BITRATES);
+    return Haven.nearestBitrate(await Haven.sourceKbps(file, duration), BITRATES);
   }
   async function showMatchedBitrate(item){
     const opt = bitrateSelect.querySelector('option[value="match"]');
@@ -186,7 +171,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2;
+    downloadAllBtn.disabled = files.length < 2 || batchBusy;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -229,7 +214,7 @@
 
     if (item.audioBuffer){
       showMeta(item.audioBuffer);
-      convertBtn.disabled = false;
+      convertBtn.disabled = batchBusy;
       return;
     }
 
@@ -243,7 +228,7 @@
       if (files[activeIndex] !== item) return;
       item.audioBuffer = decoded;
       showMeta(decoded);
-      convertBtn.disabled = false;
+      convertBtn.disabled = batchBusy;
     } catch (err){
       console.error(err);
       if (files[activeIndex] === item) fileMeta.textContent = "Couldn't read this file.";
@@ -251,10 +236,14 @@
     }
   }
 
+  function channelLabel(n){
+    return n === 1 ? 'mono' : n === 2 ? 'stereo' : `${n} channels`;
+  }
+
   function showMeta(buffer){
     Haven.drawWaveform(waveformCanvas, buffer);
     showMatchedBitrate(files[activeIndex]);
-    fileMeta.textContent = `${Haven.formatDuration(buffer.duration)} · ${buffer.numberOfChannels === 1 ? 'mono' : 'stereo'} · ${buffer.sampleRate} Hz`;
+    fileMeta.textContent = `${Haven.formatDuration(buffer.duration)} · ${channelLabel(buffer.numberOfChannels)} · ${buffer.sampleRate} Hz`;
   }
 
   convertBtn.addEventListener('click', async () => {
@@ -269,53 +258,61 @@
       } else {
         showStatus('Saving as MP3…');
         blob = await Haven.encodeMp3(item.audioBuffer, await bitrateFor(item.file, item.audioBuffer.duration),
-          p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`), await readId3Tag(item.file));
+          p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`), await Haven.readId3Tag(item.file));
         ext = 'mp3';
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = Haven.baseName(item.name) + ' (converted).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: Haven.baseName(item.name) + ' (converted).' + ext, blob }]);
       downloaded = true;
-    } finally {
       showStatus('');
+    } catch (err){
+      console.error(err);
+      showStatus(`Couldn't convert ${item.name}. Try a different format or quality.`);
+    } finally {
       convertBtn.disabled = false;
     }
   });
 
   // ---------- batch export ----------
-  // Decodes each file fresh from its own arrayBuffer() rather than reusing
-  // a cached AudioBuffer, so the loop never risks all results silently
-  // pointing at one stale shared decode.
+  // Works from a copy of the list, so removing or adding files mid-batch can't skip
+  // or repeat one. Each item keeps its own decode, so reusing it is safe.
   downloadAllBtn.addEventListener('click', async () => {
     if (files.length < 2) return;
+    const queue = files.slice();
+    batchBusy = true;
     downloadAllBtn.disabled = true;
-    batchStatus.style.display = 'block';
+    convertBtn.disabled = true;
     const ctx = ensureAudioCtx();
     const ext = format === 'wav' ? 'wav' : 'mp3';
     const results = [];
-    for (let i = 0; i < files.length; i++){
-      const item = files[i];
-      const label = `Converting ${i + 1} of ${files.length}…`;
-      batchStatus.textContent = label;
-      try {
-        const arrayBuf = await item.file.arrayBuffer();
-        const buffer = await ctx.decodeAudioData(arrayBuf);
-        const blob = format === 'wav' ? Haven.encodeWav(buffer)
-          : await Haven.encodeMp3(buffer, await bitrateFor(item.file, buffer.duration), p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await readId3Tag(item.file));
-        results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
-      } catch (err){
-        console.error(err);
-        alert(`Couldn't read ${item.name}. Skipping it.`);
+    try {
+      for (let i = 0; i < queue.length; i++){
+        const item = queue[i];
+        const label = `Converting ${i + 1} of ${queue.length}…`;
+        showStatus(label);
+        try {
+          const buffer = item.audioBuffer || await ctx.decodeAudioData(await item.file.arrayBuffer());
+          const blob = format === 'wav' ? Haven.encodeWav(buffer)
+            : await Haven.encodeMp3(buffer, await bitrateFor(item.file, buffer.duration), p => showStatus(`${label} ${Math.round(p * 100)}%`), await Haven.readId3Tag(item.file));
+          results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
+        } catch (err){
+          console.error(err);
+          alert(`Couldn't read ${item.name}. Skipping it.`);
+        }
       }
+      if (!results.length){
+        showStatus("Couldn't convert any of these files. Try a different format or quality.");
+        return;
+      }
+      showStatus(`Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`);
+      await Haven.downloadSequentially(results);
+      downloaded = true;
+      showStatus('');
+    } finally {
+      batchBusy = false;
+      downloadAllBtn.disabled = files.length < 2;
+      const active = files[activeIndex];
+      convertBtn.disabled = !(active && active.audioBuffer);
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    batchStatus.style.display = 'none';
-    downloadAllBtn.disabled = files.length < 2;
-    downloaded = true;
   });
 
   Haven.rememberSettings('audio-convert');

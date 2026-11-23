@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   #previewAudio{display:none;}
 </style>
@@ -39,7 +39,7 @@
         <button class="mode-btn" data-format="mp3">MP3</button>
       </div>
       <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
-        <label>Quality</label>
+        <label for="bitrateSelect">Quality</label>
         <select id="bitrateSelect">
           <option value="96">96 kbps</option>
           <option value="128" selected>128 kbps</option>
@@ -76,7 +76,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
@@ -99,7 +99,7 @@
   const bitrateField = document.getElementById('bitrateField');
   const bitrateSelect = document.getElementById('bitrateSelect');
 
-  let clips = []; // { id, name, size, url, buffer }
+  let clips = []; // { id, file, name, type, size, url, buffer }
   let downloaded = false;
 
   // Warns before leaving the page with clips loaded (and reordered/added
@@ -130,16 +130,17 @@
   });
   bitrateSelect.addEventListener('change', () => { formatManual = true; });
 
-  function isLossless(c){
-    return /wav|flac|aiff/i.test(c.type) || /\.(wav|flac|aiff?)$/i.test(c.name);
-  }
-  function syncDefaultFormat(){
+  // The token drops a result that a later call (another clip decoded) has overtaken.
+  let syncToken = 0;
+  async function syncDefaultFormat(){
+    const token = ++syncToken;
     const loaded = clips.filter(c => c.buffer);
     if (formatManual || !loaded.length) return;
-    if (loaded.every(isLossless)) { setFormat('wav'); return; }
-    const kbps = Math.max(...loaded.filter(c => !isLossless(c)).map(c => c.size * 8 / c.buffer.duration / 1000));
-    const options = Array.from(bitrateSelect.options, o => parseInt(o.value, 10));
-    bitrateSelect.value = String(options.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best));
+    if (loaded.every(Haven.isLosslessAudio)) { setFormat('wav'); return; }
+    const rates = await Promise.all(loaded.filter(c => !Haven.isLosslessAudio(c)).map(c => Haven.sourceKbps(c.file, c.buffer.duration)));
+    if (token !== syncToken || formatManual) return;
+    const options = Array.from(bitrateSelect.options, o => parseInt(o.value, 10)).filter(v => v > 0);
+    bitrateSelect.value = String(Haven.nearestBitrate(Math.max(...rates), options));
     setFormat('mp3');
   }
 
@@ -250,7 +251,7 @@
     // from the decoded buffer purely for playback preview: decodeAudioData
     // consumes the arrayBuffer but a plain object URL still plays fine in
     // an <audio> element regardless.
-    const batch = files.map(file => ({ id: nextId++, name: file.name, type: file.type, size: file.size, url: URL.createObjectURL(file), buffer: null }));
+    const batch = files.map(file => ({ id: nextId++, file, name: file.name, type: file.type, size: file.size, url: URL.createObjectURL(file), buffer: null }));
     clips.push(...batch);
     downloaded = false;
     if (selectedId === null) selectClip(batch[0].id);
@@ -318,15 +319,14 @@
         ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { mergeStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
         : Haven.encodeWav(rendered);
       const ext = format === 'mp3' ? 'mp3' : 'wav';
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'merged.' + ext;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      await Haven.downloadSequentially([{ name: 'merged.' + ext, blob }]);
       downloaded = true;
-    } finally {
       mergeStatus.style.display = 'none';
+    } catch (err){
+      console.error(err);
+      mergeStatus.style.display = 'block';
+      mergeStatus.textContent = "Couldn't merge these clips. Please try again.";
+    } finally {
       updateSummary();
     }
   });

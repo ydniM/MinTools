@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -36,7 +36,7 @@
         <button class="mode-btn" data-format="mp3">MP3</button>
       </div>
       <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
-        <label>Quality</label>
+        <label for="bitrateSelect">Quality</label>
         <select id="bitrateSelect" data-remember="quality">
           <option value="96">96 kbps</option>
           <option value="128" selected>128 kbps</option>
@@ -74,7 +74,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-strip' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-strip' });
@@ -196,6 +196,17 @@
       exportBtn.disabled = false;
       exportStatus.textContent = '';
     };
+    // Extraction reads the file's own bytes, so a video the browser can't play
+    // may still have sound that can be saved.
+    sourceVideo.onerror = () => {
+      if (files[activeIndex] !== item) return;
+      dropzone.style.display = 'none';
+      sourceVideo.classList.remove('active');
+      videoControls.classList.remove('active');
+      formatFieldset.disabled = false;
+      exportBtn.disabled = false;
+      exportStatus.textContent = "This video can't be previewed, but its sound can still be saved.";
+    };
     renderFileList();
   }
 
@@ -254,13 +265,13 @@
     return 48000;
   }
 
-  async function extractAudio(file){
+  async function extractAudio(file, onProgress){
     const arrayBuf = await file.arrayBuffer();
     const sampleRate = sourceSampleRate(new Uint8Array(arrayBuf));
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
     const buffer = await audioCtx.decodeAudioData(arrayBuf);
     await audioCtx.close();
-    return format === 'mp3' ? Haven.encodeMp3(buffer, parseInt(bitrateSelect.value, 10)) : Haven.encodeWav(buffer);
+    return format === 'mp3' ? Haven.encodeMp3(buffer, parseInt(bitrateSelect.value, 10), onProgress) : Haven.encodeWav(buffer);
   }
 
   exportBtn.addEventListener('click', async () => {
@@ -269,19 +280,14 @@
     exportStatus.textContent = 'Extracting…';
 
     try {
-      const blob = await extractAudio(currentFile);
+      const blob = await extractAudio(currentFile, p => { exportStatus.textContent = `Encoding MP3… ${Math.round(p * 100)}%`; });
       const ext = format === 'mp3' ? 'mp3' : 'wav';
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (audio).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: originalName + ' (audio).' + ext, blob }]);
       downloaded = true;
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
-      exportStatus.textContent = "Couldn't extract audio from this video. It may have no audio track, or be in an unsupported format.";
+      exportStatus.textContent = "Couldn't read the sound in this video. It may have no audio track, or it may be too long to load at once.";
     } finally {
       exportBtn.disabled = false;
     }
@@ -297,9 +303,10 @@
     let failed = 0;
     for (let i = 0; i < files.length; i++){
       const item = files[i];
-      batchStatus.textContent = `Extracting ${i + 1} of ${files.length}…`;
+      const label = `Extracting ${i + 1} of ${files.length}…`;
+      batchStatus.textContent = label;
       try {
-        const blob = await extractAudio(item.file);
+        const blob = await extractAudio(item.file, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
         results.push({ name: Haven.baseName(item.name) + ' (audio).' + ext, blob });
       } catch (err){
         console.error(err);
