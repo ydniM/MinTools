@@ -295,7 +295,7 @@ window.Haven = (function () {
 
     el.innerHTML = `
       <div class="wordmark">
-        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> Mindy&rsquo;s Media Tools<span class="site-name-cursor">_</span></span></a>
+        <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> MinTools<span class="site-name-cursor">_</span></span></a>
       </div>
       <details class="tools-menu" id="toolsMenu">
         <summary class="tools-menu-btn" aria-label="All tools">

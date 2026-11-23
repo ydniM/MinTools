@@ -8,9 +8,9 @@ pause
 exit /b
 #>
 
-# Makes the "Mindy's Media Tools" shortcut in your Start menu. It opens
+# Makes the "MinTools" shortcut in your Start menu. It opens
 # the tools in their own Chrome app window. Run it again any time the shortcut goes missing,
-# or after moving this folder. Keep this file inside the Mindy's Media Tools folder.
+# or after moving this folder. Keep this file inside the MinTools folder.
 
 $folder = [System.IO.Path]::GetDirectoryName($env:SELF)
 $index = Join-Path $folder 'index.html'
@@ -19,7 +19,7 @@ $icon = Join-Path $folder 'favicon.ico'
 if (-not (Test-Path -LiteralPath $index)) {
   Write-Host ""
   Write-Host "  Couldn't find index.html next to this file."
-  Write-Host "  Keep Make Shortcut.bat inside your Mindy's Media Tools folder, then try again."
+  Write-Host "  Keep Make Shortcut.bat inside your MinTools folder, then try again."
   return
 }
 
@@ -43,7 +43,9 @@ if (-not $chrome) {
 $url = ([System.Uri]$index).AbsoluteUri
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Programs'))) {
-  $lnk = $shell.CreateShortcut("$dir\Mindy's Media Tools.lnk")
+  # Removes the shortcut from before the rename, so there aren't two.
+  Remove-Item -LiteralPath "$dir\Mindy's Media Tools.lnk" -ErrorAction SilentlyContinue
+  $lnk = $shell.CreateShortcut("$dir\MinTools.lnk")
   $lnk.TargetPath = $chrome
   $lnk.Arguments = "--app=`"$url`""
   $lnk.WorkingDirectory = $folder
@@ -52,5 +54,5 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'))) {
 }
 
 Write-Host ""
-Write-Host "  Done. Mindy's Media Tools is in your Start menu (under All apps, or search for it)."
+Write-Host "  Done. MinTools is in your Start menu (under All apps, or search for it)."
 Write-Host "  It opens: $index"

@@ -1,4 +1,4 @@
-# Mindy's Media Tools: project context
+# MinTools: project context
 
 A static site of free, browser-only media tools: 31 tools in four categories. Nothing is
 ever uploaded anywhere. Every tool runs entirely in the browser tab. Keep that promise true
@@ -10,7 +10,8 @@ through any change.
   Speed, Strip (audio out), Subtitles, Transform, Trim, Volume, Watermark
 - **Document (7):** Compress, Convert, Edit (`document-editor`), Merge, OCR, Organize, Watermark
 
-The site was called "loopback," then "Haven" / "Haven Toolbox." That is why the JS namespace
+The site was called "loopback," then "Haven" / "Haven Toolbox," then "Mindy's Media Tools"
+(renamed MinTools on 2026-11-23; the repo is ydniM/MinTools). That is why the JS namespace
 is `window.Haven`. The old name is internal only. Don't rename it.
 
 This file was rewritten from scratch on 2026-10-19. The previous, much longer version (full
@@ -133,7 +134,7 @@ the identical thing, not before.
   Watermark shipped like this).
 - **No privacy or reassurance copy.** Mindy is the only user, so nothing says files stay
   local, never leave the tab, aren't uploaded, and so on, and nothing is aimed at search
-  engines. Page titles are just `<Tool name> | Mindy’s Media Tools`.
+  engines. Page titles are just `<Tool name> | MinTools`.
 - **Writing:** full, friendly sentences addressed to the reader. No dashes as sentence
   punctuation (em, en, or `--`) in prose or code comments: use a colon, comma, or period.
   Hyphens in compounds and the UI glyphs `—` / `–` in stat readouts are fine. Third-party
