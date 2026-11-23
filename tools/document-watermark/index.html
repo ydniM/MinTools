@@ -352,6 +352,9 @@
   let previewScale = 1;
 
   let renderTask = null;
+  // loadAttempt marks the newest pick; loadToken only moves once a file has opened, so a pick
+  // that fails its checks leaves the file already shown fully in place.
+  let loadAttempt = 0;
   let loadToken = 0;
 
   // Returns false if a newer file took over while this one was rendering.
@@ -401,7 +404,8 @@
 
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
-    const token = ++loadToken;
+    const attempt = ++loadAttempt;
+    let token = null;
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
@@ -410,13 +414,13 @@
       // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
       // out unreadable. Stop here instead.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-      if (token !== loadToken) return;
+      if (attempt !== loadAttempt) return;
       if (probe.isEncrypted){
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be watermarked here.`;
         return;
       }
       const doc = await Haven.openPdf(bytes.slice());
-      if (token !== loadToken){ doc.destroy(); return; }
+      if (attempt !== loadAttempt){ doc.destroy(); return; }
       // The two libraries can count a damaged file's pages differently, and then the
       // preview and the saved file would disagree.
       if (doc.numPages !== probe.getPageCount()){
@@ -424,6 +428,7 @@
         fileSummary.textContent = `${file.name} looks damaged, so it can’t be watermarked here.`;
         return;
       }
+      token = ++loadToken;
       if (pdfDoc) pdfDoc.destroy();
       pdfDoc = doc;
       originalBytes = bytes;
@@ -439,7 +444,7 @@
 
       if (await renderBasePage(pdfDoc, token)) renderPreview();
     } catch (err) {
-      if (token !== loadToken) return;
+      if (token === null ? attempt !== loadAttempt : token !== loadToken) return;
       console.error(err);
       fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
     }

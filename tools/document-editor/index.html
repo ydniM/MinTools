@@ -1327,10 +1327,14 @@
     fileInput.click();
   });
 
+  // loadAttempt marks the newest pick; loadToken only moves once a file has opened, so a pick
+  // that fails its checks leaves the file already shown fully in place.
+  let loadAttempt = 0;
   let loadToken = 0;
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
-    const token = ++loadToken;
+    const attempt = ++loadAttempt;
+    let token = null;
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
@@ -1339,13 +1343,13 @@
       // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
       // out unreadable. Stop before any work goes into it.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
-      if (token !== loadToken) return;
+      if (attempt !== loadAttempt) return;
       if (probe.isEncrypted){
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be edited here.`;
         return;
       }
       const doc = await Haven.openPdf(bytes.slice());
-      if (token !== loadToken){ doc.destroy(); return; }
+      if (attempt !== loadAttempt){ doc.destroy(); return; }
       // The two libraries can count a damaged file's pages differently, and then added
       // objects would be saved onto the wrong pages.
       if (doc.numPages !== probe.getPageCount()){
@@ -1354,6 +1358,7 @@
         return;
       }
 
+      token = ++loadToken;
       if (pdfDoc) pdfDoc.destroy();
       pdfDoc = doc;
       originalBytes = bytes;
@@ -1392,7 +1397,8 @@
       showPage(0);
 
       const n = doc.numPages;
-      fileSummary.textContent = `${file.name} · ${n} page${n === 1 ? '' : 's'}`;
+      // A newer pick that failed meanwhile keeps its message on screen.
+      if (attempt === loadAttempt) fileSummary.textContent = `${file.name} · ${n} page${n === 1 ? '' : 's'}`;
       formField.style.display = fieldCount ? 'block' : 'none';
       formSummary.textContent = fieldCount
         ? `This PDF has ${fieldCount} fillable field${fieldCount === 1 ? '' : 's'}. Click one to fill it in.`
@@ -1406,7 +1412,7 @@
       if (fieldCount) toolHint.textContent = 'Click a blue field to fill it in, or pick a tool to add text, marks, or a signature.';
       updateEditButtons();
     } catch (err) {
-      if (token !== loadToken) return;
+      if (token === null ? attempt !== loadAttempt : token !== loadToken) return;
       console.error(err);
       fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
     }

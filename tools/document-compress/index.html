@@ -238,7 +238,11 @@
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           await page.render({ canvasContext: ctx, viewport }).promise;
 
-          const blob = await Haven.canvasToBlob(canvas, 'image/jpeg', jpegQuality);
+          // The canvas is already filled white, so it's encoded directly rather than through
+          // Haven.canvasToBlob, whose white copy would double the memory of a big page.
+          const blob = await new Promise(resolve => {
+            try { canvas.toBlob(resolve, 'image/jpeg', jpegQuality); } catch (err) { resolve(null); }
+          });
           if (!blob) throw new Error(`Couldn't encode page ${i}`);
           const embedded = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
           const outPage = out.addPage([baseViewport.width, baseViewport.height]);

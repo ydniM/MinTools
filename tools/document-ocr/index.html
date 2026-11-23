@@ -440,7 +440,7 @@
       progressLabel.textContent = "Couldn't read this file.";
     } finally {
       pageSlice = null;
-      if (worker) await worker.terminate();
+      if (worker) await worker.terminate().catch(err => console.error(err));
       running = false;
       runBtn.disabled = activeIndex === -1;
       runAllBtn.disabled = files.length < 2;
@@ -498,7 +498,7 @@
       progressLabel.textContent = "The text reader didn't start.";
     } finally {
       pageSlice = null;
-      if (worker) await worker.terminate();
+      if (worker) await worker.terminate().catch(err => console.error(err));
       running = false;
       runAllBtn.disabled = files.length < 2;
       runBtn.disabled = activeIndex === -1;

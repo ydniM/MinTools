@@ -93,6 +93,7 @@
   let thumbQueue = [];
   let thumbsRunning = 0;
   let loadToken = 0;
+  let loadAttempt = 0; // a later pick wins even if an earlier, bigger file finishes after it
   // pages: working order, each { srcIndex, rotationAdd (0/90/180/270), removed, selected, id }
   let pages = [];
   let downloaded = false;
@@ -104,19 +105,23 @@
 
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    const attempt = ++loadAttempt;
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
+      if (attempt !== loadAttempt) return;
       const bytes = new Uint8Array(buf);
       // A PDF locked against changes (an owner password, common on bank statements)
       // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
       // out unreadable. Stop here instead.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (attempt !== loadAttempt) return;
       if (probe.isEncrypted){
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be reorganized here.`;
         return;
       }
       const doc = await Haven.openPdf(bytes.slice());
+      if (attempt !== loadAttempt){ doc.destroy(); return; }
       // The two libraries can count a damaged file's pages differently, and the saved file
       // would then be built from different pages than the ones shown.
       if (doc.numPages !== probe.getPageCount()){
@@ -131,6 +136,8 @@
       loadToken++;
       thumbs = new Map();
       thumbQueue = [];
+      // Renders of the old document may never settle once it's destroyed, so they stop counting.
+      thumbsRunning = 0;
 
       pages = [];
       for (let i = 0; i < pdfDoc.numPages; i++){
@@ -143,6 +150,7 @@
       renderGrid();
       updateSummary();
     } catch (err) {
+      if (attempt !== loadAttempt) return;
       console.error(err);
       fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
     }
@@ -168,7 +176,7 @@
       // A render still running when a new PDF replaces this one fails on purpose.
       renderPageThumb(doc, canvas, srcIndex, rotationAdd)
         .catch(err => { if (token === loadToken) console.error('thumb render failed', err); })
-        .finally(() => { thumbsRunning--; pumpThumbs(); });
+        .finally(() => { if (token === loadToken){ thumbsRunning--; pumpThumbs(); } });
     }
   }
 
