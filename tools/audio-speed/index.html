@@ -133,6 +133,7 @@
   let speed = 1;
   let downloaded = false;
   let batchBusy = false;
+  let singleBusy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   const formatTime = Haven.formatClipTime;
@@ -424,7 +425,9 @@
   downloadBtn.addEventListener('click', async () => {
     if (activeIndex === -1 || !audioBuffer) return;
     stopPreview();
+    singleBusy = true;
     downloadBtn.disabled = true;
+    downloadAllBtn.disabled = true;
     try {
       const rendered = await renderCurrent(p => showProgress('Changing speed…', p));
 
@@ -444,8 +447,10 @@
       console.error(err);
       alert("Couldn't export that audio. Try a different file.");
     } finally {
+      singleBusy = false;
       batchStatus.style.display = 'none';
-      downloadBtn.disabled = activeIndex === -1;
+      downloadBtn.disabled = activeIndex === -1 || batchBusy;
+      downloadAllBtn.disabled = files.length < 2 || batchBusy;
     }
   });
 
@@ -497,8 +502,8 @@
       downloaded = true;
     } finally {
       batchBusy = false;
-      downloadAllBtn.disabled = files.length < 2;
-      downloadBtn.disabled = activeIndex === -1;
+      downloadAllBtn.disabled = files.length < 2 || singleBusy;
+      downloadBtn.disabled = activeIndex === -1 || singleBusy;
     }
   });
 
@@ -515,7 +520,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2 || batchBusy;
+    downloadAllBtn.disabled = files.length < 2 || batchBusy || singleBusy;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -587,7 +592,7 @@
     speedFieldset.disabled = false;
     formatFieldset.disabled = false;
     playBtn.disabled = false;
-    downloadBtn.disabled = batchBusy;
+    downloadBtn.disabled = batchBusy || singleBusy;
     updateDurationOut();
     renderFileList();
   }

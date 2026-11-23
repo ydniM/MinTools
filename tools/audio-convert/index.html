@@ -105,6 +105,7 @@
   let audioCtx = null;
   let downloaded = false;
   let batchBusy = false;
+  let singleBusy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   function ensureAudioCtx(){
@@ -171,7 +172,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2 || batchBusy;
+    downloadAllBtn.disabled = files.length < 2 || batchBusy || singleBusy;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -214,7 +215,7 @@
 
     if (item.audioBuffer){
       showMeta(item.audioBuffer);
-      convertBtn.disabled = batchBusy;
+      convertBtn.disabled = batchBusy || singleBusy;
       return;
     }
 
@@ -228,7 +229,7 @@
       if (files[activeIndex] !== item) return;
       item.audioBuffer = decoded;
       showMeta(decoded);
-      convertBtn.disabled = batchBusy;
+      convertBtn.disabled = batchBusy || singleBusy;
     } catch (err){
       console.error(err);
       if (files[activeIndex] === item) fileMeta.textContent = "Couldn't read this file.";
@@ -249,7 +250,9 @@
   convertBtn.addEventListener('click', async () => {
     const item = files[activeIndex];
     if (!item || !item.audioBuffer) return;
+    singleBusy = true;
     convertBtn.disabled = true;
+    downloadAllBtn.disabled = true;
     try {
       let blob, ext;
       if (format === 'wav'){
@@ -268,7 +271,10 @@
       console.error(err);
       showStatus(`Couldn't convert ${item.name}. Try a different format or quality.`);
     } finally {
-      convertBtn.disabled = false;
+      singleBusy = false;
+      const active = files[activeIndex];
+      convertBtn.disabled = !(active && active.audioBuffer) || batchBusy;
+      downloadAllBtn.disabled = files.length < 2 || batchBusy;
     }
   });
 
@@ -282,7 +288,9 @@
     downloadAllBtn.disabled = true;
     convertBtn.disabled = true;
     const ctx = ensureAudioCtx();
-    const ext = format === 'wav' ? 'wav' : 'mp3';
+    // Read once, so switching format mid-batch can't save MP3 bytes under .wav.
+    const fmt = format;
+    const ext = fmt === 'wav' ? 'wav' : 'mp3';
     const results = [];
     try {
       for (let i = 0; i < queue.length; i++){
@@ -291,7 +299,7 @@
         showStatus(label);
         try {
           const buffer = item.audioBuffer || await ctx.decodeAudioData(await item.file.arrayBuffer());
-          const blob = format === 'wav' ? Haven.encodeWav(buffer)
+          const blob = fmt === 'wav' ? Haven.encodeWav(buffer)
             : await Haven.encodeMp3(buffer, await bitrateFor(item.file, buffer.duration), p => showStatus(`${label} ${Math.round(p * 100)}%`), await Haven.readId3Tag(item.file));
           results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
         } catch (err){
@@ -309,9 +317,9 @@
       showStatus('');
     } finally {
       batchBusy = false;
-      downloadAllBtn.disabled = files.length < 2;
+      downloadAllBtn.disabled = files.length < 2 || singleBusy;
       const active = files[activeIndex];
-      convertBtn.disabled = !(active && active.audioBuffer);
+      convertBtn.disabled = !(active && active.audioBuffer) || singleBusy;
     }
   });
 

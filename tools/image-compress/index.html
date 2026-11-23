@@ -313,7 +313,9 @@ const PngEncoder = (function(){
       const img = new Image();
       function fail(message){
         URL.revokeObjectURL(item.url);
+        const idx = files.indexOf(item);
         files = files.filter(f => f !== item);
+        if (idx !== -1 && idx < activeIndex) activeIndex--;
         renderFileList();
         if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
         alert(message);

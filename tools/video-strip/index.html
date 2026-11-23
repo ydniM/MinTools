@@ -61,6 +61,10 @@
       <div class="hint">Or click to choose files.</div>
       <input type="file" id="fileInput" accept="video/*" multiple>
     </div>
+    <div class="audio-preview" id="fileDetails" style="display:none;">
+      <p><strong id="fileDetailsName"></strong></p>
+      <p class="hint-text" id="fileDetailsMeta"></p>
+    </div>
     <video id="sourceVideo"></video>
     <div class="video-controls" id="videoControls">
       <button class="control-btn" id="playPauseBtn" aria-label="Play"></button>
@@ -86,6 +90,9 @@
   const fileInput = document.getElementById('fileInput');
   const sourceVideo = document.getElementById('sourceVideo');
   const videoControls = document.getElementById('videoControls');
+  const fileDetails = document.getElementById('fileDetails');
+  const fileDetailsName = document.getElementById('fileDetailsName');
+  const fileDetailsMeta = document.getElementById('fileDetailsMeta');
   const exportStatus = document.getElementById('exportStatus');
   const batchStatus = document.getElementById('batchStatus');
 
@@ -106,8 +113,11 @@
   let activeIndex = -1;
   let originalName = 'video';
   let currentFile = null;
+  let sourceReady = false; // metadata loaded, or the error path decided it can still be extracted
   let format = 'wav'; // global setting, shared across every file in the list
   let downloaded = false;
+  let singleBusy = false;
+  let batchBusy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   formatButtons.forEach(btn => {
@@ -157,7 +167,17 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2;
+    downloadAllBtn.disabled = files.length < 2 || singleBusy || batchBusy;
+  }
+
+  // Works out every export control from state, so one export finishing can't
+  // re-enable a button the other export (or an empty list) still needs off.
+  function syncExportControls(){
+    const busy = singleBusy || batchBusy;
+    const ready = activeIndex !== -1 && !!currentFile && sourceReady;
+    exportBtn.disabled = busy || !ready;
+    downloadAllBtn.disabled = busy || files.length < 2;
+    formatFieldset.disabled = busy || !ready;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -186,15 +206,18 @@
     if (!item) return;
     currentFile = item.file;
     originalName = Haven.baseName(item.name);
+    sourceReady = false;
+    syncExportControls();
+    if (!singleBusy) exportStatus.textContent = '';
     sourceVideo.pause();
     sourceVideo.src = item.url;
     sourceVideo.onloadedmetadata = () => {
       dropzone.style.display = 'none';
+      fileDetails.style.display = 'none';
       sourceVideo.classList.add('active');
       videoControls.classList.add('active');
-      formatFieldset.disabled = false;
-      exportBtn.disabled = false;
-      exportStatus.textContent = '';
+      sourceReady = true;
+      syncExportControls();
     };
     // Extraction reads the file's own bytes, so a video the browser can't play
     // may still have sound that can be saved.
@@ -203,9 +226,12 @@
       dropzone.style.display = 'none';
       sourceVideo.classList.remove('active');
       videoControls.classList.remove('active');
-      formatFieldset.disabled = false;
-      exportBtn.disabled = false;
-      exportStatus.textContent = "This video can't be previewed, but its sound can still be saved.";
+      fileDetailsName.textContent = item.name;
+      fileDetailsMeta.textContent = Haven.formatBytes(item.size);
+      fileDetails.style.display = 'flex';
+      sourceReady = true;
+      syncExportControls();
+      if (!singleBusy) exportStatus.textContent = "This video can't be previewed, but its sound can still be saved.";
     };
     renderFileList();
   }
@@ -213,16 +239,17 @@
   function showEmptyState(){
     activeIndex = -1;
     currentFile = null;
+    sourceReady = false;
+    fileDetails.style.display = 'none';
     sourceVideo.pause();
     sourceVideo.classList.remove('active');
     videoControls.classList.remove('active');
     sourceVideo.removeAttribute('src');
     sourceVideo.load();
     dropzone.style.display = 'flex';
-    formatFieldset.disabled = true;
-    exportBtn.disabled = true;
-    exportStatus.textContent = '';
-    batchStatus.style.display = 'none';
+    syncExportControls();
+    if (!singleBusy) exportStatus.textContent = '';
+    if (!batchBusy) batchStatus.style.display = 'none';
     renderFileList();
   }
 
@@ -265,61 +292,75 @@
     return 48000;
   }
 
-  async function extractAudio(file, onProgress){
+  async function extractAudio(file, fmt, bitrate, onProgress){
     const arrayBuf = await file.arrayBuffer();
     const sampleRate = sourceSampleRate(new Uint8Array(arrayBuf));
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
     const buffer = await audioCtx.decodeAudioData(arrayBuf);
     await audioCtx.close();
-    return format === 'mp3' ? Haven.encodeMp3(buffer, parseInt(bitrateSelect.value, 10), onProgress) : Haven.encodeWav(buffer);
+    return fmt === 'mp3' ? Haven.encodeMp3(buffer, bitrate, onProgress) : Haven.encodeWav(buffer);
   }
 
   exportBtn.addEventListener('click', async () => {
     if (activeIndex === -1 || !currentFile) return;
-    exportBtn.disabled = true;
+    // Read at click time: the format, quality and file can change while this awaits.
+    const fmt = format;
+    const bitrate = parseInt(bitrateSelect.value, 10);
+    const file = currentFile;
+    const name = originalName;
+    singleBusy = true;
+    syncExportControls();
     exportStatus.textContent = 'Extracting…';
 
     try {
-      const blob = await extractAudio(currentFile, p => { exportStatus.textContent = `Encoding MP3… ${Math.round(p * 100)}%`; });
-      const ext = format === 'mp3' ? 'mp3' : 'wav';
-      await Haven.downloadSequentially([{ name: originalName + ' (audio).' + ext, blob }]);
+      const blob = await extractAudio(file, fmt, bitrate, p => { exportStatus.textContent = `Encoding MP3… ${Math.round(p * 100)}%`; });
+      const ext = fmt === 'mp3' ? 'mp3' : 'wav';
+      await Haven.downloadSequentially([{ name: name + ' (audio).' + ext, blob }]);
       downloaded = true;
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't read the sound in this video. It may have no audio track, or it may be too long to load at once.";
     } finally {
-      exportBtn.disabled = false;
+      singleBusy = false;
+      syncExportControls();
     }
   });
 
   downloadAllBtn.addEventListener('click', async () => {
     if (files.length < 2) return;
-    downloadAllBtn.disabled = true;
-    exportBtn.disabled = true;
+    // A copy, so removing or adding files while this runs doesn't shift the loop.
+    const queue = files.slice();
+    const fmt = format;
+    const bitrate = parseInt(bitrateSelect.value, 10);
+    const ext = fmt === 'mp3' ? 'mp3' : 'wav';
+    batchBusy = true;
+    syncExportControls();
     batchStatus.style.display = 'block';
-    const ext = format === 'mp3' ? 'mp3' : 'wav';
-    const results = [];
-    let failed = 0;
-    for (let i = 0; i < files.length; i++){
-      const item = files[i];
-      const label = `Extracting ${i + 1} of ${files.length}…`;
-      batchStatus.textContent = label;
-      try {
-        const blob = await extractAudio(item.file, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
-        results.push({ name: Haven.baseName(item.name) + ' (audio).' + ext, blob });
-      } catch (err){
-        console.error(err);
-        failed++;
+    try {
+      const results = [];
+      let failed = 0;
+      for (let i = 0; i < queue.length; i++){
+        const item = queue[i];
+        const label = `Extracting ${i + 1} of ${queue.length}…`;
+        batchStatus.textContent = label;
+        try {
+          const blob = await extractAudio(item.file, fmt, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
+          results.push({ name: Haven.baseName(item.name) + ' (audio).' + ext, blob });
+        } catch (err){
+          console.error(err);
+          failed++;
+        }
       }
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      batchStatus.textContent = failed ? `${failed} file${failed === 1 ? '' : 's'} couldn't be extracted.` : '';
+      batchStatus.style.display = failed ? 'block' : 'none';
+      if (results.length) downloaded = true;
+    } finally {
+      batchBusy = false;
+      syncExportControls();
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    batchStatus.textContent = failed ? `${failed} file${failed === 1 ? '' : 's'} couldn't be extracted.` : '';
-    batchStatus.style.display = failed ? 'block' : 'none';
-    downloadAllBtn.disabled = files.length < 2;
-    exportBtn.disabled = activeIndex === -1;
-    if (results.length) downloaded = true;
   });
 
   Haven.rememberSettings('video-strip');

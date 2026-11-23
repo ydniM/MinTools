@@ -586,13 +586,19 @@
   function onUp(){
     if (!isDraggingCrop) return;
     isDraggingCrop = false;
-    if (pendingCrop && pendingCrop.w > 2 && pendingCrop.h > 2){
+    // A click or a tiny slip counts as no selection. Measured in screen pixels, since one
+    // screen pixel can be several image pixels on a large photo.
+    const rect = canvas.getBoundingClientRect();
+    const minW = 4 * canvas.width / (rect.width || 1), minH = 4 * canvas.height / (rect.height || 1);
+    if (pendingCrop && pendingCrop.w >= minW && pendingCrop.h >= minH){
       applyCropBtn.disabled = false;
       canvas.focus(); // so arrow keys can nudge the selection right away
     } else {
       pendingCrop = null;
       applyCropBtn.disabled = true;
       clearOverlay();
+      cropWidthInput.value = canvas.width;
+      cropHeightInput.value = canvas.height;
     }
   }
 

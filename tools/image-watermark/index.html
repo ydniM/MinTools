@@ -250,12 +250,14 @@
     if (!entry) return;
     entry.canvasHistory.back();
     syncNavButtons();
+    renderPreview();
   });
   forwardBtn.addEventListener('click', () => {
     const entry = activeEntry();
     if (!entry) return;
     entry.canvasHistory.forward();
     syncNavButtons();
+    renderPreview();
   });
 
   function renderImageList(){
@@ -576,13 +578,15 @@
   // canvas from its own sourceCanvas, stamped, and committed to its own
   // history in turn. None of this depends on activeIndex (stampWatermark()
   // only reads canvas/ctx and the shared field values), so the loop doesn't
-  // need to touch which image is "active" at all. Afterward the visible
-  // canvas is restored to the active image's own freshly-updated state.
-  // Deliberately NOT re-running the live preview on top of it, since that
-  // would draw a second copy over the one just committed.
+  // need to touch which image is "active" at all. An image whose current step already
+  // has this exact watermark is skipped, or it would get a second copy. Afterward
+  // renderPreview() repaints the active image, and it sees the watermark is already
+  // applied, so it doesn't stamp another one on top.
   applyAllBtn.addEventListener('click', () => {
     if (applyAllBtn.disabled) return;
+    const key = settingsKey();
     images.forEach(entry => {
+      if (entry.canvasHistory.current().appliedKey === key) return;
       canvas.width = entry.sourceCanvas.width;
       canvas.height = entry.sourceCanvas.height;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -720,27 +724,35 @@
     if (images.length < 2 || !ready.length) return;
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
-    const results = [];
-    const failed = [];
-    for (let i = 0; i < ready.length; i++){
-      batchStatus.textContent = `Saving ${i + 1} of ${ready.length}…`;
-      const fmt = Haven.keepImageFormat(ready[i].type);
-      const blob = await Haven.canvasToBlob(snapshotCanvas(ready[i].canvasHistory.current()), fmt.mime, fmt.quality);
-      if (!blob){ failed.push(ready[i].name); continue; }
-      results.push({ name: Haven.baseName(ready[i].name) + ' (watermarked).' + fmt.ext, blob });
-      ready[i].downloaded = true;
+    try {
+      const results = [];
+      const saved = [];
+      const failed = [];
+      for (let i = 0; i < ready.length; i++){
+        batchStatus.textContent = `Saving ${i + 1} of ${ready.length}…`;
+        const fmt = Haven.keepImageFormat(ready[i].type);
+        const blob = await Haven.canvasToBlob(snapshotCanvas(ready[i].canvasHistory.current()), fmt.mime, fmt.quality);
+        if (!blob){ failed.push(ready[i].name); continue; }
+        results.push({ name: Haven.baseName(ready[i].name) + ' (watermarked).' + fmt.ext, blob });
+        saved.push(ready[i]);
+      }
+      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      await Haven.downloadSequentially(results);
+      saved.forEach(entry => { entry.downloaded = true; });
+      const skipped = images.length - ready.length;
+      if (failed.length){
+        batchStatus.textContent = `Saved ${results.length}. ${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`;
+      } else if (skipped){
+        batchStatus.textContent = `Saved ${results.length}. Skipped ${skipped} without a watermark yet: use “Apply to all images” to include ${skipped === 1 ? 'it' : 'them'}.`;
+      } else {
+        batchStatus.style.display = 'none';
+      }
+    } catch (err){
+      console.error(err);
+      batchStatus.textContent = 'Something went wrong while saving. Please try again.';
+    } finally {
+      syncNavButtons();
     }
-    batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-    await Haven.downloadSequentially(results);
-    const skipped = images.length - ready.length;
-    if (failed.length){
-      batchStatus.textContent = `Saved ${results.length}. ${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`;
-    } else if (skipped){
-      batchStatus.textContent = `Saved ${results.length}. Skipped ${skipped} without a watermark yet: use “Apply to all images” to include ${skipped === 1 ? 'it' : 'them'}.`;
-    } else {
-      batchStatus.style.display = 'none';
-    }
-    syncNavButtons();
   });
 
   // Saves the active image's applied step, not the live preview on the canvas.

@@ -358,7 +358,9 @@
       const img = new Image();
       function fail(message){
         URL.revokeObjectURL(item.url);
+        const idx = files.indexOf(item);
         files = files.filter(f => f !== item);
+        if (idx !== -1 && idx < activeIndex) activeIndex--;
         renderFileList();
         selectFirstIfReady();
         alert(message);
@@ -533,7 +535,7 @@
       }
       batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
       await Haven.downloadSequentially(results);
-      downloaded = true;
+      if (results.length) downloaded = true;
       const notes = [];
       if (failed.length) notes.push(`${failed.join(', ')} ${failed.length === 1 ? 'was' : 'were'} too big for the browser to save. Try making ${failed.length === 1 ? 'it' : 'them'} smaller in Image Transform first.`);
       if (notReady.length) notes.push(`${notReady.join(', ')} ${notReady.length === 1 ? 'was' : 'were'} still loading, so ${notReady.length === 1 ? 'it was' : 'they were'} skipped.`);

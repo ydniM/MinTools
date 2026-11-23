@@ -273,6 +273,7 @@
     isDragging = false;
     dragStart = null;
     lastPoint = null;
+    strokeSnapshot = null;
     clearOverlay();
     canvasWrap.classList.remove('active');
     dropzone.style.display = 'flex';
@@ -413,7 +414,9 @@
       // The browser's own blur filter is far faster than blurring pixel by pixel here.
       // The source is padded on every side and the padding filled with a stretched copy
       // of the region, so the blur doesn't fade to transparent at the image's edges.
-      const radius = Math.max(1, Math.round(strength / 2));
+      // The radius is the full strength (36 px at max on a 3000 px photo): half that left
+      // 60 px text readable. The padding covers three times the radius, where the blur fades out.
+      const radius = Math.max(1, strength);
       const pad = radius * 3;
       const sx0 = Math.max(0, cx0 - pad), sy0 = Math.max(0, cy0 - pad);
       const sx1 = Math.min(canvas.width, cx1 + pad), sy1 = Math.min(canvas.height, cy1 + pad);
