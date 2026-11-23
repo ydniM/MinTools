@@ -247,7 +247,7 @@ window.Haven = (function () {
   // later rather than straight after the click, since some browsers read it after the
   // click returns.
   async function downloadSequentially(files) {
-    for (const { name, blob } of uniqueNames(files)) {
+    for (const { name, blob } of uniqueNames(files.filter(f => f && f.blob))) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -321,18 +321,9 @@ window.Haven = (function () {
     });
   }
 
-  // Renders TOOLS grouped into their category sections (Image/Audio/Video),
-  // each its own `.tool-category` with an `.other-tools-label`-styled `<h2>`
-  // above a `.nav-grid`. Used by BOTH the homepage (no `activeId`: shows
-  // every tool, plain "Image tools"/"Audio tools"/"Video tools" labels) and
-  // every tool page's own footer (`activeId` given: excludes that tool
-  // and labels its own category "Other Image Tools" etc., since that
-  // section no longer holds the full set). Replaces what used to be two
-  // near-identical category-grouping blocks (index.html's own inline
-  // script, and this function's single flat "Other tools" list) once the
-  // same grouping logic was needed in both places. A category left with
-  // zero tools (e.g. audio/video before their first tool existed) just
-  // doesn't render at all.
+  // Renders TOOLS in category sections. On a tool page (activeId given) that tool is left
+  // out, its own category comes first and is labeled "Other Image Tools" and so on.
+  // Empty categories are skipped.
   function renderToolSections(el, { root, activeId }) {
     const activeTool = activeId ? TOOLS.find(t => t.id === activeId) : null;
     const activeCategory = activeTool ? activeTool.category : null;
@@ -366,43 +357,60 @@ window.Haven = (function () {
     }).join('');
   }
 
-  // Hand-rolled 16-bit PCM WAV encoder for a decoded AudioBuffer: shared
-  // by Audio Editor and Audio Convert (identical logic, was duplicated
-  // before this). No library needed: WAV's format is simple enough to
-  // write directly, same reasoning as compress's own hand-rolled PNG
-  // encoder.
   // MP3 encoding with lamejs (the tool page loads vendor/lame.min.js). It pauses every 200
   // frames so a long file doesn't freeze the page, reporting progress from 0 to 1. An ID3v2
   // tag passed in (title, artist, cover art) is placed in front of the audio.
-  function floatTo16(data) {
-    const out = new Int16Array(data.length);
-    for (let i = 0; i < data.length; i++) {
-      const s = Math.max(-1, Math.min(1, data[i]));
+  // lamejs takes at most 2 channels at up to 48 kHz. Anything more is rendered down
+  // through an OfflineAudioContext first, which applies the standard speaker downmix,
+  // so 5.1 keeps its center (dialogue) channel instead of dropping it.
+  async function fitForMp3(buffer) {
+    const channels = Math.min(2, buffer.numberOfChannels);
+    const rate = Math.min(48000, buffer.sampleRate);
+    if (channels === buffer.numberOfChannels && rate === buffer.sampleRate) return buffer;
+    const off = new OfflineAudioContext(channels, Math.ceil(buffer.duration * rate), rate);
+    const src = off.createBufferSource();
+    src.buffer = buffer;
+    src.connect(off.destination);
+    src.start();
+    return off.startRendering();
+  }
+  function toInt16(data, start, len, out) {
+    for (let i = 0; i < len; i++) {
+      const s = Math.max(-1, Math.min(1, data[start + i]));
       out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
     }
-    return out;
+    return out.subarray(0, len);
   }
+  // MP3 encoding with lamejs (the tool page loads vendor/lame.min.js). It pauses every 200
+  // frames so a long file doesn't freeze the page, reporting progress from 0 to 1. Samples
+  // are converted one block at a time, so a long file isn't copied whole. An ID3v2 tag
+  // passed in (title, artist, cover art) is placed in front of the audio.
   async function encodeMp3(buffer, bitrate, onProgress, tag) {
+    buffer = await fitForMp3(buffer);
     const channels = buffer.numberOfChannels;
     const encoder = new lamejs.Mp3Encoder(channels, buffer.sampleRate, bitrate);
-    const left = floatTo16(buffer.getChannelData(0));
-    const right = channels > 1 ? floatTo16(buffer.getChannelData(1)) : null;
-    const chunks = tag ? [tag] : [];
+    const left = buffer.getChannelData(0);
+    const right = channels > 1 ? buffer.getChannelData(1) : null;
     const blockSize = 1152;
+    const l16 = new Int16Array(blockSize), r16 = new Int16Array(blockSize);
+    const chunks = tag ? [tag] : [];
     for (let i = 0, n = 1; i < left.length; i += blockSize, n++) {
-      const l = left.subarray(i, i + blockSize);
-      const mp3buf = right ? encoder.encodeBuffer(l, right.subarray(i, i + blockSize)) : encoder.encodeBuffer(l);
-      if (mp3buf.length > 0) chunks.push(mp3buf);
+      const len = Math.min(blockSize, left.length - i);
+      const l = toInt16(left, i, len, l16);
+      const mp3buf = right ? encoder.encodeBuffer(l, toInt16(right, i, len, r16)) : encoder.encodeBuffer(l);
+      if (mp3buf.length > 0) chunks.push(new Int8Array(mp3buf));
       if (n % 200 === 0) {
         if (onProgress) onProgress(i / left.length);
         await new Promise(r => setTimeout(r, 0));
       }
     }
     const end = encoder.flush();
-    if (end.length > 0) chunks.push(end);
-    return new Blob(chunks, { type: 'audio/mp3' });
+    if (end.length > 0) chunks.push(new Int8Array(end));
+    if (onProgress) onProgress(1);
+    return new Blob(chunks, { type: 'audio/mpeg' });
   }
 
+  // 16-bit PCM WAV for a decoded AudioBuffer. The format is simple enough to write by hand.
   function encodeWav(buffer) {
     const numChannels = buffer.numberOfChannels;
     const sampleRate = buffer.sampleRate;
@@ -443,13 +451,7 @@ window.Haven = (function () {
     return new Blob([out], { type: 'audio/wav' });
   }
 
-  // Picks the best video MIME type this browser's MediaRecorder actually
-  // supports: tries MP4 first (some browsers, e.g. Safari, can record it
-  // directly), falls back to WebM (Chrome/Firefox). Shared by every
-  // canvas-re-render video tool (Trim/Transform/Adjust/Watermark) so they
-  // all get whichever format is actually best for the visitor's browser,
-  // rather than each hardcoding one.
-  // Ask for H.264 by name. Chrome rejects 'avc1,mp4a' (AAC has to be written mp4a.40.2),
+  // The first MP4 type Chrome's recorder accepts, else WebM. Ask for H.264 by name. Chrome rejects 'avc1,mp4a' (AAC has to be written mp4a.40.2),
   // and a bare 'video/mp4' let it fill the .mp4 with VP9 and Opus, which many players and
   // editors won't open.
   const MP4_TYPES = [
@@ -495,67 +497,178 @@ window.Haven = (function () {
   //
   // drawFrame(video, canvas, ctx) draws one frame (a plain copy for Trim, a filter, crop or
   // watermark for the others). Size the canvas before calling. videoBitsPerSecond and
-  // audioBitsPerSecond are optional target bitrates.
-  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond } = {}) {
+  // audioBitsPerSecond are optional target bitrates. gain (Video Volume) sets the volume.
+  //
+  // The audio always goes through Web Audio. The element shows each frame when its sound
+  // reaches the speakers, but its captured audio skips that wait, so passed straight to
+  // the recorder it ran about 50 ms ahead of the picture. Web Audio's own buffering delays
+  // it by about the same amount: measured with a flash-and-beep clip, the offset went
+  // from 50 ms early to under one frame. It taps a captured copy of the stream, because
+  // createMediaElementSource would take over the element's own sound for good and leave
+  // the preview mute after the first export.
+  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond, gain } = {}) {
     const wasMuted = video.muted;
     video.muted = true;
-    await seekTo(video, startTime);
+    const tracks = [];
+    let audioCtx = null;
+    let onEnded = null;
+    try {
+      await seekTo(video, startTime);
 
-    const mimeType = pickVideoMimeType();
-    const outStream = new MediaStream();
-    // With requestVideoFrameCallback the canvas is drawn once per source frame, so the
-    // stream takes frames as they're drawn and a 60 fps clip stays 60 fps. The fixed rate
-    // (fps, 30 by default) is only for browsers without it, where drawing follows the
-    // screen's refresh rate instead.
-    const perFrame = 'requestVideoFrameCallback' in video;
-    (perFrame ? canvas.captureStream() : canvas.captureStream(fps)).getVideoTracks().forEach(t => outStream.addTrack(t));
-    if (video.captureStream) {
-      video.captureStream().getAudioTracks().forEach(t => outStream.addTrack(t));
-    }
-
-    const defaults = defaultRecorderBitrates(canvas);
-    const recorderOpts = {
-      mimeType,
-      videoBitsPerSecond: videoBitsPerSecond || defaults.videoBitsPerSecond,
-      audioBitsPerSecond: audioBitsPerSecond || defaults.audioBitsPerSecond
-    };
-    const recorder = new MediaRecorder(outStream, recorderOpts);
-    const chunks = [];
-    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    const stopped = new Promise(res => { recorder.onstop = res; });
-
-    const end = endTime === undefined || !isFinite(endTime) ? Infinity : endTime;
-
-    recorder.start();
-    await video.play();
-
-    await new Promise(resolveDraw => {
-      const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
-      let done = false;
-      function finish() {
-        if (done) return;
-        done = true;
-        video.pause();
-        resolveDraw();
+      const mimeType = pickVideoMimeType();
+      const outStream = new MediaStream();
+      // With requestVideoFrameCallback the canvas is drawn once per source frame, so the
+      // stream takes frames as they're drawn and a 60 fps clip stays 60 fps. The fixed rate
+      // (fps, 30 by default) is only for browsers without it.
+      const perFrame = 'requestVideoFrameCallback' in video;
+      (perFrame ? canvas.captureStream() : canvas.captureStream(fps)).getVideoTracks().forEach(t => { tracks.push(t); outStream.addTrack(t); });
+      const audioTracks = video.captureStream ? video.captureStream().getAudioTracks() : [];
+      tracks.push(...audioTracks);
+      if (audioTracks.length) {
+        audioCtx = new AudioContext();
+        const dest = audioCtx.createMediaStreamDestination();
+        const g = audioCtx.createGain();
+        g.gain.value = gain === undefined ? 1 : gain;
+        audioCtx.createMediaStreamSource(new MediaStream(audioTracks)).connect(g).connect(dest);
+        dest.stream.getAudioTracks().forEach(t => { tracks.push(t); outStream.addTrack(t); });
+      } else {
+        // Only real audio: an audio track fed by nothing makes the recorder wait for sound
+        // that never comes, and the file comes out a fraction of a second long.
+        audioTracks.forEach(t => outStream.addTrack(t));
       }
-      // A frame callback never fires again once the video ends, so 'ended' finishes too.
-      video.addEventListener('ended', finish, { once: true });
-      function tick() {
-        if (done) return;
-        if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
-        drawFrame(video, canvas, ctx);
+
+      const defaults = defaultRecorderBitrates(canvas);
+      const recorder = new MediaRecorder(outStream, {
+        mimeType,
+        videoBitsPerSecond: videoBitsPerSecond || defaults.videoBitsPerSecond,
+        audioBitsPerSecond: audioBitsPerSecond || defaults.audioBitsPerSecond
+      });
+      const chunks = [];
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      const stopped = new Promise((res, rej) => {
+        recorder.onstop = res;
+        recorder.onerror = e => rej(e.error || new Error('The recorder stopped with an error.'));
+      });
+
+      const end = endTime === undefined || !isFinite(endTime) ? Infinity : endTime;
+
+      recorder.start();
+      await video.play();
+
+      let lastTime = startTime;
+      await new Promise((resolveDraw, rejectDraw) => {
+        const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
+        let done = false;
+        function finish(err) {
+          if (done) return;
+          done = true;
+          video.pause();
+          if (err) rejectDraw(err); else resolveDraw();
+        }
+        // A frame callback never fires again once the video ends, so 'ended' finishes too.
+        onEnded = () => finish();
+        video.addEventListener('ended', onEnded);
+        function tick() {
+          if (done) return;
+          if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
+          try { drawFrame(video, canvas, ctx); } catch (e) { finish(e); return; }
+          lastTime = video.currentTime;
+          next(tick);
+        }
         next(tick);
+      });
+
+      recorder.stop();
+      await stopped;
+
+      let blob = new Blob(chunks, { type: mimeType });
+      const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
+      if (ext === 'webm') {
+        const stop = Math.min(end, isFinite(video.duration) ? video.duration : Infinity);
+        blob = await fixWebmDuration(blob, ((isFinite(stop) ? stop : lastTime) - startTime) * 1000);
       }
-      next(tick);
+      return { blob, mimeType, ext };
+    } finally {
+      if (onEnded) video.removeEventListener('ended', onEnded);
+      if (!video.paused) video.pause();
+      tracks.forEach(t => t.stop());
+      if (audioCtx) audioCtx.close();
+      video.muted = wasMuted;
+    }
+  }
+
+  // Chrome records WebM live, so the file has no duration in its header and players show
+  // no length or can't seek. This adds a Duration element to the Info section. It reads
+  // and rewrites only the first 64 KB; the rest of the file is reused as is.
+  async function fixWebmDuration(blob, durationMs) {
+    if (!(durationMs > 0)) return blob;
+    try {
+      const headLen = Math.min(blob.size, 65536);
+      const head = new Uint8Array(await blob.slice(0, headLen).arrayBuffer());
+      const find = (id, from, to) => {
+        outer: for (let i = from; i <= to - id.length; i++) {
+          for (let j = 0; j < id.length; j++) if (head[i + j] !== id[j]) continue outer;
+          return i;
+        }
+        return -1;
+      };
+      const vint = pos => {
+        const first = head[pos];
+        let len = 1;
+        while (len <= 8 && !(first & (0x80 >> (len - 1)))) len++;
+        let value = first & (0xff >> len);
+        let unknown = value === (0xff >> len);
+        for (let i = 1; i < len; i++) { value = value * 256 + head[pos + i]; if (head[pos + i] !== 0xff) unknown = false; }
+        return { len, value, unknown };
+      };
+      const seg = find([0x18, 0x53, 0x80, 0x67], 0, headLen);
+      if (seg < 0) return blob;
+      // A Segment with a known size would also need its size and any index rewritten.
+      if (!vint(seg + 4).unknown) return blob;
+      const info = find([0x15, 0x49, 0xa9, 0x66], seg, headLen);
+      if (info < 0) return blob;
+      const size = vint(info + 4);
+      const bodyStart = info + 4 + size.len;
+      const bodyEnd = bodyStart + size.value;
+      if (bodyEnd > headLen || find([0x44, 0x89], bodyStart, bodyEnd) >= 0) return blob;
+      let scale = 1e6;
+      const ts = find([0x2a, 0xd7, 0xb1], bodyStart, bodyEnd);
+      if (ts >= 0) {
+        const v = vint(ts + 3);
+        let n = 0;
+        for (let i = 0; i < v.value; i++) n = n * 256 + head[ts + 3 + v.len + i];
+        if (n > 0) scale = n;
+      }
+      const dur = new Uint8Array(11);
+      dur.set([0x44, 0x89, 0x88]);
+      new DataView(dur.buffer).setFloat64(3, durationMs * 1e6 / scale);
+      const newSize = size.value + dur.length;
+      let len = size.len;
+      while (newSize >= Math.pow(2, 7 * len) - 1) len++;
+      const sizeBytes = new Uint8Array(len);
+      let v = newSize;
+      for (let i = len - 1; i >= 0; i--) { sizeBytes[i] = v % 256; v = Math.floor(v / 256); }
+      sizeBytes[0] |= 0x80 >> (len - 1);
+      return new Blob([head.subarray(0, info + 4), sizeBytes, head.subarray(bodyStart, bodyEnd), dur, head.subarray(bodyEnd), blob.slice(headLen)], { type: blob.type });
+    } catch (e) {
+      return blob;
+    }
+  }
+
+  // MediaRecorder WebM files often report a duration of Infinity until the end has been
+  // read. Seeking far past the end makes Chrome work out the real length.
+  async function finiteDuration(video) {
+    if (isFinite(video.duration)) return video.duration;
+    await new Promise(res => {
+      const done = () => { video.removeEventListener('durationchange', check); res(); };
+      const check = () => { if (isFinite(video.duration)) done(); };
+      video.addEventListener('durationchange', check);
+      setTimeout(done, 3000);
+      video.currentTime = 1e9;
     });
-
-    recorder.stop();
-    await stopped;
-    video.muted = wasMuted;
-
-    const blob = new Blob(chunks, { type: mimeType });
-    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-    return { blob, mimeType, ext };
+    const d = video.duration;
+    await seekTo(video, 0);
+    return isFinite(d) ? d : 0;
   }
 
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 4l14 8-14 8V4z"/></svg>';
@@ -563,17 +676,11 @@ window.Haven = (function () {
   const VOLUME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 8a5 5 0 0 1 0 8"/></svg>';
   const MUTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
 
-  // Shared playback bar for tools whose live preview must stay canvas-based
-  // (crop-drag, rotate/flip, watermark stamping all need the actual pixels
-  // a scriptable <video> can be redrawn from: a real <video controls>
-  // element can't have its frames intercepted and re-drawn with an
-  // overlay/transform without either losing the interaction or risking the
-  // live preview no longer matching what gets exported). Reused across
-  // Video Adjust/Transform/Watermark instead of each tool's own bare
-  // <input type=range> scrubber. onFrame is called on every seek, and on
-  // every animation frame while playing, so the caller's own canvas redraw
-  // (which may include a filter, transform, or stamp) stays in sync with
-  // real playback, not just paused-frame scrubbing.
+  // Shared playback bar for tools whose preview is drawn on a canvas (crop, rotate,
+  // watermark), since a plain <video controls> can't have its frames redrawn with an
+  // overlay. onFrame runs on every seek and every animation frame while playing, so the
+  // tool's own redraw follows playback. setEnabled(false) locks the bar during an export,
+  // because pausing or scrubbing would cut the recording short or move it.
   function wireVideoControls(video, { playPauseBtn, scrubber, timeLabel, muteBtn, volumeSlider, onFrame }) {
     function formatTime(t) {
       if (!isFinite(t)) return '0:00';
@@ -646,14 +753,16 @@ window.Haven = (function () {
       });
     }
 
-    return { updateTimeLabel, updateScrubber };
+    function setEnabled(on) {
+      if (playPauseBtn) playPauseBtn.disabled = !on;
+      if (scrubber) scrubber.disabled = !on;
+    }
+
+    return { updateTimeLabel, updateScrubber, setEnabled };
   }
 
-  // Shared dropzone wiring (click/keyboard/drag/drop): was duplicated
-  // boilerplate in every tool page before this. onFiles always receives
-  // the raw FileList; single-file tools just read files[0]. Resets
-  // fileInput after every change so re-picking the same file still fires
-  // a change event (browsers don't fire change on an unchanged value).
+  // Shared dropzone wiring (click, keyboard, drag and drop). onFiles receives the raw
+  // FileList. fileInput is reset after each pick so choosing the same file again still fires.
   function wireDropzone(dropzone, fileInput, onFiles) {
     dropzone.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('keydown', e => {
@@ -672,24 +781,9 @@ window.Haven = (function () {
     });
   }
 
-  // Shared undo/redo history for a tool's main canvas: was duplicated
-  // near-identically across redact, transform, adjust, and watermark (each
-  // with its own history array, historyIndex, MAX_HISTORY, commit/restore,
-  // and backBtn/forwardBtn wiring) before this. Snapshots are always
-  // {width, height, data}, even for tools whose canvas never actually
-  // resizes (redact/adjust/watermark): harmless there, and required for
-  // transform (crop/resize/rotate all change canvas dimensions).
-  //
-  // onRestore(entry) covers whatever a specific tool needs to re-sync after
-  // an undo/redo/reset lands a snapshot back onto the canvas: transform's
-  // pendingCrop/overlay-size/dims-readout, adjust's sourceCanvas/sliders,
-  // watermark's sourceCanvas. That's the part that was never actually
-  // identical between tools, so it stays outside this helper as a callback
-  // instead of being forced into one shape.
-  //
-  // backBtn/forwardBtn's click listeners live here now too (they only ever
-  // did history navigation in every tool), so a tool page no longer wires
-  // them itself.
+  // Undo and redo for a tool's main canvas. Snapshots include width and height because
+  // Transform changes the canvas size. onRestore lets each tool re-sync after an undo,
+  // redo or reset. The history wires its own back and forward buttons.
   function createCanvasHistory(canvas, ctx, { backBtn, forwardBtn, maxHistory = 10, onRestore } = {}) {
     let history = [];
     let historyIndex = -1;
@@ -784,14 +878,8 @@ window.Haven = (function () {
     return { commit, init, back, forward, resetToFirst, first, current, canUndo, canRedo, clear, updateButtons };
   }
 
-  // Shared row-click-to-select / remove-button / Clear-All wiring for every
-  // batch tool's file list. Was duplicated near-identically across 12 tool
-  // pages (each with its own click delegate resolving a row to an index,
-  // and its own confirm-then-wipe Clear All handler) before this: the row
-  // ->index lookup used three different idioms across those 12 (DOM
-  // position, a data-idx attribute, a data-id attribute), unified here on
-  // data-id since it's the only one that survives the list re-rendering out
-  // from under a stale reference.
+  // Row select, remove buttons and a confirmed Clear all for a batch file list. Rows are
+  // found by data-id, which survives re-rendering.
   //
   // Callers keep full ownership of their own `files` array and
   // `activeIndex` variable: this only orchestrates calls into them, so each
@@ -807,7 +895,7 @@ window.Haven = (function () {
   // full-wipe (revoke every URL, empty the array). onEmpty(): caller's
   // existing empty-state function (already re-renders the list itself).
   // renderFileList(): caller's own list-redraw function. noun: singular
-  // word for the confirm/... this-list? wording ('image', 'video', 'file').
+  // word used in the "Remove all N ...s from this list?" confirm ('image', 'video', 'file').
   function wireFileList(fileList, clearAllBtn, {
     getFiles, getActiveIndex, setActiveIndex, selectFile,
     removeItem, clearAll, onEmpty, renderFileList, noun
@@ -825,7 +913,7 @@ window.Haven = (function () {
         if (!remaining.length) {
           setActiveIndex(-1);
           onEmpty();
-        } else if (idx === activeIndex) {
+        } else if (idx === activeIndex || activeIndex === -1) {
           selectFile(Math.min(idx, remaining.length - 1));
         } else if (idx < activeIndex) {
           setActiveIndex(activeIndex - 1);
@@ -852,7 +940,6 @@ window.Haven = (function () {
     });
   }
 
-  // Warns before leaving the page if isDirty() is true at that moment.
   // Remembers a tool's options between visits. Mark each control to remember with
   // data-remember="name": an <input> (range, number, text, color, checkbox) or <select>
   // keeps its value, and a .modes group keeps which button is active. Call it once at the
@@ -895,7 +982,8 @@ window.Haven = (function () {
     const defaults = snapshot();
 
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { saved = {}; }
+    try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { saved = {}; }
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) saved = {};
 
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
@@ -932,9 +1020,8 @@ window.Haven = (function () {
     });
   }
 
-  // IsDirty is checked live on every unload attempt, not just wired once,
-  // so a tool can flip from dirty to clean (e.g. right after a download)
-  // without needing to re-register anything.
+  // Warns before leaving the page if isDirty() is true at that moment. It's checked on
+  // every unload attempt, so a tool can go from dirty to clean without re-registering.
   function warnBeforeUnload(isDirty) {
     window.addEventListener('beforeunload', (e) => {
       if (!isDirty()) return;
@@ -974,5 +1061,253 @@ window.Haven = (function () {
     octx.restore();
   }
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload };
+  // ---------- images: keep the input's format ----------
+  // Output follows the input's format: a photo saved as PNG comes out several times bigger.
+  // Formats Chrome can't write (GIF, BMP, AVIF, SVG) save as PNG.
+  function keepImageFormat(type) {
+    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', quality: 0.9 };
+    if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', quality: 0.9 };
+    return { mime: 'image/png', ext: 'png' };
+  }
+  // Resolves null when the browser can't encode the canvas (usually because it's too big).
+  function canvasToBlob(canvas, mime, quality) {
+    const src = mime === 'image/jpeg' ? flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
+    return new Promise(res => {
+      try { src.toBlob(res, mime, quality); } catch (e) { res(null); }
+    });
+  }
+  // Saves a canvas as "name (verb).ext" in the input's format. Returns false if it
+  // couldn't be encoded, after telling her why.
+  async function saveCanvasKeepingFormat(canvas, inputType, name, verb) {
+    const fmt = keepImageFormat(inputType);
+    const blob = await canvasToBlob(canvas, fmt.mime, fmt.quality);
+    if (!blob) { alert('This image is too big for the browser to save. Try making it smaller in Image Transform first.'); return false; }
+    await downloadSequentially([{ name: `${baseName(name)} (${verb}).${fmt.ext}`, blob }]);
+    return true;
+  }
+
+  // ---------- audio: default output format ----------
+  const MP3_BITRATES = [96, 128, 192, 256, 320];
+  function isLosslessAudio(file) {
+    return /wav|flac|aiff/i.test(file.type || '') || /\.(wav|flac|aiff?)$/i.test(file.name || '');
+  }
+  // An MP3's title, artist and cover art live in an ID3v2 tag at the very start of the
+  // file. Returns that tag as a Blob, or null.
+  async function readId3Tag(file) {
+    const head = new Uint8Array(await file.slice(0, 10).arrayBuffer());
+    if (head.length < 10 || head[0] !== 0x49 || head[1] !== 0x44 || head[2] !== 0x33) return null;
+    const size = ((head[6] & 0x7f) << 21) | ((head[7] & 0x7f) << 14) | ((head[8] & 0x7f) << 7) | (head[9] & 0x7f);
+    return file.slice(0, 10 + size + (head[5] & 0x10 ? 10 : 0));
+  }
+  // The source's own bitrate is its audio size (tag and cover art left out) over its
+  // duration, so a 128 kbps MP3 with a big cover picture isn't taken for 192.
+  async function sourceKbps(file, duration) {
+    if (!(duration > 0) || !isFinite(duration)) return 0;
+    const tag = await readId3Tag(file);
+    return (file.size - (tag ? tag.size : 0)) * 8 / duration / 1000;
+  }
+  function nearestBitrate(kbps, options = MP3_BITRATES) {
+    if (!(kbps > 0) || !isFinite(kbps)) return Math.max(...options);
+    return options.reduce((best, v) => Math.abs(v - kbps) < Math.abs(best - kbps) ? v : best);
+  }
+
+  // ---------- documents ----------
+  // Opens PDF bytes with pdf.js. Eval stays off: pdf.js 3.11 can run script hidden in a
+  // crafted font when it compiles glyphs with eval (CVE-2024-4367), and under file:// its
+  // worker runs on the page itself.
+  function openPdf(data) {
+    return pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
+  }
+
+  // pdf-lib's copyPages brings each page's form widgets along but not the document's form
+  // (/AcroForm), so fillable fields stopped being fillable. This copies the pages with one
+  // shared copier, then lists the copied fields in the output's form, so each field is the
+  // same object its widgets point at.
+  //
+  // A link to another page, or a widget's /P, points at a whole page object, and the copier
+  // follows it: extracting one page used to carry hidden copies of the pages it linked to.
+  // Those pointers are set aside while copying, then links are pointed at the copied page
+  // (or dropped if that page wasn't copied) and widgets at their own page.
+  function copyPagesWithForm(out, src, indices) {
+    const { PDFName, PDFDict, PDFArray, PDFRef, PDFPage, PDFObjectCopier } = PDFLib;
+    const N = PDFName.of;
+    const copier = PDFObjectCopier.for(src.context, out.context);
+    const srcPages = src.getPages();
+    const pageRefs = srcPages.map(p => p.ref);
+
+    const setAside = [];
+    const links = [];
+    const isPageDest = d => d instanceof PDFArray && d.size() > 0 && pageRefs.includes(d.get(0));
+    srcPages.forEach(pg => {
+      const annots = pg.node.lookupMaybe(N('Annots'), PDFArray);
+      if (!annots) return;
+      for (let k = 0; k < annots.size(); k++) {
+        const ref = annots.get(k);
+        const dict = src.context.lookup(ref);
+        if (!(dict instanceof PDFDict)) continue;
+        if (dict.has(N('P'))) { setAside.push([dict, N('P'), dict.get(N('P'))]); dict.delete(N('P')); }
+        const dest = dict.lookup(N('Dest'));
+        if (isPageDest(dest)) {
+          links.push({ ref, dest, inAction: false });
+          setAside.push([dict, N('Dest'), dict.get(N('Dest'))]);
+          dict.delete(N('Dest'));
+        }
+        const action = dict.lookupMaybe(N('A'), PDFDict);
+        if (action && isPageDest(action.lookup(N('D')))) {
+          links.push({ ref, dest: action.lookup(N('D')), inAction: true });
+          setAside.push([action, N('D'), action.get(N('D'))]);
+          action.delete(N('D'));
+        }
+      }
+    });
+
+    let pages;
+    try {
+      pages = indices.map(i => {
+        const node = copier.copy(srcPages[i].node);
+        return PDFPage.of(node, out.context.register(node), out);
+      });
+      links.forEach(({ ref, dest, inAction }) => {
+        const outRef = copier.traversedObjects && copier.traversedObjects.get(ref);
+        const outDict = outRef && out.context.lookup(outRef);
+        if (!(outDict instanceof PDFDict)) return;
+        const k = indices.indexOf(pageRefs.indexOf(dest.get(0)));
+        const target = inAction ? outDict.lookupMaybe(N('A'), PDFDict) : outDict;
+        if (!target) return;
+        if (k === -1) {
+          outDict.delete(N(inAction ? 'A' : 'Dest'));
+          return;
+        }
+        const rest = [];
+        for (let n = 1; n < dest.size(); n++) rest.push(copier.copy(dest.get(n)));
+        target.set(N(inAction ? 'D' : 'Dest'), out.context.obj([pages[k].ref, ...rest]));
+      });
+      pages.forEach(p => {
+        const annots = p.node.lookupMaybe(N('Annots'), PDFArray);
+        if (!annots) return;
+        for (let k = 0; k < annots.size(); k++) {
+          const dict = out.context.lookup(annots.get(k));
+          if (dict instanceof PDFDict && dict.get(N('Subtype')) === N('Widget')) dict.set(N('P'), p.ref);
+        }
+      });
+    } finally {
+      setAside.forEach(([dict, key, value]) => dict.set(key, value));
+    }
+
+    const srcForm = src.catalog.lookupMaybe(N('AcroForm'), PDFDict);
+    if (!srcForm) return pages;
+
+    const roots = new Set();
+    pages.forEach(p => {
+      const annots = p.node.lookupMaybe(N('Annots'), PDFArray);
+      if (!annots) return;
+      for (let k = 0; k < annots.size(); k++) {
+        let ref = annots.get(k);
+        let dict = out.context.lookup(ref);
+        if (!(ref instanceof PDFRef) || !(dict instanceof PDFDict)) continue;
+        if (dict.get(N('Subtype')) !== N('Widget')) continue;
+        // A widget can be a kid of a field (radio buttons are), so climb to the top field.
+        // A broken file can loop its parents, so each one is visited once.
+        const seen = new Set([ref]);
+        while (dict.get(N('Parent')) instanceof PDFRef && !seen.has(dict.get(N('Parent')))) {
+          ref = dict.get(N('Parent'));
+          seen.add(ref);
+          dict = out.context.lookup(ref);
+        }
+        roots.add(ref);
+      }
+    });
+    if (!roots.size) return pages;
+
+    let outForm = out.catalog.lookupMaybe(N('AcroForm'), PDFDict);
+    if (!outForm) {
+      outForm = out.context.obj({ Fields: [] });
+      out.catalog.set(N('AcroForm'), out.context.register(outForm));
+      // The default font and look that fields without their own settings fall back on.
+      ['DA', 'Q', 'NeedAppearances'].forEach(key => {
+        const v = srcForm.get(N(key));
+        if (v !== undefined) outForm.set(N(key), copier.copy(v));
+      });
+    }
+    // Font resources are merged by name, so fields from every file can find their fonts.
+    const srcDR = srcForm.lookupMaybe(N('DR'), PDFDict);
+    if (srcDR) {
+      let outDR = outForm.lookupMaybe(N('DR'), PDFDict);
+      if (!outDR) { outDR = out.context.obj({}); outForm.set(N('DR'), outDR); }
+      srcDR.entries().forEach(([key, value]) => {
+        const srcSub = srcDR.lookup(key);
+        const outSub = outDR.lookupMaybe(key, PDFDict);
+        if (srcSub instanceof PDFDict && outSub) {
+          srcSub.entries().forEach(([name, v]) => { if (!outSub.has(name)) outSub.set(name, copier.copy(v)); });
+        } else if (!outDR.has(key)) {
+          outDR.set(key, copier.copy(value));
+        }
+      });
+    }
+    // Two fields with the same name count as one field in every PDF app, so merging the
+    // same form twice would hide the second copy's answers. Repeats get " (2)" and so on.
+    const fieldList = outForm.lookup(N('Fields'), PDFArray);
+    const taken = new Set();
+    for (let k = 0; k < fieldList.size(); k++) {
+      const t = out.context.lookup(fieldList.get(k)).get(N('T'));
+      if (t && t.decodeText) taken.add(t.decodeText());
+    }
+    roots.forEach(ref => {
+      const dict = out.context.lookup(ref);
+      const t = dict.get(N('T'));
+      if (t && t.decodeText) {
+        const name = t.decodeText();
+        let unique = name;
+        for (let n = 2; taken.has(unique); n++) unique = `${name} (${n})`;
+        if (unique !== name) dict.set(N('T'), PDFLib.PDFHexString.fromText(unique));
+        taken.add(unique);
+      }
+      fieldList.push(ref);
+    });
+    return pages;
+  }
+
+  // ---------- sitewide accessibility ----------
+  // Tools mark the chosen option button, and the file being previewed, with an "active"
+  // class. This mirrors that into aria-pressed / aria-current for screen readers, makes
+  // selectable file rows reachable with Tab and pickable with Enter or Space, and gives
+  // sliders the value text shown beside their label (so "Balanced" is read, not "3").
+  function initA11y() {
+    const sync = root => {
+      root.querySelectorAll('.mode-btn, .position-grid .btn').forEach(b => {
+        const v = String(b.classList.contains('active'));
+        if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v);
+      });
+      root.querySelectorAll('.file-row.selectable').forEach(r => {
+        if (!r.hasAttribute('tabindex')) r.tabIndex = 0;
+        if (r.classList.contains('active')) r.setAttribute('aria-current', 'true'); else r.removeAttribute('aria-current');
+      });
+    };
+    const valueText = range => {
+      const label = (range.id && document.querySelector(`label[for="${range.id}"]`)) || null;
+      const out = label && label.querySelector('span');
+      if (out && out.textContent.trim()) range.setAttribute('aria-valuetext', out.textContent.trim());
+    };
+    let queued = false;
+    new MutationObserver(() => {
+      if (queued) return;
+      queued = true;
+      requestAnimationFrame(() => { queued = false; sync(document); });
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+    sync(document);
+    document.querySelectorAll('input[type=range]').forEach(valueText);
+    document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[type=range]')) valueText(e.target); });
+    document.addEventListener('keydown', e => {
+      const row = e.target;
+      if (!(row instanceof HTMLElement) || !row.matches('.file-row.selectable')) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      }
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initA11y);
+  else initA11y();
+
+  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, copyPagesWithForm };
 })();

@@ -113,7 +113,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=17`, `shell.js?v=19`.
+  content changes. Currently `shell.css?v=18`, `shell.js?v=20`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
