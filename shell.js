@@ -1302,7 +1302,16 @@ window.Haven = (function () {
       if (!(row instanceof HTMLElement) || !row.matches('.file-row.selectable')) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
+        const id = row.dataset.id;
+        const list = row.parentElement;
         row.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        // Selecting usually redraws the list, which drops focus to the page. Put it back
+        // on the same file's new row.
+        requestAnimationFrame(() => {
+          if (document.activeElement && document.activeElement !== document.body) return;
+          const again = list && id !== undefined && list.querySelector(`.file-row[data-id="${CSS.escape(id)}"]`);
+          if (again) again.focus();
+        });
       }
     });
   }
