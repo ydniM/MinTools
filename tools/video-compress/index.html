@@ -182,7 +182,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = busy || files.length === 0;
-    downloadAllBtn.disabled = busy || files.length < 2;
+    downloadAllBtn.disabled = busy || files.length < 2 || allTargetTooBig();
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -230,15 +230,19 @@
   }
 
   async function selectFile(idx){
+    const item = files[idx];
     activeIndex = idx;
     renderFileList();
     try {
-      await loadIntoPreview(files[idx].file);
+      await loadIntoPreview(item.file);
     } catch (err){
+      if (files[activeIndex] !== item) return;
       console.error(err);
-      alert(`Couldn't load ${files[idx].name}. Try a different file.`);
+      alert(`Couldn't load ${item.name}. Try a different file.`);
       return;
     }
+    // Another file may have been picked, or the list cleared, while this one loaded.
+    if (files[activeIndex] !== item) return;
     dropzone.style.display = 'none';
     sourceVideo.classList.add('active');
     videoControls.classList.add('active');
@@ -312,8 +316,14 @@
     return mode === 'target' && orig > 0 && parseFloat(targetSize.value) * 1024 * 1024 >= orig;
   }
 
+  function allTargetTooBig() {
+    const target = parseFloat(targetSize.value) * 1024 * 1024;
+    return mode === 'target' && files.length > 0 && files.every(f => f.size > 0 && target >= f.size);
+  }
+
   function updateExportBtn() {
     exportBtn.disabled = busy || !hasVideo || activeIndex === -1 || targetTooBig();
+    downloadAllBtn.disabled = busy || files.length < 2 || allTargetTooBig();
   }
 
   function settingsSummary() {
@@ -336,7 +346,9 @@
       return;
     }
     if (targetTooBig()) {
-      estimateOut.textContent = "That's already bigger than this file, so there's nothing to compress.";
+      estimateOut.textContent = files.length > 1 && allTargetTooBig()
+        ? "That's already bigger than every file, so there's nothing to compress."
+        : "That's already bigger than this file, so there's nothing to compress.";
       return;
     }
     const orig = activeSize();

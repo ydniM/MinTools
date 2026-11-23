@@ -31,7 +31,7 @@
 
     <p class="hint-text" id="totalDuration" style="display:none;"></p>
 
-    <fieldset>
+    <fieldset id="formatFieldset">
       <legend>Format</legend>
       <div class="modes" id="formatModes" data-remember="format">
         <button class="mode-btn active" data-format="webm">WebM</button>
@@ -90,6 +90,7 @@
   const clearAllBtn = document.getElementById('clearAllBtn');
   const exportBtn = document.getElementById('exportBtn');
   const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const formatFieldset = document.getElementById('formatFieldset');
 
   let clips = []; // { id, name, size, url, duration, width, height, thumbnail }
   let nextId = 1;
@@ -149,17 +150,20 @@
     return audioCtx;
   }
 
-  const formatTime = Haven.formatDuration;
+  // A length that can't be worked out stays Infinity, and the clip still merges to its end.
+  const formatTime = t => isFinite(t) ? Haven.formatDuration(t) : 'unknown length';
 
   function updateSummary(){
     clipCount.textContent = '(' + clips.length + ')';
     addMoreBtn.disabled = busy;
     clearAllBtn.disabled = busy || clips.length === 0;
+    fileList.inert = busy;
+    formatFieldset.disabled = busy;
     exportBtn.disabled = busy || clips.length < 2 || clips.some(c => c.duration === undefined);
     if (clips.length){
       totalDuration.style.display = 'block';
       const total = clips.reduce((s, c) => s + (c.duration || 0), 0);
-      totalDuration.textContent = `Total length: ${formatTime(total)}`;
+      totalDuration.textContent = isFinite(total) ? `Total length: ${formatTime(total)}` : 'Total length: unknown';
     } else {
       totalDuration.style.display = 'none';
     }
@@ -233,6 +237,10 @@
       probe.onloadedmetadata = async () => {
         // finiteDuration seeks, so the thumbnail's seeked handler goes on only after it.
         const duration = await Haven.finiteDuration(probe);
+        // The clip may have been removed or cleared while its length was worked out.
+        if (!clips.includes(item)){ probe.removeAttribute('src'); probe.load(); return; }
+        // From here on the clip stays in the list even if its thumbnail can't be made.
+        probe.onerror = null;
         item.width = probe.videoWidth;
         item.height = probe.videoHeight;
         probe.onseeked = makeThumbnail;

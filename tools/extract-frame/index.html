@@ -224,8 +224,11 @@
 
     // Waits for loadeddata, not loadedmetadata: metadata arrives before any frame is
     // decoded, so there would be nothing to capture yet.
+    const url = videoUrl;
     sourceVideo.onloadeddata = async () => {
-      videoDuration = await Haven.finiteDuration(sourceVideo);
+      const d = await Haven.finiteDuration(sourceVideo);
+      if (videoUrl !== url) return;
+      videoDuration = d;
       hasVideo = true;
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -233,12 +236,13 @@
       formatFieldset.disabled = false;
       captureFieldset.disabled = false;
       captureBtn.disabled = false;
-      grabBtn.disabled = false;
+      grabBtn.disabled = !isFinite(videoDuration);
       chooseAnotherBtn.disabled = false;
       rangeStart.value = 0;
-      rangeEnd.value = (Math.floor(videoDuration * 10) / 10).toFixed(1);
+      rangeEnd.value = isFinite(videoDuration) ? (Math.floor(videoDuration * 10) / 10).toFixed(1) : '';
       rangeStart.max = rangeEnd.max = rangeEnd.value;
       updateSpacingOut();
+      if (mode === 'several') showLengthProblem();
     };
   }
 
@@ -293,6 +297,7 @@
     const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
     const quality = format === 'jpeg' ? parseInt(qualitySlider.value, 10) / 100 : undefined;
     resultCanvas.toBlob(blob => {
+      if (!blob) { setFramesStatus("Couldn't save that frame. Try again, or try PNG."); return; }
       Haven.downloadSequentially([{ name: originalName + ' (frame).' + (format === 'jpeg' ? 'jpg' : 'png'), blob }]);
     }, mime, quality);
   });
@@ -309,6 +314,7 @@
       resultWrap.style.display = several ? 'none' : '';
       framesWrap.style.display = several ? '' : 'none';
       framesStatus.style.display = several && framesStatus.textContent ? 'block' : 'none';
+      if (several) showLengthProblem();
       updateSpacingOut();
     });
   });
@@ -348,8 +354,13 @@
   }
   const MAX_FRAMES = 200;
 
+  // Frames are spread across the video's length, so without one they can't be picked.
+  function showLengthProblem(){
+    if (hasVideo && !isFinite(videoDuration)) setFramesStatus("Couldn't work out how long this video is, so frames can't be picked.");
+  }
+
   function updateSpacingOut(){
-    if (!hasVideo || mode !== 'several') { spacingOut.textContent = ''; return; }
+    if (!hasVideo || mode !== 'several' || !isFinite(videoDuration)) { spacingOut.textContent = ''; return; }
     const times = frameTimes();
     const { start, end } = readRange();
     spacingOut.textContent = times.length >= MAX_FRAMES
@@ -401,7 +412,7 @@
     selectAllBtn.textContent = frames.length && n === frames.length ? 'Select none' : 'Select all';
     downloadSelectedBtn.disabled = grabbing || n === 0;
     downloadSelectedBtn.textContent = n ? `Download ${n} selected` : 'Download selected';
-    grabBtn.disabled = grabbing || !hasVideo;
+    grabBtn.disabled = grabbing || !hasVideo || !isFinite(videoDuration);
     captureFieldset.disabled = grabbing || !hasVideo;
     chooseAnotherBtn.disabled = grabbing || !hasVideo;
     // Playing or scrubbing while frames are grabbed or saved would move the frames.
@@ -485,6 +496,7 @@
         await waitForOpaqueFrame(sourceVideo);
         fctx.drawImage(sourceVideo, 0, 0, full.width, full.height);
         const blob = await new Promise(res => full.toBlob(res, mime, quality));
+        if (!blob) throw new Error('Frame could not be encoded');
         await Haven.downloadSequentially([{ name: `${originalName} (frame ${formatStamp(picked[i].time)}).${ext}`, blob }]);
       }
       setFramesStatus(`Downloaded ${picked.length} frame${picked.length === 1 ? '' : 's'}.`);

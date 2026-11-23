@@ -42,7 +42,7 @@
         <button class="mode-btn active" data-pos="bottom">Bottom</button>
       </div>
       <div class="field" style="margin-top:10px;">
-        <label for="fontSizeSlider">Text size <span id="fontSizeOut">28px</span></label>
+        <label for="fontSizeSlider">Text size <span id="fontSizeOut">28</span></label>
         <input type="range" id="fontSizeSlider" data-remember="text-size" min="14" max="64" step="1" value="28">
       </div>
       <div class="field" style="margin-top:10px;">
@@ -118,7 +118,7 @@
   }
 
   function lineForTime(t, duration, lines){
-    if (!lines.length || !duration) return '';
+    if (!lines.length || !duration || !isFinite(duration)) return '';
     const slot = duration / lines.length;
     const idx = Math.min(lines.length - 1, Math.floor(t / slot));
     return lines[idx];
@@ -196,7 +196,7 @@
     });
   });
 
-  fontSizeSlider.addEventListener('input', () => { fontSizeOut.textContent = fontSizeSlider.value + 'px'; if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
+  fontSizeSlider.addEventListener('input', () => { fontSizeOut.textContent = fontSizeSlider.value; if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
   textColorInput.addEventListener('input', () => { if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
 
   // ---------- playback controls ----------
@@ -221,8 +221,11 @@
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
 
+    const url = videoUrl;
     sourceVideo.onloadedmetadata = async () => {
-      duration = await Haven.finiteDuration(sourceVideo);
+      const d = await Haven.finiteDuration(sourceVideo);
+      if (videoUrl !== url) return;
+      duration = d;
       hasVideo = true;
       previewCanvas.width = sourceVideo.videoWidth;
       previewCanvas.height = sourceVideo.videoHeight;
@@ -232,8 +235,10 @@
       subtitleFieldset.disabled = false;
       styleFieldset.disabled = false;
       chooseAnotherBtn.disabled = false;
-      exportBtn.disabled = false;
-      exportStatus.textContent = '';
+      // Captions are spread across the video's length, so without one they can't be timed.
+      const timed = isFinite(duration);
+      exportBtn.disabled = !timed;
+      exportStatus.textContent = timed ? '' : "Couldn't work out how long this video is, so captions can't be timed.";
       drawSubtitleFrame(sourceVideo, previewCanvas, pctx);
       sourceVideo.currentTime = 0;
     };
@@ -281,7 +286,7 @@
       const settings = readSettings();
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
         startTime: 0,
-        endTime: duration || undefined,
+        endTime: isFinite(duration) ? duration : undefined,
         drawFrame: (video, canvas, ctx) => drawSubtitleFrame(video, canvas, ctx, settings)
       });
 

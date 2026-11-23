@@ -89,6 +89,8 @@
   const formatTime = Haven.formatClipTime;
 
   function updateReadout(){
+    // trimEnd stays Infinity when the video's length can't be worked out, which means "to the end".
+    if (!isFinite(trimEnd)) { timeReadout.textContent = `${formatTime(trimStart)} – end`; return; }
     timeReadout.textContent = `${formatTime(trimStart)} – ${formatTime(trimEnd)} (${formatTime(Math.max(0, trimEnd - trimStart))} selected)`;
   }
 
@@ -111,10 +113,13 @@
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
 
+    const url = videoUrl;
     sourceVideo.onloadedmetadata = async () => {
       hasVideo = true;
       trimStart = 0;
-      trimEnd = await Haven.finiteDuration(sourceVideo);
+      const duration = await Haven.finiteDuration(sourceVideo);
+      if (videoUrl !== url) return;
+      trimEnd = duration;
       updateReadout();
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -177,7 +182,7 @@
       // The recorder stops once currentTime reaches endTime, so one more frame is allowed
       // to keep the frame she was paused on when she pressed Set end.
       const duration = isFinite(sourceVideo.duration) ? sourceVideo.duration : Infinity;
-      const endTime = Math.min(duration, trimEnd + 1 / 30);
+      const endTime = isFinite(trimEnd) ? Math.min(duration, trimEnd + 1 / 30) : undefined;
 
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
         startTime: trimStart,

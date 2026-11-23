@@ -226,15 +226,19 @@
   }
 
   async function selectFile(idx){
+    const item = files[idx];
     activeIndex = idx;
     renderFileList();
     try {
-      await loadIntoPreview(files[idx].file);
+      await loadIntoPreview(item.file);
     } catch (err){
+      if (files[activeIndex] !== item) return;
       console.error(err);
-      alert(`Couldn't load ${files[idx].name}. Try a different file.`);
+      alert(`Couldn't load ${item.name}. Try a different file.`);
       return;
     }
+    // Another file may have been picked, or the list cleared, while this one loaded.
+    if (files[activeIndex] !== item) return;
     updateDurationOut();
     dropzone.style.display = 'none';
     sourceVideo.classList.add('active');
