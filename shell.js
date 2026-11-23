@@ -512,6 +512,7 @@ window.Haven = (function () {
     const tracks = [];
     let audioCtx = null;
     let onEnded = null;
+    let stallTimer = null;
     try {
       await seekTo(video, startTime);
 
@@ -568,6 +569,14 @@ window.Haven = (function () {
         // A frame callback never fires again once the video ends, so 'ended' finishes too.
         onEnded = () => finish();
         video.addEventListener('ended', onEnded);
+        // A damaged file can stop playing partway (its header promises more than it holds)
+        // without ending, which used to leave the export on "Rendering…" for good.
+        let lastSeen = -1, stuckSince = performance.now();
+        stallTimer = setInterval(() => {
+          if (video.error) { finish(new Error('The video stopped playing partway through. It may be damaged.')); return; }
+          if (video.currentTime !== lastSeen) { lastSeen = video.currentTime; stuckSince = performance.now(); return; }
+          if (performance.now() - stuckSince > 8000) finish(new Error('The video stopped playing partway through. It may be damaged.'));
+        }, 1000);
         function tick() {
           if (done) return;
           if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
@@ -586,6 +595,7 @@ window.Haven = (function () {
       if (ext === 'webm') blob = await fixWebmDuration(blob, performance.now() - startedAt);
       return { blob, mimeType, ext };
     } finally {
+      clearInterval(stallTimer);
       if (onEnded) video.removeEventListener('ended', onEnded);
       if (!video.paused) video.pause();
       tracks.forEach(t => t.stop());
@@ -770,13 +780,30 @@ window.Haven = (function () {
     });
     dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
     dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+    // Files that don't match the input's accept list (a photo dropped on a video tool) are
+    // left out with a message, instead of being ignored without a word.
+    function deliver(files) {
+      const tokens = (fileInput.accept || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+      if (!tokens.length) { onFiles(files); return; }
+      const fits = f => tokens.some(t => t.startsWith('.') ? f.name.toLowerCase().endsWith(t)
+        : t.endsWith('/*') ? (f.type || '').startsWith(t.slice(0, -1)) : f.type === t
+          || (t === 'application/pdf' && f.name.toLowerCase().endsWith('.pdf')));
+      const ok = Array.from(files).filter(fits);
+      const bad = Array.from(files).filter(f => !fits(f));
+      if (bad.length) {
+        const names = bad.map(f => f.name).join(', ');
+        alert(bad.length === 1 ? `${names} isn't a file this tool can open, so it was left out.`
+          : `These aren't files this tool can open, so they were left out: ${names}.`);
+      }
+      if (ok.length) onFiles(bad.length ? ok : files);
+    }
     dropzone.addEventListener('drop', e => {
       e.preventDefault();
       dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+      if (e.dataTransfer.files && e.dataTransfer.files.length) deliver(e.dataTransfer.files);
     });
     fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files.length) onFiles(fileInput.files);
+      if (fileInput.files && fileInput.files.length) deliver(fileInput.files);
       fileInput.value = '';
     });
   }
