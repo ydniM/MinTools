@@ -117,7 +117,7 @@
   // ---------- clip preview ----------
   // Clicking a clip plays it here, so the preview area isn't blank once the
   // dropzone hides (the export canvas only shows during a merge).
-  Haven.wireVideoControls(previewVideo, {
+  const controls = Haven.wireVideoControls(previewVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
     timeLabel: document.getElementById('videoTime'),
@@ -159,6 +159,7 @@
     clearAllBtn.disabled = busy || clips.length === 0;
     fileList.inert = busy;
     formatFieldset.disabled = busy;
+    controls.setEnabled(!busy);
     exportBtn.disabled = busy || clips.length < 2 || clips.some(c => c.duration === undefined);
     if (clips.length){
       totalDuration.style.display = 'block';
@@ -275,7 +276,7 @@
         }
         renderFileList();
         if (!clips.length) dropzone.style.display = 'flex';
-        alert(`Couldn't load ${item.name}. Try a different file or format.`);
+        alert(`Couldn't open ${item.name}. It may be damaged or use a format Chrome can't play.`);
       };
     });
   }
@@ -443,6 +444,7 @@
   exportBtn.addEventListener('click', async () => {
     if (busy || clips.length < 2 || clips.some(c => c.duration === undefined)) return;
     busy = true;
+    previewVideo.pause();
     renderFileList();
     exportStatus.textContent = 'Preparing…';
 

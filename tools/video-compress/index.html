@@ -238,7 +238,10 @@
     } catch (err){
       if (files[activeIndex] !== item) return;
       console.error(err);
-      alert(`Couldn't load ${item.name}. Try a different file.`);
+      alert(`Couldn't open ${item.name}. It may be damaged or use a format Chrome can't play.`);
+      files.splice(activeIndex, 1);
+      if (!files.length){ activeIndex = -1; showEmptyState(); return; }
+      selectFile(Math.min(activeIndex, files.length - 1));
       return;
     }
     // Another file may have been picked, or the list cleared, while this one loaded.
@@ -354,6 +357,7 @@
     const orig = activeSize();
     let msg = 'The result should be at most about ' + Haven.formatBytes(estimatedBytes(orig)) + '.';
     if (mode === 'target' && computeBitrate(orig).videoBitsPerSecond <= MIN_VIDEO_BPS) msg += ' At this size the video may look blocky.';
+    if (mode === 'quality' && orig > 0 && estimatedBytes(orig) >= orig) msg += ' That may come out bigger than this file, in which case nothing is saved.';
     estimateOut.textContent = msg;
   }
 
@@ -413,6 +417,7 @@
     const startIndex = activeIndex;
     const results = [];
     let skipped = 0;
+    const failed = [];
     try {
       for (let i = 0; i < files.length; i++) {
         const item = files[i];
@@ -425,19 +430,23 @@
           results.push({ name: Haven.baseName(item.name) + ' (' + summary + ').' + ext, blob });
         } catch (err) {
           console.error(`Couldn't compress ${item.name}:`, err);
+          failed.push(item.name);
         }
       }
       if (files[startIndex]) await selectFile(startIndex);
       else if (files.length) await selectFile(0);
       else showEmptyState();
+      const failedNote = failed.length === 1 ? ` Couldn't compress 1 file: ${failed[0]}.`
+        : failed.length ? ` Couldn't compress ${failed.length} files: ${failed.join(', ')}.` : '';
       if (!results.length) {
-        exportStatus.textContent = skipped ? 'Nothing to download: every file was already smaller than the compressed result.' : "Couldn't compress any of those videos.";
+        exportStatus.textContent = (skipped ? 'Nothing to download: every file was already smaller than the compressed result.' : "Couldn't compress any of those videos.")
+          + (skipped ? failedNote : '');
       } else {
         const skippedNote = skipped === 1 ? " 1 was skipped because compressing didn't make it smaller."
           : skipped ? ` ${skipped} were skipped because compressing didn't make them smaller.` : '';
-        exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + skippedNote;
+        exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + skippedNote + failedNote;
         await Haven.downloadSequentially(results);
-        exportStatus.textContent = 'Done.';
+        exportStatus.textContent = 'Done.' + skippedNote + failedNote;
         downloaded = true;
       }
     } finally {

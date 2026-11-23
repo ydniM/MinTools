@@ -220,9 +220,20 @@
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
+    const openedUrl = videoUrl;
+    sourceVideo.onerror = () => {
+      if (videoUrl !== openedUrl) return;
+      sourceVideo.onerror = null;
+      sourceVideo.removeAttribute('src');
+      URL.revokeObjectURL(openedUrl);
+      videoUrl = null;
+      fileInput.value = '';
+      alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
+    };
 
     const url = videoUrl;
     sourceVideo.onloadedmetadata = async () => {
+      sourceVideo.onerror = null;
       const d = await Haven.finiteDuration(sourceVideo);
       if (videoUrl !== url) return;
       duration = d;

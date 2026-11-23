@@ -294,9 +294,13 @@
   // is tried at small size turned each other way, and read again in full at the angle
   // that clearly does best.
   async function recognizeUpright(worker, canvas){
-    const { data } = await worker.recognize(canvas);
-    if (looksReadable(data, canvas.height)) return data.text.trim();
     const slice = pageSlice;
+    // The first read fills most of the page's part of the bar, leaving the rest for a
+    // second full read if the page turns out to be sideways, so the bar never goes back.
+    if (slice) pageSlice = { ...slice, from: 0, part: 0.6 };
+    const { data } = await worker.recognize(canvas);
+    pageSlice = slice;
+    if (looksReadable(data, canvas.height)) return data.text.trim();
     pageSlice = null;
     const label = progressLabel.textContent;
     progressLabel.textContent = 'Checking which way up the page is…';
@@ -314,10 +318,12 @@
     }
     if (best.angle === 0 || best.confidence < data.confidence + 15) return data.text.trim();
     const turned = rotateCanvas(canvas, best.angle);
+    if (slice) pageSlice = { ...slice, from: 0.6, part: 0.4 };
     try {
       const r = await worker.recognize(turned);
       return (r.data.confidence > data.confidence ? r.data.text : data.text).trim();
     } finally {
+      pageSlice = slice;
       turned.width = 0;
     }
   }
@@ -357,11 +363,12 @@
     delete window.MMT_OCR_ENG_BASE64;
   }
 
-  // The part of the overall bar the page being read fills: { start, span, label }.
-  // Tesseract reports 0 to 1 for each page, so it's mapped into this slice.
+  // The part of the overall bar the page being read fills: { start, span, label, from, part }.
+  // Tesseract reports 0 to 1 for each read, so it's mapped into the share of this slice
+  // that runs from `from` for `part` of it.
   let pageSlice = null;
   function startPage(start, span, label){
-    pageSlice = { start, span, label };
+    pageSlice = { start, span, label, from: 0, part: 1 };
     setProgress(start, label);
   }
 
@@ -373,7 +380,10 @@
       cacheMethod: 'none',
       logger: m => {
         if (m.status === 'recognizing text' && typeof m.progress === 'number'){
-          if (pageSlice) setProgress(pageSlice.start + m.progress * pageSlice.span, pageSlice.label + ' ' + Math.round(m.progress * 100) + '%');
+          if (pageSlice){
+            const done = pageSlice.from + m.progress * pageSlice.part;
+            setProgress(pageSlice.start + done * pageSlice.span, pageSlice.label + ' ' + Math.round(done * 100) + '%');
+          }
         } else if (m.status){
           onProgress(0.05, m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…');
         }
@@ -455,6 +465,7 @@
     if (files.length < 2 || running) return;
     let worker = null;
     const results = [];
+    const failed = [];
     // A copy, so removing a file mid-run doesn't shift which file comes next.
     const list = files.slice();
     try {
@@ -476,6 +487,7 @@
           results.push({ name: Haven.baseName(item.name) + ' (extracted text).txt', blob: new Blob([text], { type: 'text/plain' }) });
         } catch (err) {
           console.error(`Couldn't OCR ${item.name}:`, err);
+          failed.push(item.name);
         }
       }
       pageSlice = null;
@@ -484,7 +496,8 @@
       } else {
         setProgress(1, `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`);
         await Haven.downloadSequentially(results);
-        setProgress(1, 'Done.');
+        setProgress(1, failed.length === 1 ? `Done. Couldn't read 1 file: ${failed[0]}.`
+          : failed.length ? `Done. Couldn't read ${failed.length} files: ${failed.join(', ')}.` : 'Done.');
         downloaded = true;
         const shown = files[activeIndex];
         if (shown && shown.text){

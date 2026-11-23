@@ -191,8 +191,19 @@
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
+    const openedUrl = videoUrl;
+    sourceVideo.onerror = () => {
+      if (videoUrl !== openedUrl) return;
+      sourceVideo.onerror = null;
+      sourceVideo.removeAttribute('src');
+      URL.revokeObjectURL(openedUrl);
+      videoUrl = null;
+      fileInput.value = '';
+      alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
+    };
 
     sourceVideo.onloadedmetadata = () => {
+      sourceVideo.onerror = null;
       hasVideo = true;
       trimStart = 0;
       trimEnd = Math.min(sourceVideo.duration, 5); // GIFs get big fast: default to a short clip

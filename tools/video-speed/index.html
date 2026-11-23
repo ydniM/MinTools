@@ -234,7 +234,10 @@
     } catch (err){
       if (files[activeIndex] !== item) return;
       console.error(err);
-      alert(`Couldn't load ${item.name}. Try a different file.`);
+      alert(`Couldn't open ${item.name}. It may be damaged or use a format Chrome can't play.`);
+      files.splice(activeIndex, 1);
+      if (!files.length){ activeIndex = -1; showEmptyState(); return; }
+      selectFile(Math.min(activeIndex, files.length - 1));
       return;
     }
     // Another file may have been picked, or the list cleared, while this one loaded.
@@ -299,6 +302,7 @@
     setBusy(true);
     const startIndex = activeIndex;
     const results = [];
+    const failed = [];
     try {
       for (let i = 0; i < files.length; i++){
         const item = files[i];
@@ -310,6 +314,7 @@
           results.push({ name: Haven.baseName(item.name) + ' (' + rate + 'x).' + ext, blob });
         } catch (err){
           console.error(`Couldn't export ${item.name}:`, err);
+          failed.push(item.name);
         }
       }
       if (files[startIndex]) await selectFile(startIndex);
@@ -318,9 +323,11 @@
       if (!results.length){
         exportStatus.textContent = "Couldn't export any of those videos. Try one at a time to see which file is the problem.";
       } else {
-        exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+        const failedNote = failed.length === 1 ? ` Couldn't export 1 file: ${failed[0]}.`
+          : failed.length ? ` Couldn't export ${failed.length} files: ${failed.join(', ')}.` : '';
+        exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + failedNote;
         await Haven.downloadSequentially(results);
-        exportStatus.textContent = 'Done.';
+        exportStatus.textContent = 'Done.' + failedNote;
         downloaded = true;
       }
     } finally {

@@ -221,11 +221,22 @@
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
+    const openedUrl = videoUrl;
+    sourceVideo.onerror = () => {
+      if (videoUrl !== openedUrl) return;
+      sourceVideo.onerror = null;
+      sourceVideo.removeAttribute('src');
+      URL.revokeObjectURL(openedUrl);
+      videoUrl = null;
+      fileInput.value = '';
+      alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
+    };
 
     // Waits for loadeddata, not loadedmetadata: metadata arrives before any frame is
     // decoded, so there would be nothing to capture yet.
     const url = videoUrl;
     sourceVideo.onloadeddata = async () => {
+      sourceVideo.onerror = null;
       const d = await Haven.finiteDuration(sourceVideo);
       if (videoUrl !== url) return;
       videoDuration = d;

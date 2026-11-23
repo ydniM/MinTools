@@ -114,7 +114,17 @@
     sourceVideo.src = videoUrl;
 
     const url = videoUrl;
+    sourceVideo.onerror = () => {
+      if (videoUrl !== url) return;
+      sourceVideo.onerror = null;
+      sourceVideo.removeAttribute('src');
+      URL.revokeObjectURL(url);
+      videoUrl = null;
+      fileInput.value = '';
+      alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
+    };
     sourceVideo.onloadedmetadata = async () => {
+      sourceVideo.onerror = null;
       hasVideo = true;
       trimStart = 0;
       const duration = await Haven.finiteDuration(sourceVideo);
