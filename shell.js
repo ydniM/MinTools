@@ -357,9 +357,6 @@ window.Haven = (function () {
     }).join('');
   }
 
-  // MP3 encoding with lamejs (the tool page loads vendor/lame.min.js). It pauses every 200
-  // frames so a long file doesn't freeze the page, reporting progress from 0 to 1. An ID3v2
-  // tag passed in (title, artist, cover art) is placed in front of the audio.
   // lamejs takes at most 2 channels at up to 48 kHz. Anything more is rendered down
   // through an OfflineAudioContext first, which applies the standard speaker downmix,
   // so 5.1 keeps its center (dialogue) channel instead of dropping it.
@@ -1337,7 +1334,7 @@ window.Haven = (function () {
         requestAnimationFrame(() => {
           if (document.activeElement && document.activeElement !== document.body) return;
           const again = list && id !== undefined && list.querySelector(`.file-row[data-id="${CSS.escape(id)}"]`);
-          if (again) again.focus();
+          if (again) { again.tabIndex = 0; again.focus(); }
         });
       }
     });

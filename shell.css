@@ -952,6 +952,12 @@ input[type=checkbox]:disabled{opacity:0.4;cursor:not-allowed;}
 .dropzone.dragover .drop-title{color:rgba(var(--pink-text-rgb),0.7);}
 .dropzone .hint{font-family:var(--font-mono);font-size:var(--font-size-small);}
 .dropzone .drop-title{font-family:var(--font-display);font-weight:600;font-size:var(--font-size-base);line-height:var(--line-height);color:var(--text-color);}
+/* On tools with a tall toolbar the dropzone is taller than the window, so its centered
+   text sat below the fold. Sticky bottom insets pull the text up to the middle of the
+   window while it would be lower, and leave it centered on shorter dropzones. */
+.dropzone .drop-title, .dropzone .hint{position:sticky;}
+.dropzone .hint{bottom:calc(50vh - 40px);}
+.dropzone .drop-title{bottom:calc(50vh - 40px + 2.2em);}
 input[type=file]{display:none;}
 
 #canvasWrap{display:none;max-width:100%;line-height:0;}
