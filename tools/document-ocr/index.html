@@ -10,28 +10,13 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
-  #ocrOutput{
-    width:100%;
-    min-height:240px;
-    resize:vertical;
-    font-family:var(--font-mono);
-    font-size:var(--font-size-small);
-    line-height:var(--line-height);
-    color:var(--text-color);
-    background:var(--panel-bg-solid);
-    border:var(--border-default);
-    border-radius:var(--radius);
-    padding:10px 12px;
-  }
+  #ocrOutput{min-height:240px;}
   #ocrPreview{display:none;width:100%;text-align:center;line-height:0;}
   #ocrPreview.active{display:block;}
   #ocrPreview img, #ocrPreview canvas{max-width:100%;max-height:360px;width:auto;height:auto;display:inline-block;border:var(--border-default);border-radius:var(--radius);background:#fff;}
   #outputField{width:100%;}
-  .progress-track{width:100%;height:10px;border:var(--border-default);border-radius:var(--radius);background:var(--panel-bg-solid);overflow:hidden;margin-top:10px;display:none;}
-  .progress-track.active{display:block;}
-  .progress-fill{height:100%;width:0%;background:var(--gradient-rainbow);transition:width 0.2s ease;}
 </style>
 </head>
 <body>
@@ -69,7 +54,7 @@
     <div id="ocrPreview" aria-label="Preview of the selected file"></div>
     <div class="field" id="outputField" style="display:none;">
       <label for="ocrOutput">Extracted text</label>
-      <textarea id="ocrOutput" readonly placeholder="Extracted text will appear here."></textarea>
+      <textarea id="ocrOutput" class="text-area" readonly placeholder="Extracted text will appear here."></textarea>
       <div class="actions" style="margin-top:10px;">
         <button class="btn" id="copyBtn" disabled>Copy to clipboard</button>
         <button class="btn" id="downloadTxtBtn" disabled>Download .txt</button>
@@ -80,7 +65,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
@@ -112,6 +97,7 @@
   let nextId = 1;
   let activeIndex = -1;
   let downloaded = false;
+  let running = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   Haven.wireDropzone(dropzone, fileInput, addFiles);
@@ -137,14 +123,20 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg></span>
-          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${rowDetail(item)}</span></span>
         </div>
         <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    runAllBtn.disabled = files.length < 2;
+    runAllBtn.disabled = running || files.length < 2;
+  }
+
+  // A PDF's page count is only known once its preview has opened it.
+  function rowDetail(item){
+    const size = Haven.formatBytes(item.size);
+    return item.pages ? `${item.pages} page${item.pages === 1 ? '' : 's'} · ${size}` : size;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -187,15 +179,24 @@
     try {
       let el;
       if (item.kind === 'pdf'){
-        const pdf = await pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
-        const page = await pdf.getPage(1);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: Math.min(2, 720 / base.height) });
-        el = document.createElement('canvas');
-        el.width = viewport.width;
-        el.height = viewport.height;
-        await page.render({ canvasContext: el.getContext('2d'), viewport }).promise;
-        el.setAttribute('aria-label', 'Page 1 of ' + item.name);
+        const pdf = await Haven.openPdf(new Uint8Array(await item.file.arrayBuffer()));
+        try {
+          if (!item.pages){
+            item.pages = pdf.numPages;
+            const row = fileList.querySelector(`.file-row[data-id="${item.id}"] .hint-text`);
+            if (row) row.textContent = rowDetail(item);
+          }
+          const page = await pdf.getPage(1);
+          const base = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: Math.min(2, 720 / base.height) });
+          el = document.createElement('canvas');
+          el.width = viewport.width;
+          el.height = viewport.height;
+          await page.render({ canvasContext: el.getContext('2d'), viewport }).promise;
+          el.setAttribute('aria-label', 'Page 1 of ' + item.name);
+        } finally {
+          pdf.destroy();
+        }
       } else {
         el = new Image();
         el.alt = item.name;
@@ -213,7 +214,7 @@
   function selectFile(idx){
     activeIndex = idx;
     dropzone.style.display = 'none';
-    runBtn.disabled = false;
+    runBtn.disabled = running;
     outputField.style.display = 'block';
     if (files[idx]) showPreview(files[idx]);
     // Each file keeps its own text once read, so switching back shows it again.
@@ -230,32 +231,95 @@
     progressLabel.textContent = label;
   }
 
-  async function imageToCanvasList(file){
+  // About 12 megapixels per page is plenty for reading text, and keeps a huge page
+  // (or a huge photo) from using gigabytes of memory.
+  const MAX_OCR_PIXELS = 12e6;
+
+  async function imageToCanvas(file){
     const img = new Image();
     const url = URL.createObjectURL(file);
-    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    try {
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+    const scale = Math.min(1, Math.sqrt(MAX_OCR_PIXELS / (img.naturalWidth * img.naturalHeight)));
     const canvas = document.createElement('canvas');
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-    canvas.getContext('2d').drawImage(img, 0, 0);
-    URL.revokeObjectURL(url);
-    return [canvas];
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas;
   }
 
-  async function pdfToCanvasList(file){
-    const buf = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ isEvalSupported: false, data: buf }).promise;
-    const canvases = [];
-    for (let i = 1; i <= pdf.numPages; i++){
-      const page = await pdf.getPage(i);
-      const viewport = page.getViewport({ scale: 2 });
+  async function renderPdfPage(pdf, n){
+    const page = await pdf.getPage(n);
+    try {
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2, Math.sqrt(MAX_OCR_PIXELS / (base.width * base.height))) });
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
-      canvases.push(canvas);
+      return canvas;
+    } finally {
+      page.cleanup();
     }
-    return canvases;
+  }
+
+  // Draws a canvas turned clockwise by a multiple of 90 degrees, optionally shrunk so
+  // its long side is at most maxSide.
+  function rotateCanvas(src, angle, maxSide){
+    const s = maxSide ? Math.min(1, maxSide / Math.max(src.width, src.height)) : 1;
+    const w = Math.round(src.width * s);
+    const h = Math.round(src.height * s);
+    const swap = angle === 90 || angle === 270;
+    const out = document.createElement('canvas');
+    out.width = swap ? h : w;
+    out.height = swap ? w : h;
+    const ctx = out.getContext('2d');
+    ctx.translate(out.width / 2, out.height / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.drawImage(src, -w / 2, -h / 2, w, h);
+    return out;
+  }
+
+  // A first pass counts as readable when Tesseract is fairly sure of it and it found a
+  // few real words for the page's size: sideways text comes back as short junk.
+  function looksReadable(data, height){
+    const words = (data.text.match(/[A-Za-z]{3,}/g) || []).length;
+    return data.confidence >= 60 && words >= 3 * height / 1000;
+  }
+
+  // The bundled engine can't detect orientation by itself, so a page that reads badly
+  // is tried at small size turned each other way, and read again in full at the angle
+  // that clearly does best.
+  async function recognizeUpright(worker, canvas){
+    const { data } = await worker.recognize(canvas);
+    if (looksReadable(data, canvas.height)) return data.text.trim();
+    const slice = pageSlice;
+    pageSlice = null;
+    const label = progressLabel.textContent;
+    progressLabel.textContent = 'Checking which way up the page is…';
+    let best = { angle: 0, confidence: data.confidence };
+    try {
+      for (const angle of [90, 180, 270]){
+        const small = rotateCanvas(canvas, angle, 1200);
+        const r = await worker.recognize(small);
+        small.width = 0;
+        if (r.data.confidence > best.confidence) best = { angle, confidence: r.data.confidence };
+      }
+    } finally {
+      pageSlice = slice;
+      progressLabel.textContent = label;
+    }
+    if (best.angle === 0 || best.confidence < data.confidence + 15) return data.text.trim();
+    const turned = rotateCanvas(canvas, best.angle);
+    try {
+      const r = await worker.recognize(turned);
+      return (r.data.confidence > data.confidence ? r.data.text : data.text).trim();
+    } finally {
+      turned.width = 0;
+    }
   }
 
   // Browsers block workers and data fetches from file:// pages, so the OCR
@@ -293,6 +357,14 @@
     delete window.MMT_OCR_ENG_BASE64;
   }
 
+  // The part of the overall bar the page being read fills: { start, span, label }.
+  // Tesseract reports 0 to 1 for each page, so it's mapped into this slice.
+  let pageSlice = null;
+  function startPage(start, span, label){
+    pageSlice = { start, span, label };
+    setProgress(start, label);
+  }
+
   async function createOcrWorker(onProgress){
     await loadOcrEngine(onProgress);
     return Tesseract.createWorker([{ code: 'eng', data: ocrEngData }], 1, {
@@ -301,7 +373,7 @@
       cacheMethod: 'none',
       logger: m => {
         if (m.status === 'recognizing text' && typeof m.progress === 'number'){
-          onProgress(m.progress, 'Reading text… ' + Math.round(m.progress * 100) + '%');
+          if (pageSlice) setProgress(pageSlice.start + m.progress * pageSlice.span, pageSlice.label + ' ' + Math.round(m.progress * 100) + '%');
         } else if (m.status){
           onProgress(0.05, m.status.charAt(0).toUpperCase() + m.status.slice(1) + '…');
         }
@@ -309,34 +381,49 @@
     });
   }
 
-  async function recognizeFile(worker, file, kind, onPageProgress){
-    const canvases = kind === 'pdf' ? await pdfToCanvasList(file) : await imageToCanvasList(file);
+  // Renders, reads and frees one page at a time, so a long PDF never holds more than
+  // one page image in memory.
+  async function recognizeFile(worker, file, kind, onPage){
     const pageTexts = [];
-    for (let i = 0; i < canvases.length; i++){
-      if (onPageProgress) onPageProgress(i, canvases.length);
-      const { data } = await worker.recognize(canvases[i]);
-      pageTexts.push(data.text.trim());
+    const readCanvas = async canvas => {
+      try { pageTexts.push(await recognizeUpright(worker, canvas)); }
+      finally { canvas.width = 0; }
+    };
+    if (kind === 'pdf'){
+      const pdf = await Haven.openPdf(await file.arrayBuffer());
+      try {
+        for (let i = 1; i <= pdf.numPages; i++){
+          onPage(i - 1, pdf.numPages);
+          await readCanvas(await renderPdfPage(pdf, i));
+        }
+      } finally {
+        pdf.destroy();
+      }
+    } else {
+      onPage(0, 1);
+      await readCanvas(await imageToCanvas(file));
     }
-    return canvases.length > 1
+    return pageTexts.length > 1
       ? pageTexts.map((t, i) => `--- Page ${i + 1} ---\n${t}`).join('\n\n')
       : pageTexts[0];
   }
 
   runBtn.addEventListener('click', async () => {
-    if (activeIndex === -1) return;
+    if (activeIndex === -1 || running) return;
     const item = files[activeIndex];
-    runBtn.disabled = true;
-    outputField.style.display = 'block';
-    ocrOutput.value = '';
-    copyBtn.disabled = true;
-    downloadTxtBtn.disabled = true;
-    setProgress(0, 'Preparing…');
-
     let worker = null;
     try {
+      running = true;
+      runBtn.disabled = true;
+      runAllBtn.disabled = true;
+      outputField.style.display = 'block';
+      ocrOutput.value = '';
+      copyBtn.disabled = true;
+      downloadTxtBtn.disabled = true;
+      setProgress(0, 'Preparing…');
       worker = await createOcrWorker(setProgress);
       item.text = await recognizeFile(worker, item.file, item.kind, (i, total) => {
-        if (total > 1) setProgress(i / total, `Reading page ${i + 1} of ${total}…`);
+        startPage(i / total, 1 / total, total > 1 ? `Reading page ${i + 1} of ${total}…` : 'Reading text…');
       });
       // Another file may have been picked while this one was read. Its text only goes
       // in the box if it's still the one showing, so a download never gets the wrong name.
@@ -345,14 +432,18 @@
         copyBtn.disabled = !ocrOutput.value;
         downloadTxtBtn.disabled = !ocrOutput.value;
       }
+      pageSlice = null;
       setProgress(1, 'Done.');
     } catch (err) {
       console.error(err);
       alert("Couldn't extract text from this file. It may be corrupted, password-protected, or in an unsupported format.");
-      progressLabel.textContent = 'Failed.';
+      progressLabel.textContent = "Couldn't read this file.";
     } finally {
+      pageSlice = null;
       if (worker) await worker.terminate();
-      runBtn.disabled = false;
+      running = false;
+      runBtn.disabled = activeIndex === -1;
+      runAllBtn.disabled = files.length < 2;
     }
   });
 
@@ -361,16 +452,16 @@
   // strictly sequential since a worker can only recognize one canvas at a
   // time anyway.
   runAllBtn.addEventListener('click', async () => {
-    if (files.length < 2) return;
-    runAllBtn.disabled = true;
-    runBtn.disabled = true;
-    setProgress(0, 'Preparing…');
-
+    if (files.length < 2 || running) return;
     let worker = null;
     const results = [];
     // A copy, so removing a file mid-run doesn't shift which file comes next.
     const list = files.slice();
     try {
+      running = true;
+      runAllBtn.disabled = true;
+      runBtn.disabled = true;
+      setProgress(0, 'Preparing…');
       worker = await createOcrWorker(() => {});
       for (let f = 0; f < list.length; f++){
         const item = list[f];
@@ -379,7 +470,7 @@
             const label = total > 1
               ? `File ${f + 1} of ${list.length}: page ${i + 1} of ${total}…`
               : `File ${f + 1} of ${list.length}…`;
-            setProgress((f + i / total) / list.length, label);
+            startPage((f + i / total) / list.length, 1 / total / list.length, label);
           });
           item.text = text;
           results.push({ name: Haven.baseName(item.name) + ' (extracted text).txt', blob: new Blob([text], { type: 'text/plain' }) });
@@ -387,8 +478,9 @@
           console.error(`Couldn't OCR ${item.name}:`, err);
         }
       }
+      pageSlice = null;
       if (!results.length){
-        alert("Couldn't extract text from any of those files.");
+        alert("Couldn't read text from any of those files. They may be password-protected or damaged.");
       } else {
         setProgress(1, `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`);
         await Haven.downloadSequentially(results);
@@ -403,9 +495,11 @@
     } catch (err) {
       console.error(err);
       alert("Couldn't start the text reader. Try reloading the page.");
-      progressLabel.textContent = 'Failed.';
+      progressLabel.textContent = "The text reader didn't start.";
     } finally {
+      pageSlice = null;
       if (worker) await worker.terminate();
+      running = false;
       runAllBtn.disabled = files.length < 2;
       runBtn.disabled = activeIndex === -1;
     }
@@ -426,12 +520,7 @@
   downloadTxtBtn.addEventListener('click', () => {
     if (activeIndex === -1) return;
     const blob = new Blob([ocrOutput.value], { type: 'text/plain' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = Haven.baseName(files[activeIndex].name) + ' (extracted text).txt';
-    a.click();
-    URL.revokeObjectURL(url);
+    Haven.downloadSequentially([{ name: Haven.baseName(files[activeIndex].name) + ' (extracted text).txt', blob }]);
     downloaded = true;
   });
 })();

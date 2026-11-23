@@ -10,11 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
-<style>
-  #previewCanvas{display:none;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
-  #previewCanvas.active{display:block;}
-</style>
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -39,15 +35,15 @@
       </div>
 
       <div class="field" id="wmTextField" style="margin-top:10px;">
-        <label>Watermark text</label>
+        <label for="wmTextInput">Watermark text</label>
         <input type="text" id="wmTextInput" data-remember="text" placeholder="Your text" maxlength="60" disabled>
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
-        <label>Font size <span id="wmFontSizeOut">48px</span></label>
+        <label for="wmFontSizeSlider">Text size <span id="wmFontSizeOut">48 pt</span></label>
         <input type="range" id="wmFontSizeSlider" data-remember="text-size" min="12" max="200" step="1" value="48" disabled>
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
-        <label>Text color</label>
+        <label for="wmColorInput">Text color</label>
         <input type="color" id="wmColorInput" data-remember="text-color" value="#ff38bf" disabled>
       </div>
 
@@ -60,7 +56,7 @@
         <p class="hint-text" id="wmLogoName" style="margin-top:8px;display:none;"></p>
       </div>
       <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
-        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <label for="wmScaleSlider">Image size <span id="wmScaleOut">25%</span></label>
         <input type="range" id="wmScaleSlider" data-remember="image-size" min="5" max="100" step="1" value="25" disabled>
       </div>
     </fieldset>
@@ -72,7 +68,7 @@
         <button class="mode-btn" data-layout="tiled" disabled>Repeating pattern</button>
       </div>
       <div class="field" id="wmOpacityField" style="margin-top:10px;">
-        <label>Opacity <span id="wmOpacityOut">50%</span></label>
+        <label for="wmOpacitySlider">Opacity <span id="wmOpacityOut">50%</span></label>
         <input type="range" id="wmOpacitySlider" data-remember="opacity" min="5" max="100" step="1" value="50" disabled>
       </div>
 
@@ -90,11 +86,11 @@
       </div>
 
       <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
-        <label>Angle <span id="wmAngleOut">-30°</span></label>
+        <label for="wmAngleSlider">Angle <span id="wmAngleOut">-30°</span></label>
         <input type="range" id="wmAngleSlider" data-remember="angle" min="-90" max="90" step="1" value="-30" disabled>
       </div>
       <div class="field" id="wmSpacingField" style="margin-top:10px;display:none;">
-        <label>Spacing <span id="wmSpacingOut">60px</span></label>
+        <label for="wmSpacingSlider">Spacing <span id="wmSpacingOut">60 pt</span></label>
         <input type="range" id="wmSpacingSlider" data-remember="spacing" min="0" max="400" step="5" value="60" disabled>
       </div>
     </fieldset>
@@ -117,7 +113,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-watermark' });
@@ -239,9 +235,9 @@
 
   function drawTiledStamp(ctx, canvas, drawFn, stampW, stampH){
     const angle = parseInt(wmAngleSlider.value, 10) * Math.PI / 180;
-    const spacingPx = parseInt(wmSpacingSlider.value, 10) * previewScale;
-    const cellW = stampW + spacingPx;
-    const cellH = stampH * 1.6 + spacingPx;
+    const spacingPt = parseInt(wmSpacingSlider.value, 10) * previewScale;
+    const cellW = stampW + spacingPt;
+    const cellH = stampH * 1.6 + spacingPt;
     const diag = Math.sqrt(canvas.width * canvas.width + canvas.height * canvas.height);
     const cols = Math.ceil(diag / cellW) + 2;
     const rows = Math.ceil(diag / cellH) + 2;
@@ -273,23 +269,30 @@
       // photo keeps its rotation. A logo with transparency stays PNG. An opaque one
       // becomes JPEG when that is under half the PNG's size: a photo as PNG once made
       // the PDF five times bigger.
-      const c = document.createElement('canvas');
-      c.width = img.naturalWidth; c.height = img.naturalHeight;
-      const cctx = c.getContext('2d');
-      cctx.drawImage(img, 0, 0);
-      const toBlob = type => new Promise(res => c.toBlob(res, type, 0.92));
-      const png = await toBlob('image/png');
-      const alpha = cctx.getImageData(0, 0, c.width, c.height).data;
-      let opaque = true;
-      for (let i = 3; i < alpha.length; i += 4) if (alpha[i] < 255){ opaque = false; break; }
-      const jpg = opaque ? await toBlob('image/jpeg') : null;
-      logoIsJpeg = !!jpg && jpg.size < png.size / 2;
-      logoBytes = new Uint8Array(await (logoIsJpeg ? jpg : png).arrayBuffer());
-      logoImg = img;
-      wmLogoName.textContent = file.name + ' selected';
-      wmLogoName.style.display = 'block';
-      URL.revokeObjectURL(url);
-      renderPreview();
+      try {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth; c.height = img.naturalHeight;
+        const cctx = c.getContext('2d');
+        cctx.drawImage(img, 0, 0);
+        const toBlob = type => new Promise(res => c.toBlob(res, type, 0.92));
+        const png = await toBlob('image/png');
+        if (!png) throw new Error('PNG encode returned nothing');
+        const alpha = cctx.getImageData(0, 0, c.width, c.height).data;
+        let opaque = true;
+        for (let i = 3; i < alpha.length; i += 4) if (alpha[i] < 255){ opaque = false; break; }
+        const jpg = opaque ? await toBlob('image/jpeg') : null;
+        logoIsJpeg = !!jpg && jpg.size < png.size / 2;
+        logoBytes = new Uint8Array(await (logoIsJpeg ? jpg : png).arrayBuffer());
+        logoImg = img;
+        wmLogoName.textContent = file.name + ' selected';
+        wmLogoName.style.display = 'block';
+        renderPreview();
+      } catch (err) {
+        console.error(`Couldn't prepare image: ${file.name}`, err);
+        alert("Couldn't use that image. It may be too large, so try a smaller one.");
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     };
     img.src = url;
   });
@@ -348,16 +351,32 @@
   // saved file, so the preview multiplies them by this to match it.
   let previewScale = 1;
 
-  async function renderBasePage(){
-    const page = await pdfDoc.getPage(1);
+  let renderTask = null;
+  let loadToken = 0;
+
+  // Returns false if a newer file took over while this one was rendering.
+  async function renderBasePage(doc, token){
+    if (renderTask) renderTask.cancel();
+    const page = await doc.getPage(1);
+    if (token !== loadToken) return false;
     const baseViewport = page.getViewport({ scale: 1 });
     const scale = Math.min(900 / baseViewport.width, 1200 / baseViewport.height);
-    previewScale = scale;
     const viewport = page.getViewport({ scale });
     previewCanvas.width = viewport.width;
     previewCanvas.height = viewport.height;
-    await page.render({ canvasContext: pctx, viewport }).promise;
+    const task = renderTask = page.render({ canvasContext: pctx, viewport });
+    try {
+      await task.promise;
+    } catch (err) {
+      if (err && err.name === 'RenderingCancelledException') return false;
+      throw err;
+    } finally {
+      if (renderTask === task) renderTask = null;
+    }
+    if (token !== loadToken) return false;
+    previewScale = scale;
     basePageImageData = pctx.getImageData(0, 0, previewCanvas.width, previewCanvas.height);
+    return true;
   }
 
   function renderPreview(){
@@ -369,12 +388,12 @@
   }
 
   wmTextInput.addEventListener('input', renderPreview);
-  wmFontSizeSlider.addEventListener('input', () => { wmFontSizeOut.textContent = wmFontSizeSlider.value + 'px'; renderPreview(); });
+  wmFontSizeSlider.addEventListener('input', () => { wmFontSizeOut.textContent = wmFontSizeSlider.value + ' pt'; renderPreview(); });
   wmColorInput.addEventListener('input', renderPreview);
   wmScaleSlider.addEventListener('input', () => { wmScaleOut.textContent = wmScaleSlider.value + '%'; renderPreview(); });
   wmOpacitySlider.addEventListener('input', () => { wmOpacityOut.textContent = wmOpacitySlider.value + '%'; renderPreview(); });
   wmAngleSlider.addEventListener('input', () => { wmAngleOut.textContent = wmAngleSlider.value + '°'; renderPreview(); });
-  wmSpacingSlider.addEventListener('input', () => { wmSpacingOut.textContent = wmSpacingSlider.value + 'px'; renderPreview(); });
+  wmSpacingSlider.addEventListener('input', () => { wmSpacingOut.textContent = wmSpacingSlider.value + ' pt'; renderPreview(); });
 
   // ---------- file loading ----------
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
@@ -382,6 +401,7 @@
 
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    const token = ++loadToken;
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
@@ -390,13 +410,24 @@
       // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
       // out unreadable. Stop here instead.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (token !== loadToken) return;
       if (probe.isEncrypted){
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be watermarked here.`;
         return;
       }
+      const doc = await Haven.openPdf(bytes.slice());
+      if (token !== loadToken){ doc.destroy(); return; }
+      // The two libraries can count a damaged file's pages differently, and then the
+      // preview and the saved file would disagree.
+      if (doc.numPages !== probe.getPageCount()){
+        doc.destroy();
+        fileSummary.textContent = `${file.name} looks damaged, so it can’t be watermarked here.`;
+        return;
+      }
+      if (pdfDoc) pdfDoc.destroy();
+      pdfDoc = doc;
       originalBytes = bytes;
       originalName = file.name;
-      pdfDoc = await pdfjsLib.getDocument({ isEvalSupported: false, data: originalBytes.slice() }).promise;
       pageCount = pdfDoc.numPages;
 
       dropzone.style.display = 'none';
@@ -404,11 +435,11 @@
       previewCanvas.classList.add('active');
       wmTextInput.disabled = false;
       chooseLogoBtn.disabled = false;
-      fileSummary.textContent = `${file.name} — ${pageCount} page${pageCount === 1 ? '' : 's'}`;
+      fileSummary.textContent = `${file.name} · ${pageCount} page${pageCount === 1 ? '' : 's'}`;
 
-      await renderBasePage();
-      renderPreview();
+      if (await renderBasePage(pdfDoc, token)) renderPreview();
     } catch (err) {
+      if (token !== loadToken) return;
       console.error(err);
       fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
     }
@@ -439,9 +470,9 @@
     // opposite way to the preview.
     const angleDeg = -parseInt(wmAngleSlider.value, 10);
     const angleRad = angleDeg * Math.PI / 180;
-    const spacingPx = parseInt(wmSpacingSlider.value, 10);
-    const cellW = stampW + spacingPx;
-    const cellH = stampH * 1.6 + spacingPx;
+    const spacingPt = parseInt(wmSpacingSlider.value, 10);
+    const cellW = stampW + spacingPt;
+    const cellH = stampH * 1.6 + spacingPt;
     const diag = Math.sqrt(pageW * pageW + pageH * pageH);
     const cols = Math.ceil(diag / cellW) + 2;
     const rows = Math.ceil(diag / cellH) + 2;
@@ -458,6 +489,17 @@
     }
   }
 
+  // Courier Bold only covers Western European characters, so anything else is swapped
+  // for "?" rather than stopping the whole save.
+  function encodable(font, text, report){
+    let out = '';
+    for (const ch of text){
+      try { font.encodeText(ch); out += ch; }
+      catch (err) { out += '?'; report.badChars = true; }
+    }
+    return out;
+  }
+
   function hexToRgb01(hex){
     const n = parseInt(hex.slice(1), 16);
     return { r: ((n >> 16) & 255) / 255, g: ((n >> 8) & 255) / 255, b: (n & 255) / 255 };
@@ -470,11 +512,13 @@
     try {
       const doc = await PDFLib.PDFDocument.load(originalBytes, { ignoreEncryption: true });
       const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
-      const text = wmTextInput.value.trim();
+      let text = wmTextInput.value.trim();
+      const report = { badChars: false };
 
       let font = null, rgbColor = null, embeddedLogo = null, logoRatio = 1;
       if (mode === 'text' && text){
         font = await doc.embedFont(PDFLib.StandardFonts.CourierBold);
+        text = encodable(font, text, report);
         rgbColor = hexToRgb01(wmColorInput.value);
       } else if (mode === 'image' && logoBytes){
         embeddedLogo = logoIsJpeg ? await doc.embedJpg(logoBytes) : await doc.embedPng(logoBytes);
@@ -524,16 +568,13 @@
 
       const outBytes = await doc.save();
       const blob = new Blob([outBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = Haven.baseName(originalName) + ' (watermarked).pdf';
-      a.click();
-      URL.revokeObjectURL(url);
-      exportStatus.textContent = 'Done.';
+      await Haven.downloadSequentially([{ name: Haven.baseName(originalName) + ' (watermarked).pdf', blob }]);
+      exportStatus.textContent = report.badChars
+        ? "Done. Some characters can't be drawn in this font, so they were saved as ?."
+        : 'Done.';
     } catch (err) {
       console.error(err);
-      exportStatus.textContent = "Couldn't watermark this PDF. Try again.";
+      exportStatus.textContent = "Couldn't save this PDF. It may be damaged or use features this tool can't read.";
     } finally {
       downloadBtn.disabled = false;
     }

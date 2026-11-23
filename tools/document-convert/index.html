@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   /* Letter or A4 preview: a white sheet with the image placed as it will print. */
   .paper{position:relative;max-width:100%;max-height:100%;background:#fff;box-shadow:var(--shadow-pop-sm);}
@@ -32,7 +32,7 @@
         <button class="mode-btn" data-dir="img-to-pdf">Image &rarr; PDF</button>
       </div>
       <div class="field" id="formatField" style="margin-top:10px;">
-        <label>Image format</label>
+        <label for="formatSelect">Image format</label>
         <select id="formatSelect" data-remember="image-format">
           <option value="image/jpeg">JPG</option>
           <option value="image/png">PNG</option>
@@ -91,7 +91,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
@@ -134,8 +134,9 @@
   let pdfName = '';
   let pdfToken = 0; // bumped whenever the PDF changes, so stale work stops
   let exporting = false;
+  let building = false;
   const matchDpiCache = new Map(); // page number -> dpi of its largest picture, or null
-  let images = []; // { id, img, url, name, type, dpi }
+  let images = []; // { id, img, url, name, size, type, dpi, failed }
   let nextId = 1;
 
   directionButtons.forEach(btn => {
@@ -147,9 +148,11 @@
     });
   });
 
+  let thumbToken = 0;
+  const thumbTasks = new Set();
+
   function applyDirectionUI(){
     const isPdfToImg = direction === 'pdf-to-img';
-    dropzone.style.display = (isPdfToImg && !pdfDoc) ? 'flex' : (isPdfToImg ? 'none' : 'none');
     fileInput.accept = isPdfToImg ? 'application/pdf' : 'image/*';
     fileInput.multiple = !isPdfToImg;
     dropTitle.textContent = isPdfToImg ? 'Drop your PDF here' : 'Drop your images here';
@@ -163,10 +166,11 @@
     if (!isPdfToImg) hideExportStatus();
     clearPdfActions.style.display = (isPdfToImg && pdfDoc) ? 'flex' : 'none';
     pdfSummary.style.display = (isPdfToImg && pdfDoc) ? 'block' : 'none';
+    cancelThumbs();
     pageGrid.innerHTML = '';
     if (isPdfToImg) {
       dropzone.style.display = pdfDoc ? 'none' : 'flex';
-      if (pdfDoc) renderPdfPages();
+      if (pdfDoc) renderPdfPages().catch(console.error);
     } else {
       dropzone.style.display = images.length ? 'none' : 'flex';
       if (images.length) renderImageGrid();
@@ -187,6 +191,7 @@
 
   function forgetPdf(){
     pdfToken++;
+    cancelThumbs();
     if (pdfDoc) pdfDoc.destroy();
     pdfDoc = null;
     pdfName = '';
@@ -206,23 +211,37 @@
   async function loadPdf(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
     forgetPdf();
+    const token = pdfToken;
     pdfSummary.style.display = 'block';
     pdfSummary.textContent = 'Reading ' + file.name + '…';
+    let doc;
     try {
-      const buf = await file.arrayBuffer();
-      pdfDoc = await pdfjsLib.getDocument({ isEvalSupported: false, data: buf }).promise;
-      pdfName = file.name;
-      dropzone.style.display = 'none';
-      clearPdfActions.style.display = 'flex';
-      pdfSummary.textContent = `${file.name} — ${pdfDoc.numPages} page${pdfDoc.numPages === 1 ? '' : 's'}`;
-      await renderPdfPages();
+      doc = await Haven.openPdf(await file.arrayBuffer());
     } catch (err) {
       console.error(err);
-      pdfSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+      if (token === pdfToken) pdfSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+      return;
     }
+    // Another PDF was dropped, or this one was cleared, while it opened.
+    if (token !== pdfToken){ doc.destroy(); return; }
+    pdfDoc = doc;
+    pdfName = file.name;
+    dropzone.style.display = 'none';
+    clearPdfActions.style.display = 'flex';
+    pdfSummary.textContent = `${file.name} · ${doc.numPages} page${doc.numPages === 1 ? '' : 's'}`;
+    renderPdfPages().catch(console.error);
+  }
+
+  // Thumbnail renders belong to one drawing of the grid. A new PDF, or redrawing the
+  // grid, cancels them, so an old render never paints into a new grid.
+  function cancelThumbs(){
+    thumbToken++;
+    thumbTasks.forEach(t => t.cancel());
+    thumbTasks.clear();
   }
 
   async function renderPdfPages(){
+    cancelThumbs();
     const count = pdfDoc.numPages;
     pageGrid.innerHTML = Array.from({ length: count }, (_, i) => `
       <div class="page-card">
@@ -233,12 +252,26 @@
       </div>
     `).join('');
 
-    await Promise.all(Array.from({ length: count }, (_, i) => renderThumb(i + 1)));
-    showMatchedDpis();
+    // Two pages at a time, since under file:// pdf.js works on the page itself.
+    const token = thumbToken;
+    const doc = pdfDoc;
+    let next = 1;
+    const renderNext = async () => {
+      while (next <= count && token === thumbToken){
+        const n = next++;
+        try {
+          await renderThumb(doc, n, token);
+        } catch (err) {
+          if (token === thumbToken && (!err || err.name !== 'RenderingCancelledException')) console.error(err);
+        }
+      }
+    };
+    await Promise.all([renderNext(), renderNext()]);
+    if (token === thumbToken) showMatchedDpis();
   }
 
   // ---------- resolution ----------
-  // "Match the page's images" needs each page's picture resolution, which
+  // "Match the pictures" needs each page's picture resolution, which
   // means reading its drawing instructions. That's done one page at a time
   // in the background and shown under each thumbnail.
   async function showMatchedDpis(){
@@ -263,13 +296,14 @@
 
   async function matchedDpi(pageNum){
     if (matchDpiCache.has(pageNum)) return matchDpiCache.get(pageNum);
+    const token = pdfToken;
     let dpi = null;
     try {
       dpi = await largestImageDpi(await pdfDoc.getPage(pageNum));
     } catch (err) {
       console.warn(err);
     }
-    matchDpiCache.set(pageNum, dpi);
+    if (token === pdfToken) matchDpiCache.set(pageNum, dpi);
     return dpi;
   }
 
@@ -309,15 +343,23 @@
     return Math.max(72, Math.min(600, Math.round(best.dpi)));
   }
 
-  async function renderThumb(pageNum){
-    const page = await pdfDoc.getPage(pageNum);
+  async function renderThumb(doc, pageNum, token){
+    const canvas = pageGrid.querySelector(`canvas[data-page="${pageNum}"]`);
+    if (!canvas) return;
+    const page = await doc.getPage(pageNum);
+    if (token !== thumbToken) return;
     const baseViewport = page.getViewport({ scale: 1 });
     const scale = 160 / Math.max(baseViewport.width, baseViewport.height);
     const viewport = page.getViewport({ scale });
-    const canvas = pageGrid.querySelector(`canvas[data-page="${pageNum}"]`);
     canvas.width = viewport.width;
     canvas.height = viewport.height;
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    const task = page.render({ canvasContext: canvas.getContext('2d'), viewport });
+    thumbTasks.add(task);
+    try {
+      await task.promise;
+    } finally {
+      thumbTasks.delete(task);
+    }
   }
 
   // Pages are 72 points per inch, so the render scale is the dpi over 72.
@@ -372,7 +414,7 @@
       if (file.scaledDown) showExportStatus(`Page ${pageNum} is very large, so it was saved at a lower resolution than chosen.`);
     } catch (err) {
       console.error(err);
-      alert("Couldn't export page " + pageNum + '.');
+      alert("Couldn't save page " + pageNum + '. Try a lower resolution.');
     } finally {
       btn.disabled = exporting;
     }
@@ -419,7 +461,7 @@
     const files = Array.from(fileListArg).filter(f => f.type.startsWith('image/'));
     if (!files.length) return;
     dropzone.style.display = 'none';
-    const batch = files.map(file => ({ id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, type: file.type, dpi: null }));
+    const batch = files.map(file => ({ id: nextId++, img: null, url: URL.createObjectURL(file), name: file.name, size: file.size, type: file.type, dpi: null, failed: false }));
     images.push(...batch);
     renderImageGrid();
     batch.forEach((item, i) => {
@@ -428,7 +470,7 @@
       img.onload = () => { item.img = img; renderImageGrid(); };
       img.onerror = () => {
         console.error(`Couldn't decode image: ${item.name}`);
-        item.name += ' (failed to load)';
+        item.failed = true;
         renderImageGrid();
       };
       img.src = item.url;
@@ -440,7 +482,7 @@
       <li class="file-row">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <img class="thumb" src="${item.url}" alt="">
-          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.failed ? "Couldn't load this image. It's left out of the PDF." : Haven.formatBytes(item.size)}</span></span>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
           <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
@@ -452,7 +494,7 @@
     // Preview: one card per image, in PDF page order, matching the
     // PDF -> Image direction's page cards.
     if (direction === 'img-to-pdf') {
-      pageGrid.innerHTML = images.map((item, idx) => `
+      pageGrid.innerHTML = images.filter(i => !i.failed).map((item, idx) => `
         <div class="page-card">
           <div class="page-thumb-wrap">${thumbHtml(item)}</div>
           <span class="page-num">Page ${idx + 1}</span>
@@ -461,7 +503,12 @@
     }
     imgCount.textContent = '(' + images.length + ')';
     clearAllBtn.disabled = images.length === 0;
-    createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
+    syncCreatePdfBtn();
+  }
+
+  // Images that failed to load are left out, so only ones still loading hold it back.
+  function syncCreatePdfBtn(){
+    createPdfBtn.disabled = building || !images.some(i => i.img) || images.some(i => !i.img && !i.failed);
   }
 
   function thumbHtml(item){
@@ -538,13 +585,21 @@
     const u16 = i => (b[i] << 8) | b[i + 1];
     const u32 = i => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
     if (b[0] === 0xFF && b[1] === 0xD8){
-      // JFIF: "JFIF\0", version, units (1 = per inch, 2 = per cm), x density.
-      if (b[2] === 0xFF && b[3] === 0xE0 && String.fromCharCode(b[6], b[7], b[8], b[9]) === 'JFIF'){
-        const units = b[13], x = u16(14);
-        if (units === 1 && x) return x;
-        if (units === 2 && x) return Math.round(x * 2.54);
+      // Walks the segments up to the image data. A JFIF density wins; otherwise EXIF's.
+      let exif = null;
+      for (let i = 2; i + 4 < b.length && b[i] === 0xFF;){
+        const marker = b[i + 1], id = String.fromCharCode(b[i + 4], b[i + 5], b[i + 6], b[i + 7]);
+        if (marker === 0xDA) break;
+        // JFIF: "JFIF\0", version, units (1 = per inch, 2 = per cm), x density.
+        if (marker === 0xE0 && id === 'JFIF'){
+          const units = b[i + 11], x = u16(i + 12);
+          if (units === 1 && x) return x;
+          if (units === 2 && x) return Math.round(x * 2.54);
+        }
+        if (marker === 0xE1 && id === 'Exif' && exif === null) exif = exifDpi(b, i + 10);
+        i += 2 + u16(i + 2);
       }
-      return null;
+      return exif;
     }
     if (b[0] === 0x89 && b[1] === 0x50){
       for (let i = 8; i + 8 < b.length;){
@@ -557,6 +612,26 @@
     return null;
   }
 
+  // Reads XResolution (0x011A) and ResolutionUnit (0x0128, 2 = inch, 3 = cm) from the
+  // first EXIF directory, whose TIFF header starts at t.
+  function exifDpi(b, t){
+    const le = b[t] === 0x49;
+    const r16 = i => le ? b[i] | (b[i + 1] << 8) : (b[i] << 8) | b[i + 1];
+    const r32 = i => (le ? b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)
+      : (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const ifd = t + r32(t + 4);
+    let x = 0, unit = 2;
+    for (let n = r16(ifd), e = ifd + 2; n > 0 && e + 12 <= b.length; n--, e += 12){
+      const tag = r16(e);
+      if (tag === 0x011A){
+        const o = t + r32(e + 8);
+        if (o + 8 <= b.length) x = r32(o) / (r32(o + 4) || 1);
+      } else if (tag === 0x0128) unit = r16(e + 8);
+    }
+    if (!x || (unit !== 2 && unit !== 3)) return null;
+    return Math.round(unit === 3 ? x * 2.54 : x);
+  }
+
   function syncPageSizeHint(){
     pageSizeHint.textContent = pageSizeSelect.value === 'fit'
       ? 'Each page is the size of its image at 150 dpi, or at its own resolution if it was scanned higher.'
@@ -567,7 +642,8 @@
 
   createPdfBtn.addEventListener('click', async () => {
     const ready = images.filter(i => i.img);
-    if (!ready.length) return;
+    if (!ready.length || building) return;
+    building = true;
     createPdfBtn.disabled = true;
     try {
       await Promise.all(ready.map(i => i.dpiReady));
@@ -606,17 +682,13 @@
       }
       const bytes = await out.save();
       const blob = new Blob([bytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'images.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: 'images.pdf', blob }]);
     } catch (err) {
       console.error(err);
-      alert("Couldn't build a PDF from these images.");
+      alert("Couldn't make a PDF from these images. Try removing any very large or unusual images.");
     } finally {
-      createPdfBtn.disabled = images.length === 0 || images.some(i => !i.img);
+      building = false;
+      syncCreatePdfBtn();
     }
   });
   Haven.rememberSettings('document-convert');

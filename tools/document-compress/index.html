@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -32,10 +32,10 @@
     <fieldset id="qualityFieldset" disabled>
       <legend>Quality</legend>
       <div class="field">
-        <label>Quality <span id="qualityOut">60%</span></label>
+        <label for="qualitySlider">Quality <span id="qualityOut">60%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="10" max="100" step="5" value="60">
       </div>
-      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file. Every page is turned into a picture, so text in the result can't be selected or searched. The same quality setting applies to every PDF in the list.</p>
+      <p class="hint-text" style="margin-top:8px;">Lower quality means a smaller file. Every page is turned into a picture, so text in the result can't be selected or searched.</p>
     </fieldset>
 
     <div class="actions">
@@ -61,7 +61,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
@@ -94,6 +94,7 @@
   let nextId = 1;
   let activeIndex = -1;
   let downloaded = false;
+  let busy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   qualitySlider.addEventListener('input', () => {
@@ -121,9 +122,10 @@
     try {
       const buf = await item.file.arrayBuffer();
       const bytes = new Uint8Array(buf);
-      const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
+      const doc = await Haven.openPdf(bytes.slice());
       item.bytes = bytes;
       item.pageCount = doc.numPages;
+      doc.destroy();
       renderFileList();
       if (activeIndex === -1 && files[0] && files[0].pageCount != null) selectFile(0);
     } catch (err) {
@@ -152,7 +154,12 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2 || files.some(f => f.pageCount == null);
+    downloadAllBtn.disabled = !canCompressAll();
+  }
+
+  // "Compress all" waits until every PDF in the list has loaded.
+  function canCompressAll(){
+    return !busy && files.length >= 2 && files.every(f => f.pageCount != null);
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -188,7 +195,7 @@
     pageCountOut.textContent = item.pageCount;
     originalSizeOut.textContent = Haven.formatBytes(item.size);
     qualityFieldset.disabled = false;
-    downloadBtn.disabled = false;
+    downloadBtn.disabled = busy;
     exportStatus.textContent = '';
     renderFileList();
   }
@@ -207,52 +214,51 @@
   // Used by both the single Download button and "Compress all" (sequentially,
   // one file fully finished before the next starts, since the pdf.js worker
   // is a shared resource).
+  // Pages are capped at 50 megapixels, the same limit Document Convert uses, because the
+  // browser can't encode a much bigger canvas.
+  const MAX_PAGE_PIXELS = 50e6;
+
   async function compressPdf(item, quality, onPageProgress){
     const { scale, jpegQuality } = qualityToParams(quality);
-    const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: item.bytes.slice() }).promise;
-    const pageCount = doc.numPages;
-    const out = await PDFLib.PDFDocument.create();
-    for (let i = 1; i <= pageCount; i++){
-      onPageProgress(i, pageCount);
-      const page = await doc.getPage(i);
-      const baseViewport = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale });
-      const canvas = document.createElement('canvas');
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport }).promise;
+    const doc = await Haven.openPdf(item.bytes.slice());
+    try {
+      const pageCount = doc.numPages;
+      const out = await PDFLib.PDFDocument.create();
+      for (let i = 1; i <= pageCount; i++){
+        onPageProgress(i, pageCount);
+        const page = await doc.getPage(i);
+        const canvas = document.createElement('canvas');
+        try {
+          const baseViewport = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: Math.min(scale, Math.sqrt(MAX_PAGE_PIXELS / (baseViewport.width * baseViewport.height))) });
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
 
-      const jpegBytes = await new Promise(resolve => {
-        canvas.toBlob(blob => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(new Uint8Array(reader.result));
-          reader.readAsArrayBuffer(blob);
-        }, 'image/jpeg', jpegQuality);
-      });
-
-      const embedded = await out.embedJpg(jpegBytes);
-      const outPage = out.addPage([baseViewport.width, baseViewport.height]);
-      outPage.drawImage(embedded, { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height });
+          const blob = await Haven.canvasToBlob(canvas, 'image/jpeg', jpegQuality);
+          if (!blob) throw new Error(`Couldn't encode page ${i}`);
+          const embedded = await out.embedJpg(new Uint8Array(await blob.arrayBuffer()));
+          const outPage = out.addPage([baseViewport.width, baseViewport.height]);
+          outPage.drawImage(embedded, { x: 0, y: 0, width: baseViewport.width, height: baseViewport.height });
+        } finally {
+          canvas.width = 0;
+          page.cleanup();
+        }
+      }
+      const outBytes = await out.save();
+      return { blob: new Blob([outBytes], { type: 'application/pdf' }), outBytes };
+    } finally {
+      doc.destroy();
     }
-    const outBytes = await out.save();
-    return { blob: new Blob([outBytes], { type: 'application/pdf' }), outBytes };
-  }
-
-  function triggerDownload(name, blob){
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    a.click();
-    URL.revokeObjectURL(url);
   }
 
   downloadBtn.addEventListener('click', async () => {
     const item = files[activeIndex];
-    if (!item || item.pageCount == null) return;
+    if (!item || item.pageCount == null || busy) return;
+    busy = true;
     downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
     const quality = parseInt(qualitySlider.value, 10);
@@ -261,25 +267,27 @@
         exportStatus.textContent = `Compressing page ${i} of ${n}…`;
       });
       if (outBytes.length >= item.size){
-        exportStatus.textContent = `This came out the same size or larger (${Haven.formatBytes(outBytes.length)}), so we kept your original. Mostly-text PDFs are often already small; try a lower quality.`;
+        exportStatus.textContent = `This came out the same size or larger (${Haven.formatBytes(outBytes.length)}), so nothing was downloaded. Try a lower quality.`;
         return;
       }
-      triggerDownload(Haven.baseName(item.name) + ' (compressed).pdf', blob);
+      Haven.downloadSequentially([{ name: Haven.baseName(item.name) + ' (compressed).pdf', blob }]);
       downloaded = true;
       const pct = Math.round((1 - outBytes.length / item.size) * 100);
       exportStatus.textContent = `Done. ${Haven.formatBytes(outBytes.length)}, ${pct}% smaller than the original.`;
     } catch (err) {
       console.error(err);
-      exportStatus.textContent = "Couldn't compress this PDF. Try again.";
+      exportStatus.textContent = "Couldn't compress this PDF. It may be damaged or use features this tool can't read.";
     } finally {
+      busy = false;
       downloadBtn.disabled = activeIndex === -1;
-      downloadAllBtn.disabled = files.length < 2;
+      downloadAllBtn.disabled = !canCompressAll();
     }
   });
 
   downloadAllBtn.addEventListener('click', async () => {
-    const ready = files.filter(f => f.pageCount != null);
-    if (ready.length < 2) return;
+    if (!canCompressAll()) return;
+    const ready = files.slice();
+    busy = true;
     downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'block';
@@ -287,33 +295,41 @@
     const results = [];
     let skipped = 0;
     let failed = 0;
-    for (let i = 0; i < ready.length; i++){
-      const item = ready[i];
-      try {
-        const { blob, outBytes } = await compressPdf(item, quality, (p, n) => {
-          batchStatus.textContent = `Compressing file ${i + 1} of ${ready.length} (page ${p} of ${n})…`;
-        });
-        if (outBytes.length >= item.size) { skipped++; continue; }
-        results.push({ name: Haven.baseName(item.name) + ' (compressed).pdf', blob });
-      } catch (err) {
-        console.error(`Couldn't compress ${item.name}:`, err);
-        failed++;
+    try {
+      for (let i = 0; i < ready.length; i++){
+        const item = ready[i];
+        try {
+          const { blob, outBytes } = await compressPdf(item, quality, (p, n) => {
+            batchStatus.textContent = `Compressing file ${i + 1} of ${ready.length} (page ${p} of ${n})…`;
+          });
+          if (outBytes.length >= item.size) { skipped++; continue; }
+          results.push({ name: Haven.baseName(item.name) + ' (compressed).pdf', blob });
+        } catch (err) {
+          console.error(`Couldn't compress ${item.name}:`, err);
+          failed++;
+        }
       }
+      const notes = [];
+      if (skipped === 1) notes.push('1 PDF was already as small as compression could make it, so it was skipped.');
+      else if (skipped) notes.push(`${skipped} PDFs were already as small as compression could make them, so they were skipped.`);
+      if (failed) notes.push(`${failed} PDF${failed === 1 ? '' : 's'} couldn't be compressed.`);
+      const noteText = notes.length ? ' ' + notes.join(' ') : '';
+      if (results.length){
+        batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + noteText;
+        await Haven.downloadSequentially(results);
+        batchStatus.textContent = 'Done.' + noteText;
+        downloaded = true;
+      } else {
+        batchStatus.textContent = 'Nothing to download.' + noteText;
+      }
+    } catch (err) {
+      console.error(err);
+      batchStatus.textContent = "Couldn't finish compressing. Try again.";
+    } finally {
+      busy = false;
+      downloadBtn.disabled = activeIndex === -1;
+      downloadAllBtn.disabled = !canCompressAll();
     }
-    const notes = [];
-    if (skipped) notes.push(`${skipped} kept as original, already small`);
-    if (failed) notes.push(`${failed} couldn't be compressed`);
-    const noteText = notes.length ? ` (${notes.join(', ')})` : '';
-    if (results.length){
-      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + noteText;
-      await Haven.downloadSequentially(results);
-      batchStatus.textContent = 'Done.' + noteText;
-      downloaded = true;
-    } else {
-      batchStatus.textContent = 'Nothing to download' + noteText + '.';
-    }
-    downloadBtn.disabled = activeIndex === -1;
-    downloadAllBtn.disabled = files.length < 2;
   });
   Haven.rememberSettings('document-compress');
 })();

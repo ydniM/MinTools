@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   /* minmax(0,1fr), not 1fr: a plain 1fr column can't shrink below its longest word, which
      pushed the grid wider than the toolbar and made it scroll sideways. */
@@ -58,6 +58,7 @@
   }
   .pdf-field:hover{background:rgba(32,180,255,0.2);}
   .pdf-field:focus{border-color:var(--sky-vivid);background:rgba(32,180,255,0.06);}
+  .pdf-field:focus-visible, .anno.text:focus-visible{outline:2px solid var(--accent);}
   .pdf-field:disabled{background:rgba(0,0,0,0.04);border-color:rgba(0,0,0,0.15);cursor:not-allowed;}
   textarea.pdf-field{padding:2px;line-height:1.15;}
   button.pdf-field{display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;}
@@ -233,7 +234,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-editor' });
@@ -981,8 +982,8 @@
   });
   sigClearBtn.addEventListener('click', () => { resetMaker(); updateSignatureUi(); });
 
-  // Crops a canvas to its inked pixels and returns a transparent PNG no wider than 800px,
-  // which keeps saved ones small in storage while staying sharp when printed.
+  // Crops a canvas to its inked pixels and returns a transparent PNG no bigger than 800 by
+  // 400px, which keeps saved ones small in storage while staying sharp when printed.
   function trimToSignature(canvas){
     const ctx = canvas.getContext('2d');
     const { width, height } = canvas;
@@ -1001,7 +1002,7 @@
     x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad);
     x1 = Math.min(width - 1, x1 + pad); y1 = Math.min(height - 1, y1 + pad);
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-    const k = Math.min(1, 800 / cw);
+    const k = Math.min(1, 800 / cw, 400 / ch);
     const out = document.createElement('canvas');
     out.width = Math.max(1, Math.round(cw * k)); out.height = Math.max(1, Math.round(ch * k));
     out.getContext('2d').drawImage(canvas, x0, y0, cw, ch, 0, 0, out.width, out.height);
@@ -1089,7 +1090,7 @@
       ctx.putImageData(id, 0, 0);
     }
     draft = trimToSignature(c);
-    if (!draft) alert('That image looks blank once the white background is cleared. Try unticking “Make a white background clear.”');
+    if (!draft) alert('That image looks blank once the white background is cleared. Try unchecking “Make a white background clear.”');
     updateSignatureUi();
   }
 
@@ -1114,7 +1115,7 @@
         let kind = a.fieldType === 'Tx' ? 'text' : a.fieldType === 'Ch' ? (a.combo ? 'dropdown' : 'list')
           : a.radioButton ? 'radio' : 'checkbox';
         let value = a.fieldValue;
-        // Check boxes keep the name of the ticked box, not just true or false, because a
+        // Check boxes keep the name of the checked box, not just true or false, because a
         // set like Yes / No / Maybe is often one field with a box for each answer.
         if (kind === 'checkbox' || kind === 'radio') value = (value && value !== 'Off') ? String(value) : null;
         if (kind === 'list' && !Array.isArray(value)) value = value ? [value] : [];
@@ -1162,7 +1163,7 @@
         el.innerHTML = f.kind === 'radio' && !a.checkBox ? DOT_SVG : CHECK_SVG;
         el.addEventListener('click', () => {
           const mine = el.dataset.export;
-          // A check box unticks when clicked again. A radio button stays on.
+          // A check box unchecks when clicked again. A radio button stays on.
           if (f.kind === 'checkbox') setFieldValue(a.fieldName, f.value === mine ? null : mine);
           else setFieldValue(a.fieldName, mine);
         });
@@ -1220,10 +1221,13 @@
     const p = pages[i];
     if (!p || p.renderedScale === p.scale || p.pending) return;
     p.pending = true;
+    const doc = pdfDoc;
     renderQueue = renderQueue.then(async () => {
       const scale = p.scale;
       try {
-        const page = await pdfDoc.getPage(i + 1);
+        // Pages flipped away from while waiting, or from a PDF since replaced, are skipped.
+        if (doc !== pdfDoc || !isNearView(i)) return;
+        const page = await doc.getPage(i + 1);
         const dpr = window.devicePixelRatio || 1;
         const vp = page.getViewport({ scale: scale * dpr });
         const c = document.createElement('canvas');
@@ -1231,15 +1235,29 @@
         // Fillable fields are drawn as real inputs on top, so the page render skips them.
         await page.render({ canvasContext: c.getContext('2d'), viewport: vp,
           annotationMode: pdfjsLib.AnnotationMode.ENABLE_FORMS }).promise;
+        if (doc !== pdfDoc) return;
         if (p.canvas) p.canvas.replaceWith(c); else p.el.insertBefore(c, p.layer);
         p.canvas = c;
         p.renderedScale = scale;
+        releaseFarCanvases();
       } catch (err) {
-        console.error(err);
+        if (doc === pdfDoc) console.error(err);
       } finally {
         p.pending = false;
-        if (p.renderedScale !== p.scale && isNearView(i)) queueRender(i);
+        if (doc === pdfDoc && p.renderedScale !== p.scale && isNearView(i)) queueRender(i);
       }
+    });
+  }
+  // A rendered page is about 16 MB at 2x pixel density, so pages more than two away from
+  // the shown one let go of theirs and render again when visited. Added objects and
+  // fields live in the page's own layer, so they stay.
+  function releaseFarCanvases(){
+    pages.forEach((p, j) => {
+      if (!p.canvas || Math.abs(j - currentPage) <= 2) return;
+      p.canvas.width = 0; p.canvas.height = 0;
+      p.canvas.remove();
+      p.canvas = null;
+      p.renderedScale = 0;
     });
   }
   // The shown page, plus the ones on either side so flipping to them is instant.
@@ -1258,6 +1276,7 @@
     // A page that was hidden had no size to measure its text boxes by.
     objects.filter(o => o.page === i && o.type === 'text').forEach(measureText);
     [i, i + 1, i - 1].forEach(j => { if (pages[j]) queueRender(j); });
+    releaseFarCanvases();
   }
   prevPageBtn.addEventListener('click', () => showPage(currentPage - 1));
   nextPageBtn.addEventListener('click', () => showPage(currentPage + 1));
@@ -1308,8 +1327,10 @@
     fileInput.click();
   });
 
+  let loadToken = 0;
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
+    const token = ++loadToken;
     fileSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
@@ -1318,11 +1339,20 @@
       // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
       // out unreadable. Stop before any work goes into it.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
+      if (token !== loadToken) return;
       if (probe.isEncrypted){
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be edited here.`;
         return;
       }
-      const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
+      const doc = await Haven.openPdf(bytes.slice());
+      if (token !== loadToken){ doc.destroy(); return; }
+      // The two libraries can count a damaged file's pages differently, and then added
+      // objects would be saved onto the wrong pages.
+      if (doc.numPages !== probe.getPageCount()){
+        doc.destroy();
+        fileSummary.textContent = `${file.name} looks damaged, so it can’t be edited here.`;
+        return;
+      }
 
       if (pdfDoc) pdfDoc.destroy();
       pdfDoc = doc;
@@ -1342,6 +1372,7 @@
 
       for (let i = 0; i < doc.numPages; i++){
         const page = await doc.getPage(i + 1);
+        if (token !== loadToken) return;
         const vp1 = page.getViewport({ scale: 1 });
         const el = document.createElement('div');
         el.className = 'pdf-page';
@@ -1355,12 +1386,13 @@
         pages.push(p);
         layer.addEventListener('pointerdown', e => onLayerPointerDown(e, i));
         await readFields(p, page, i);
+        if (token !== loadToken) return;
       }
       layoutPages();
       showPage(0);
 
       const n = doc.numPages;
-      fileSummary.textContent = `${file.name} — ${n} page${n === 1 ? '' : 's'}`;
+      fileSummary.textContent = `${file.name} · ${n} page${n === 1 ? '' : 's'}`;
       formField.style.display = fieldCount ? 'block' : 'none';
       formSummary.textContent = fieldCount
         ? `This PDF has ${fieldCount} fillable field${fieldCount === 1 ? '' : 's'}. Click one to fill it in.`
@@ -1374,6 +1406,7 @@
       if (fieldCount) toolHint.textContent = 'Click a blue field to fill it in, or pick a tool to add text, marks, or a signature.';
       updateEditButtons();
     } catch (err) {
+      if (token !== loadToken) return;
       console.error(err);
       fileSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
     }
@@ -1590,12 +1623,7 @@
       // Field looks were already redrawn above, one at a time, so one bad field can't stop the save.
       const outBytes = await doc.save({ updateFieldAppearances: false });
       const blob = new Blob([outBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = Haven.baseName(originalName) + ' (edited).pdf';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await Haven.downloadSequentially([{ name: Haven.baseName(originalName) + ' (edited).pdf', blob }]);
       dirty = false;
 
       const notes = [];
@@ -1607,7 +1635,10 @@
       exportStatus.textContent = notes.length ? 'Done, with a note: ' + notes.join(' ') : 'Done.';
     } catch (err) {
       console.error(err);
-      exportStatus.textContent = "Couldn't save this PDF. If it's password-protected, remove the password and try again.";
+      const encrypted = err && (err.name === 'EncryptedPDFError' || /encrypt/i.test(err.message || ''));
+      exportStatus.textContent = encrypted
+        ? "Couldn't save this PDF. If it's password-protected, remove the password and try again."
+        : "Couldn't save this PDF. It may be damaged or use features this tool can't read.";
     } finally {
       updateEditButtons();
     }

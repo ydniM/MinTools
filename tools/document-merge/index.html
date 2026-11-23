@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -43,14 +43,14 @@
     <div class="result-panel" id="resultPanel">
       <div class="stat-row"><span>Files</span><span class="stat-value" id="fileCountOut">—</span></div>
       <div class="stat-row"><span>Total pages</span><span class="stat-value" id="pageCountOut">—</span></div>
-      <div class="stat-row"><span>Combined size</span><span class="stat-value good" id="fileSizeOut">—</span></div>
+      <div class="stat-row"><span id="fileSizeLabel">Total of the files</span><span class="stat-value good" id="fileSizeOut">—</span></div>
     </div>
   </section>
 </main>
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-merge' });
@@ -71,10 +71,12 @@
   const fileCountOut = document.getElementById('fileCountOut');
   const pageCountOut = document.getElementById('pageCountOut');
   const fileSizeOut = document.getElementById('fileSizeOut');
+  const fileSizeLabel = document.getElementById('fileSizeLabel');
 
   let files = []; // { id, name, size, bytes, pageCount }
   let nextId = 1;
   let downloaded = false;
+  let mergedSize = null; // size of the last merged file, until the list changes
 
   Haven.warnBeforeUnload(() => files.length >= 2 && !downloaded);
 
@@ -90,10 +92,12 @@
     if (files.length){
       fileCountOut.textContent = ready.length;
       pageCountOut.textContent = loading ? '—' : ready.reduce((s, f) => s + f.pageCount, 0);
-      fileSizeOut.textContent = Haven.formatBytes(ready.reduce((s, f) => s + f.size, 0));
+      fileSizeLabel.textContent = mergedSize != null ? 'Merged file' : 'Total of the files';
+      fileSizeOut.textContent = Haven.formatBytes(mergedSize != null ? mergedSize : ready.reduce((s, f) => s + f.size, 0));
     } else {
       fileCountOut.textContent = '—';
       pageCountOut.textContent = '—';
+      fileSizeLabel.textContent = 'Total of the files';
       fileSizeOut.textContent = '—';
     }
   }
@@ -129,6 +133,7 @@
       [files[idx + 1], files[idx]] = [files[idx], files[idx + 1]];
     }
     downloaded = false;
+    mergedSize = null;
     renderFileList();
   });
 
@@ -142,6 +147,7 @@
     dropzone.style.display = 'none';
     const batch = picked.map(file => ({ id: nextId++, name: file.name, size: file.size, bytes: null, pageCount: null }));
     files.push(...batch);
+    mergedSize = null;
     renderFileList();
     batch.forEach((item, i) => {
       picked[i].arrayBuffer()
@@ -165,94 +171,12 @@
   clearAllBtn.addEventListener('click', () => {
     if (!confirm(`Remove all ${files.length} file${files.length === 1 ? '' : 's'} from this list?`)) return;
     files = [];
+    mergedSize = null;
     renderFileList();
     dropzone.style.display = 'flex';
   });
 
   // ---------- merge + export ----------
-  // pdf-lib's copyPages brings each page's form widgets along but not the document's
-  // form (/AcroForm), so fillable fields stopped being fillable. This copies the pages
-  // with one shared copier, then lists the copied fields in the output's form, so each
-  // field is the same object its widgets point at.
-  function copyPagesWithForm(out, src, indices){
-    const { PDFName, PDFDict, PDFArray, PDFRef, PDFPage, PDFObjectCopier } = PDFLib;
-    const N = PDFName.of;
-    const copier = PDFObjectCopier.for(src.context, out.context);
-    const srcPages = src.getPages();
-    const pages = indices.map(i => {
-      const node = copier.copy(srcPages[i].node);
-      return PDFPage.of(node, out.context.register(node), out);
-    });
-    const srcForm = src.catalog.lookupMaybe(N('AcroForm'), PDFDict);
-    if (!srcForm) return pages;
-
-    const roots = new Set();
-    pages.forEach(p => {
-      const annots = p.node.lookupMaybe(N('Annots'), PDFArray);
-      if (!annots) return;
-      for (let k = 0; k < annots.size(); k++){
-        let ref = annots.get(k);
-        let dict = out.context.lookup(ref);
-        if (!(ref instanceof PDFRef) || !(dict instanceof PDFDict)) continue;
-        if (dict.get(N('Subtype')) !== N('Widget')) continue;
-        // A widget can be a kid of a field (radio buttons are), so climb to the top field.
-        while (dict.get(N('Parent')) instanceof PDFRef){
-          ref = dict.get(N('Parent'));
-          dict = out.context.lookup(ref);
-        }
-        roots.add(ref);
-      }
-    });
-    if (!roots.size) return pages;
-
-    let outForm = out.catalog.lookupMaybe(N('AcroForm'), PDFDict);
-    if (!outForm){
-      outForm = out.context.obj({ Fields: [] });
-      out.catalog.set(N('AcroForm'), out.context.register(outForm));
-      // The default font and look that fields without their own settings fall back on.
-      ['DA', 'Q', 'NeedAppearances'].forEach(key => {
-        const v = srcForm.get(N(key));
-        if (v !== undefined) outForm.set(N(key), copier.copy(v));
-      });
-    }
-    // Font resources are merged by name, so fields from every file can find their fonts.
-    const srcDR = srcForm.lookupMaybe(N('DR'), PDFDict);
-    if (srcDR){
-      let outDR = outForm.lookupMaybe(N('DR'), PDFDict);
-      if (!outDR){ outDR = out.context.obj({}); outForm.set(N('DR'), outDR); }
-      srcDR.entries().forEach(([key, value]) => {
-        const srcSub = srcDR.lookup(key);
-        const outSub = outDR.lookupMaybe(key, PDFDict);
-        if (srcSub instanceof PDFDict && outSub){
-          srcSub.entries().forEach(([name, v]) => { if (!outSub.has(name)) outSub.set(name, copier.copy(v)); });
-        } else if (!outDR.has(key)){
-          outDR.set(key, copier.copy(value));
-        }
-      });
-    }
-    // Two fields with the same name count as one field in every PDF app, so merging the
-    // same form twice would hide the second copy's answers. Repeats get " (2)" and so on.
-    const fieldList = outForm.lookup(N('Fields'), PDFArray);
-    const taken = new Set();
-    for (let k = 0; k < fieldList.size(); k++){
-      const t = out.context.lookup(fieldList.get(k)).get(N('T'));
-      if (t && t.decodeText) taken.add(t.decodeText());
-    }
-    roots.forEach(ref => {
-      const dict = out.context.lookup(ref);
-      const t = dict.get(N('T'));
-      if (t && t.decodeText){
-        const name = t.decodeText();
-        let unique = name;
-        for (let n = 2; taken.has(unique); n++) unique = `${name} (${n})`;
-        if (unique !== name) dict.set(N('T'), PDFLib.PDFHexString.fromText(unique));
-        taken.add(unique);
-      }
-      fieldList.push(ref);
-    });
-    return pages;
-  }
-
   downloadBtn.addEventListener('click', async () => {
     const ready = files.filter(f => f.bytes && f.pageCount != null);
     if (ready.length < 2) return;
@@ -261,16 +185,12 @@
       const merged = await PDFLib.PDFDocument.create();
       for (const f of ready) {
         const src = await PDFLib.PDFDocument.load(f.bytes, { ignoreEncryption: true });
-        copyPagesWithForm(merged, src, src.getPageIndices()).forEach(p => merged.addPage(p));
+        Haven.copyPagesWithForm(merged, src, src.getPageIndices()).forEach(p => merged.addPage(p));
       }
       const outBytes = await merged.save();
       const blob = new Blob([outBytes], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'merged.pdf';
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: 'merged.pdf', blob }]);
+      mergedSize = blob.size;
       downloaded = true;
     } catch (err) {
       console.error(err);
