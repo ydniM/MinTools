@@ -91,14 +91,32 @@ with MediaRecorder; real time, optional bitrates; it seeks before capturing the 
 audio, because a just-loaded video swaps its audio track while seeking, which once made
 batch exports silent and cut short; it draws per source frame with
 `requestVideoFrameCallback` so 60 fps stays 60, and defaults to about 4 bits per pixel per
-second because Chrome's own default was 1 to 2 Mbps), `pickVideoMimeType` (asks for H.264
+second because Chrome's own default was 1 to 2 Mbps; its audio always goes through Web Audio,
+which brought it back in line with the picture: passed straight through it ran 36 to 75 ms
+early, measured with a flash-and-beep clip; `gain` option for Volume; WebM output gets its
+duration header patched from wall-clock time), `fixWebmDuration`, `finiteDuration` (works
+out the length of a Chrome-made WebM that reports Infinity; returns Infinity if it can't),
+`seekTo`, `pickVideoMimeType` (asks for H.264
 by name: a bare `video/mp4` got VP9 and Opus in an .mp4), `MP4_TYPES`,
 `defaultRecorderBitrates`, `encodeMp3` (lamejs, yields with progress, optional ID3 tag in
-front), `rememberSettings(toolId)` (saves controls marked `data-remember` to localStorage
+front; downmixes 5.1 and resamples above 48 kHz first), `MP3_BITRATES`, `isLosslessAudio`,
+`readId3Tag`, `sourceKbps` (cover art left out), `nearestBitrate`, `keepImageFormat`,
+`canvasToBlob`, `saveCanvasKeepingFormat` (image output follows the input's format),
+`openPdf` (pdf.js with eval off: CVE-2024-4367), `copyPagesWithForm` (Document Merge and
+Organize: keeps fillable fields; links to pages that weren't copied are dropped so they
+don't drag hidden page copies along), `rememberSettings(toolId)` (saves controls marked `data-remember` to localStorage
 and restores them by replaying input/change or a click; adds a "Reset to default settings"
 button; don't mark controls whose default is worked out from the input, like auto output
 format), `encodeWav`,
 `formatBytes`, `formatClipTime`, `formatDuration`, `baseName`.
+`wireVideoControls` returns `setEnabled`: every export locks the play button and scrubber,
+the file list (`inert`) and the settings while it runs, because pausing cut the recording
+short and picking another file swapped the source mid-recording.
+
+shell.js also mirrors `.active` into `aria-pressed` (`.mode-btn`, `.position-grid .btn`) and
+`aria-current` (`.file-row`), makes `.file-row.selectable` reachable with Tab and Enter, and
+copies a slider's label `<span>` into `aria-valuetext`. So give every `.field` label a `for`,
+and keep the shown value in a `<span>` inside it.
 
 Only genuinely shared plumbing goes in shell.js/shell.css. A tool's own algorithm and
 one-off CSS stay in that tool's file. Promote something to shared once a second tool needs
@@ -145,7 +163,8 @@ the identical thing, not before.
   frame, waveform, or file details). A blank preview reads as broken. The preview area
   top-aligns its items so long toolbars don't push content below the fold, and packs rows to
   the top only once the dropzone is hidden (`:has(> .dropzone[style*="none"])`), so the empty
-  dropzone still stretches to fill the whole panel. Any layout change to `.preview-area`
+  dropzone still stretches to fill the whole panel. On tools with a tall toolbar the dropzone is taller than the window, so
+  its text uses sticky bottom insets to stay near the middle of the window. Any layout change to `.preview-area`
   must be checked in both states: empty (dropzone fills the panel) and loaded. Any other box
   in `.preview-area` must be `display:none` while it's empty, or it takes a share of the
   panel's height and leaves a gap under the dropzone.
@@ -191,6 +210,10 @@ the identical thing, not before.
 ## Known limits
 
 - Video tools that re-render (`recordCanvasFromVideo`) take about as long as the clip.
+- pdf.js stays on 3.11.174: 4.x ships only as ES modules, which don't load from file://.
+  Its eval is off (`openPdf`). Under file:// its worker runs on the page itself.
+- Image Redact's strength and brush scale with the image (factor shorter side / 1000), so
+  maximum strength hides 60 px text on a 4000 px photo. Blur uses the canvas blur filter.
 - Audio Speed and Video Speed keep pitch by default ("Keep the original pitch"). Audio
   Speed's is a plain-JS WSOLA time stretch; its speed change resamples through a 32-bit
   float WAV decoded by the browser (filtered), because playbackRate aliased. Preview and
