@@ -10,24 +10,12 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   #sourceVideo{display:none;}
   #previewCanvas{display:none;}
   #previewCanvas.active{display:block;max-width:100%;border:var(--border-default);border-radius:var(--radius);}
-  #subtitleText{
-    width:100%;
-    min-height:120px;
-    resize:vertical;
-    font-family:var(--font-mono);
-    font-size:var(--font-size-small);
-    line-height:var(--line-height);
-    color:var(--text-color);
-    background:var(--panel-bg-solid);
-    border:var(--border-default);
-    border-radius:var(--radius);
-    padding:10px 12px;
-  }
+  #subtitleText{min-height:120px;}
 </style>
 </head>
 <body>
@@ -42,7 +30,7 @@
       <legend>Subtitles</legend>
       <div class="field">
         <label for="subtitleText">One line per caption, in order</label>
-        <textarea id="subtitleText" placeholder="First caption&#10;Second caption&#10;Third caption"></textarea>
+        <textarea id="subtitleText" class="text-area" placeholder="First caption&#10;Second caption&#10;Third caption"></textarea>
       </div>
       <p class="hint-text" style="margin-top:8px;">Captions are spaced evenly across the video’s length, in the order you type them.</p>
     </fieldset>
@@ -54,11 +42,11 @@
         <button class="mode-btn active" data-pos="bottom">Bottom</button>
       </div>
       <div class="field" style="margin-top:10px;">
-        <label>Text size <span id="fontSizeOut">28px</span></label>
+        <label for="fontSizeSlider">Text size <span id="fontSizeOut">28px</span></label>
         <input type="range" id="fontSizeSlider" data-remember="text-size" min="14" max="64" step="1" value="28">
       </div>
       <div class="field" style="margin-top:10px;">
-        <label>Text color</label>
+        <label for="textColorInput">Text color</label>
         <input type="color" id="textColorInput" data-remember="text-color" value="#FFFFFF">
       </div>
     </fieldset>
@@ -91,7 +79,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-subtitles' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-subtitles' });
@@ -123,6 +111,7 @@
   let videoUrl = null;
   let position = 'bottom';
   let exporting = false;
+  let duration = 0;
 
   function getLines(){
     return subtitleText.value.split('\n').map(l => l.trim()).filter(Boolean);
@@ -137,32 +126,64 @@
 
   const fontMono = getComputedStyle(document.documentElement).getPropertyValue('--font-mono').trim();
 
-  function drawSubtitleFrame(video, canvas, ctx){
+  // Export takes one snapshot of these, so editing during an export can't change it.
+  function readSettings(){
+    return {
+      lines: getLines(),
+      position,
+      fontSize: parseInt(fontSizeSlider.value, 10),
+      color: textColorInput.value
+    };
+  }
+
+  // Breaks a caption on spaces so each line fits maxWidth. A single word wider than
+  // that stays on its own line.
+  function wrapCaption(ctx, text, maxWidth){
+    const out = [];
+    let current = '';
+    for (const word of text.split(/\s+/)){
+      const test = current ? current + ' ' + word : word;
+      if (current && ctx.measureText(test).width > maxWidth){
+        out.push(current);
+        current = word;
+      } else {
+        current = test;
+      }
+    }
+    if (current) out.push(current);
+    return out;
+  }
+
+  function drawSubtitleFrame(video, canvas, ctx, settings = readSettings()){
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const lines = getLines();
-    const line = lineForTime(video.currentTime, video.duration, lines);
+    const line = lineForTime(video.currentTime, duration, settings.lines);
     if (!line) return;
 
-    // previewCanvas and renderCanvas are both sized to the video's native
-    // resolution (not its scaled-down CSS display size), so the slider's
-    // value can be used directly as a canvas-pixel font size in both.
-    // It'll look visually smaller on the CSS-scaled preview, same as the
-    // video content itself does, keeping their proportions consistent.
-    const fontSize = parseInt(fontSizeSlider.value, 10);
+    // Both canvases are the video's native size, so preview and export match. The
+    // slider's size is for a 1080p frame and scales with the frame's height.
+    const fontSize = settings.fontSize * canvas.height / 1080;
     ctx.save();
     ctx.font = `600 ${fontSize}px ${fontMono}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const x = canvas.width / 2;
     const margin = fontSize * 0.8;
-    const y = position === 'top' ? fontSize + margin : canvas.height - margin;
+    const rows = wrapCaption(ctx, line, canvas.width * 0.9);
+    const lineHeight = fontSize * 1.2;
+    // Stacked upward from the bottom position, downward from the top position.
+    const firstY = settings.position === 'top'
+      ? fontSize + margin
+      : canvas.height - margin - (rows.length - 1) * lineHeight;
 
     ctx.lineWidth = fontSize * 0.15;
     ctx.strokeStyle = 'rgba(0,0,0,0.85)';
     ctx.lineJoin = 'round';
-    ctx.strokeText(line, x, y);
-    ctx.fillStyle = textColorInput.value;
-    ctx.fillText(line, x, y);
+    ctx.fillStyle = settings.color;
+    rows.forEach((row, i) => {
+      const y = firstY + i * lineHeight;
+      ctx.strokeText(row, x, y);
+      ctx.fillText(row, x, y);
+    });
     ctx.restore();
   }
 
@@ -179,7 +200,7 @@
   textColorInput.addEventListener('input', () => { if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const playback = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
     timeLabel: document.getElementById('videoTime'),
@@ -188,7 +209,7 @@
     onFrame: () => { if (!exporting && hasVideo) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); }
   });
 
-  subtitleText.addEventListener('input', () => { if (hasVideo) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
+  subtitleText.addEventListener('input', () => { if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
 
   // ---------- file loading ----------
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
@@ -200,7 +221,8 @@
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
 
-    sourceVideo.onloadedmetadata = () => {
+    sourceVideo.onloadedmetadata = async () => {
+      duration = await Haven.finiteDuration(sourceVideo);
       hasVideo = true;
       previewCanvas.width = sourceVideo.videoWidth;
       previewCanvas.height = sourceVideo.videoHeight;
@@ -246,24 +268,24 @@
     exportBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
     exporting = true;
-    exportStatus.textContent = 'Rendering… this takes about as long as the clip.';
+    // Pausing or scrubbing would cut the recording short, so playback and settings lock.
+    playback.setEnabled(false);
+    subtitleFieldset.disabled = true;
+    styleFieldset.disabled = true;
+    exportStatus.textContent = 'Rendering… This takes about as long as the clip.';
 
     try {
       renderCanvas.width = sourceVideo.videoWidth;
       renderCanvas.height = sourceVideo.videoHeight;
 
+      const settings = readSettings();
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
         startTime: 0,
-        endTime: sourceVideo.duration,
-        drawFrame: (video, canvas, ctx) => drawSubtitleFrame(video, canvas, ctx)
+        endTime: duration || undefined,
+        drawFrame: (video, canvas, ctx) => drawSubtitleFrame(video, canvas, ctx, settings)
       });
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (subtitled).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: originalName + ' (subtitled).' + ext, blob }]);
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
@@ -272,6 +294,9 @@
       exporting = false;
       exportBtn.disabled = false;
       chooseAnotherBtn.disabled = false;
+      playback.setEnabled(true);
+      subtitleFieldset.disabled = false;
+      styleFieldset.disabled = false;
     }
   });
 

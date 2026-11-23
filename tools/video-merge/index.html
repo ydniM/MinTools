@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -24,7 +24,7 @@
       <h2>Clips <span id="clipCount">(0)</span></h2>
       <ul class="file-list" id="fileList"></ul>
       <div class="actions" style="margin-top:10px;">
-        <button class="btn" id="addMoreBtn">+ Add video</button>
+        <button class="btn" id="addMoreBtn">+ Add videos</button>
         <button class="btn" id="clearAllBtn" disabled>Clear all</button>
       </div>
     </div>
@@ -37,7 +37,7 @@
         <button class="mode-btn active" data-format="webm">WebM</button>
         <button class="mode-btn" data-format="mp4">MP4</button>
       </div>
-      <p class="hint-text" style="margin-top:8px;">WebM works in every browser. MP4 support for merged video varies: if this browser can’t produce a valid MP4, it falls back to WebM automatically.</p>
+      <p class="hint-text" style="margin-top:8px;">If the MP4 comes out broken, it’s saved as WebM instead.</p>
     </fieldset>
 
     <div class="actions">
@@ -47,7 +47,7 @@
   </section>
 
   <section class="preview-area">
-    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop video files here, or press Enter to choose files">
+    <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop videos here, or press Enter to choose files">
       <div class="drop-title">Drop your videos here</div>
       <div class="hint">Or click to choose files.</div>
       <input type="file" id="fileInput" accept="video/*" multiple>
@@ -67,7 +67,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
@@ -95,6 +95,9 @@
   let nextId = 1;
   let audioCtx = null;
   let downloaded = false;
+  // True while a merge runs: the list and its buttons are locked, because removing a
+  // clip revokes its URL mid-render and reordering would re-enable Merge.
+  let busy = false;
 
   // Warns before leaving the page with clips loaded (and reordered/added
   // to, potentially) that haven't been merged & downloaded yet.
@@ -111,11 +114,8 @@
   });
 
   // ---------- clip preview ----------
-  // The big preview area used to sit empty once files were added (the
-  // dropzone hides, and the export canvas/video stay invisible until
-  // export actually runs): this lets you click a clip to play it back,
-  // reusing the same custom playback bar every other video tool uses,
-  // instead of leaving that whole area blank.
+  // Clicking a clip plays it here, so the preview area isn't blank once the
+  // dropzone hides (the export canvas only shows during a merge).
   Haven.wireVideoControls(previewVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
@@ -153,8 +153,9 @@
 
   function updateSummary(){
     clipCount.textContent = '(' + clips.length + ')';
-    clearAllBtn.disabled = clips.length === 0;
-    exportBtn.disabled = clips.length < 2 || clips.some(c => c.duration === undefined);
+    addMoreBtn.disabled = busy;
+    clearAllBtn.disabled = busy || clips.length === 0;
+    exportBtn.disabled = busy || clips.length < 2 || clips.some(c => c.duration === undefined);
     if (clips.length){
       totalDuration.style.display = 'block';
       const total = clips.reduce((s, c) => s + (c.duration || 0), 0);
@@ -172,9 +173,9 @@
           <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.duration !== undefined ? formatTime(item.duration) : 'loading…'}</span></span>
         </div>
         <div style="display:flex;gap:4px;flex-shrink:0;">
-          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
-          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${busy || idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${busy || idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
+          <button class="thumb-btn" data-act="remove" data-id="${item.id}" ${busy ? 'disabled' : ''} title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </div>
       </li>
     `).join('');
@@ -182,6 +183,7 @@
   }
 
   fileList.addEventListener('click', e => {
+    if (busy) return;
     const btn = e.target.closest('.thumb-btn');
     if (!btn){
       const row = e.target.closest('.file-row');
@@ -228,15 +230,18 @@
       probe.preload = 'metadata';
       probe.muted = true;
       probe.src = item.url;
-      probe.onloadedmetadata = () => {
-        item.duration = probe.duration;
+      probe.onloadedmetadata = async () => {
+        // finiteDuration seeks, so the thumbnail's seeked handler goes on only after it.
+        const duration = await Haven.finiteDuration(probe);
         item.width = probe.videoWidth;
         item.height = probe.videoHeight;
+        probe.onseeked = makeThumbnail;
+        item.duration = duration;
         // A frame a little past 0 (rather than the very first frame, which
         // is sometimes black/blank) makes a more representative thumbnail.
-        probe.currentTime = Math.min(0.1, probe.duration / 2);
+        probe.currentTime = Math.min(0.1, duration / 2);
       };
-      probe.onseeked = () => {
+      function makeThumbnail(){
         const size = 56; // 2x the .thumb display size, for HiDPI clarity
         const tcanvas = document.createElement('canvas');
         tcanvas.width = size; tcanvas.height = size;
@@ -245,8 +250,13 @@
         const w = probe.videoWidth * scale, h = probe.videoHeight * scale;
         tctx.drawImage(probe, (size - w) / 2, (size - h) / 2, w, h);
         item.thumbnail = tcanvas.toDataURL('image/jpeg', 0.7);
+        // Let the probe go, so it doesn't keep the decoded clip in memory.
+        probe.onseeked = null;
+        probe.onerror = null;
+        probe.removeAttribute('src');
+        probe.load();
         renderFileList();
-      };
+      }
       probe.onerror = () => {
         console.error(`Couldn't read video: ${item.name}`);
         clips = clips.filter(c => c.id !== item.id);
@@ -291,15 +301,20 @@
     const ctx = ensureAudioCtx();
     const destination = ctx.createMediaStreamDestination();
     const outStream = new MediaStream();
-    // Up to 60 fps so 60 fps recordings keep their motion. The draw loop follows the
-    // screen, so a cap is still needed on high refresh monitors.
-    previewCanvas.captureStream(60).getVideoTracks().forEach(t => outStream.addTrack(t));
+    // With requestVideoFrameCallback the canvas is drawn once per source frame and the
+    // stream takes frames as they're drawn, so 30 fps clips aren't padded with repeats.
+    // The 60 fps cap is only for browsers without it, where drawing follows the screen.
+    const perFrame = 'requestVideoFrameCallback' in sourceVideo;
+    const next = perFrame ? cb => sourceVideo.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
+    const videoTracks = (perFrame ? previewCanvas.captureStream() : previewCanvas.captureStream(60)).getVideoTracks();
+    videoTracks.forEach(t => outStream.addTrack(t));
     destination.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
 
     const recorder = new MediaRecorder(outStream, { mimeType, ...Haven.defaultRecorderBitrates(previewCanvas) });
     const chunks = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    const stopped = new Promise(res => recorder.onstop = res);
+    let startedAt = 0, stoppedAt = 0;
+    const stopped = new Promise(res => recorder.onstop = () => { stoppedAt = performance.now(); res(); });
 
     // A silent source stays connected for the whole recording. With nothing playing
     // (between clips, or through a clip with no audio) the recorded audio otherwise
@@ -309,66 +324,88 @@
     silence.connect(destination);
     silence.start();
 
-    recorder.start();
+    try {
+      recorder.start();
+      startedAt = performance.now();
 
-    for (let i = 0; i < clips.length; i++){
-      const clip = clips[i];
-      sourceVideo.src = clip.url;
-      await new Promise(res => { sourceVideo.onloadedmetadata = res; });
-      sourceVideo.currentTime = 0;
-      await new Promise(res => { sourceVideo.onseeked = res; });
-      await sourceVideo.play();
+      for (let i = 0; i < clips.length; i++){
+        const clip = clips[i];
+        sourceVideo.src = clip.url;
+        await new Promise((res, rej) => {
+          sourceVideo.onloadedmetadata = res;
+          sourceVideo.onerror = () => {
+            const err = new Error(`Couldn't load ${clip.name}`);
+            err.userMessage = `Couldn't read ${clip.name}, so the merge stopped. Try a different file.`;
+            rej(err);
+          };
+        });
+        sourceVideo.onerror = null;
+        await Haven.seekTo(sourceVideo, 0);
+        await sourceVideo.play();
 
-      // Each clip's audio starts on the first frame drawn, from the video's own
-      // position at that moment. Scheduling every clip up front at the summed
-      // durations ignored the time spent loading each clip, so the audio ran
-      // further ahead of the picture with every clip.
-      let source = null;
-      function startAudio(){
-        if (!schedule[i] || source) return;
-        source = ctx.createBufferSource();
-        source.buffer = schedule[i];
-        source.connect(destination);
-        source.start(0, Math.min(sourceVideo.currentTime, schedule[i].duration));
-      }
-
-      // Clips of a different shape are fitted inside the frame with black bars,
-      // not stretched to fill it.
-      const fit = Math.min(outW / clip.width, outH / clip.height);
-      const drawW = clip.width * fit, drawH = clip.height * fit;
-      const drawX = (outW - drawW) / 2, drawY = (outH - drawH) / 2;
-      pctx.fillStyle = '#000';
-
-      await new Promise(resolveClip => {
-        // Bounded by clip.duration (the same value already shown to the
-        // user in the file list), not just .paused/.ended: some WebM
-        // files (confirmed with MediaRecorder-produced test clips, likely
-        // also true of some screen-recorded uploads) never naturally fire
-        // .ended at the right time even though they decode and seek fine,
-        // which let this clip run for several extra seconds before ever
-        // advancing to the next one. clip.duration came from a clean
-        // metadata probe and is reliable even when live playback signals
-        // aren't.
-        function tick(){
-          if (sourceVideo.paused || sourceVideo.ended || sourceVideo.currentTime >= clip.duration){
-            resolveClip();
-            return;
-          }
-          pctx.fillRect(0, 0, outW, outH);
-          pctx.drawImage(sourceVideo, drawX, drawY, drawW, drawH);
-          startAudio();
-          requestAnimationFrame(tick);
+        // Each clip's audio starts on the first frame drawn, from the video's own
+        // position at that moment. Scheduling every clip up front at the summed
+        // durations ignored the time spent loading each clip, so the audio ran
+        // further ahead of the picture with every clip.
+        let source = null;
+        function startAudio(){
+          if (!schedule[i] || source) return;
+          source = ctx.createBufferSource();
+          source.buffer = schedule[i];
+          source.connect(destination);
+          source.start(0, Math.min(sourceVideo.currentTime, schedule[i].duration));
         }
-        requestAnimationFrame(tick);
-      });
-      if (source) source.stop();
-    }
-    sourceVideo.pause();
 
-    recorder.stop();
-    await stopped;
-    silence.stop();
-    return new Blob(chunks, { type: mimeType });
+        // Clips of a different shape are fitted inside the frame with black bars,
+        // not stretched to fill it.
+        const fit = Math.min(outW / clip.width, outH / clip.height);
+        const drawW = clip.width * fit, drawH = clip.height * fit;
+        const drawX = (outW - drawW) / 2, drawY = (outH - drawH) / 2;
+        pctx.fillStyle = '#000';
+
+        // Bounded by clip.duration as well as .ended: some WebM files never fire
+        // .ended at the right time, which let a clip run several seconds too long.
+        const limit = clip.duration > 0 ? clip.duration : Infinity;
+        await new Promise(resolveClip => {
+          let done = false;
+          function finish(){
+            if (done) return;
+            done = true;
+            sourceVideo.removeEventListener('ended', finish);
+            resolveClip();
+          }
+          // A frame callback never fires again once the video ends, so 'ended' finishes too.
+          sourceVideo.addEventListener('ended', finish);
+          function tick(){
+            if (done) return;
+            if (sourceVideo.paused || sourceVideo.ended || sourceVideo.currentTime >= limit){
+              finish();
+              return;
+            }
+            pctx.fillRect(0, 0, outW, outH);
+            pctx.drawImage(sourceVideo, drawX, drawY, drawW, drawH);
+            startAudio();
+            next(tick);
+          }
+          if (sourceVideo.ended) finish(); else next(tick);
+        });
+        if (source) source.stop();
+      }
+      sourceVideo.pause();
+
+      recorder.stop();
+      await stopped;
+    } finally {
+      sourceVideo.onloadedmetadata = null;
+      sourceVideo.onerror = null;
+      if (!sourceVideo.paused) sourceVideo.pause();
+      if (recorder.state !== 'inactive') recorder.stop();
+      silence.stop();
+      videoTracks.forEach(t => t.stop());
+    }
+    let blob = new Blob(chunks, { type: mimeType });
+    if (mimeType.startsWith('video/webm')) blob = await Haven.fixWebmDuration(blob, stoppedAt - startedAt);
+    return blob;
   }
 
   // A blob's container can report success while still being unplayable.
@@ -396,8 +433,9 @@
   }
 
   exportBtn.addEventListener('click', async () => {
-    if (clips.length < 2 || clips.some(c => c.duration === undefined)) return;
-    exportBtn.disabled = true;
+    if (busy || clips.length < 2 || clips.some(c => c.duration === undefined)) return;
+    busy = true;
+    renderFileList();
     exportStatus.textContent = 'Preparing…';
 
     try {
@@ -415,6 +453,7 @@
       // below so a fallback re-render doesn't need to re-decode anything.
       // schedule[i] is clip i's decoded audio, or null when it has none.
       const schedule = [];
+      const silentNames = [];
       for (const clip of clips){
         try {
           const arrayBuf = await clip.file.arrayBuffer();
@@ -422,6 +461,7 @@
         } catch (err){
           console.warn('No usable audio in', clip.name, err);
           schedule.push(null);
+          silentNames.push(clip.name);
         }
       }
 
@@ -431,29 +471,27 @@
         if (mp4MimeType) mimeType = mp4MimeType;
       }
 
-      exportStatus.textContent = 'Rendering… this takes about as long as the combined clips.';
+      exportStatus.textContent = 'Rendering… This takes about as long as all the clips together.';
       let blob = await renderAndRecord(mimeType, outW, outH, schedule);
 
       if (mimeType.startsWith('video/mp4') && !(await hasValidVideoTrack(blob))){
-        exportStatus.textContent = "This browser couldn't produce a valid MP4, re-rendering as WebM…";
+        exportStatus.textContent = "The MP4 came out broken, so it's rendering again as WebM…";
         mimeType = webmCandidates.find(t => MediaRecorder.isTypeSupported(t)) || 'video/webm';
         blob = await renderAndRecord(mimeType, outW, outH, schedule);
       }
 
       const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'merged.' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: 'merged.' + ext, blob }]);
       downloaded = true;
-      exportStatus.textContent = 'Done.';
+      exportStatus.textContent = silentNames.length
+        ? `Done. These clips are silent in the merged video because their sound couldn't be read: ${silentNames.join(', ')}.`
+        : 'Done.';
     } catch (err){
       console.error(err);
-      exportStatus.textContent = "Couldn't merge those videos. Try different files.";
+      exportStatus.textContent = err.userMessage || "Couldn't merge those videos. Try different files.";
     } finally {
-      exportBtn.disabled = clips.length < 2;
+      busy = false;
+      renderFileList();
     }
   });
 

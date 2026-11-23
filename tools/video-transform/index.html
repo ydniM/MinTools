@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   /* shell.css hides #previewCanvas until it has .active (the other video
      tools toggle it directly). Here #canvasStack owns show/hide, so the
@@ -165,7 +165,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });
@@ -264,22 +264,18 @@
     resizeHeightInput.value = swapped ? sourceVideo.videoWidth : sourceVideo.videoHeight;
   }
 
-  function outputDims(){
-    return crop ? { width: crop.w, height: crop.h } : transformedDims();
-  }
-
   // Draws the full rotated/flipped/scaled frame (no crop): canvas must
-  // already be sized to transformedDims().
-  function drawFullTransform(video, canvas, ctx){
-    const swapped = rotation === 90 || rotation === 270;
+  // already be sized to transformedDims(). Export passes its own snapshot as t.
+  function drawFullTransform(video, canvas, ctx, t = { rotation, flipH, flipV }){
+    const swapped = t.rotation === 90 || t.rotation === 270;
     const preW = swapped ? canvas.height : canvas.width;
     const preH = swapped ? canvas.width : canvas.height;
 
     ctx.save();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(rotation * Math.PI / 180);
-    ctx.scale(flipH ? -1 : 1, flipV ? -1 : 1);
+    ctx.rotate(t.rotation * Math.PI / 180);
+    ctx.scale(t.flipH ? -1 : 1, t.flipV ? -1 : 1);
     ctx.drawImage(video, -preW / 2, -preH / 2, preW, preH);
     ctx.restore();
   }
@@ -287,22 +283,33 @@
   const stageCanvas = document.createElement('canvas');
   const stageCtx = stageCanvas.getContext('2d');
 
-  // Export's per-frame draw: render the full transform to a same-sized
-  // scratch canvas, then copy just the cropped region onto the (possibly
-  // smaller) output canvas. When there's no crop this is equivalent to
-  // drawFullTransform straight onto canvas.
-  function drawExportFrame(video, canvas, ctx){
+  // H.264 stores color at half resolution, so the recorder needs even sizes.
+  const evenDown = n => Math.max(2, n - (n % 2));
+
+  // Takes one snapshot of every setting, so changes during an export can't reach it,
+  // and returns the output size plus the per-frame draw. With a crop the full
+  // transform goes to a scratch canvas, sized once here, and only the cropped
+  // region is copied out; without one it's drawn straight onto the output.
+  function makeExportPlan(){
+    const t = { rotation, flipH, flipV };
     const td = transformedDims();
+    if (!crop){
+      return {
+        width: evenDown(td.width), height: evenDown(td.height),
+        drawFrame: (video, canvas, ctx) => drawFullTransform(video, canvas, ctx, t)
+      };
+    }
+    const c = { x: crop.x, y: crop.y, w: evenDown(crop.w), h: evenDown(crop.h) };
     stageCanvas.width = td.width;
     stageCanvas.height = td.height;
-    drawFullTransform(video, stageCanvas, stageCtx);
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (crop){
-      ctx.drawImage(stageCanvas, crop.x, crop.y, crop.w, crop.h, 0, 0, canvas.width, canvas.height);
-    } else {
-      ctx.drawImage(stageCanvas, 0, 0, canvas.width, canvas.height);
-    }
+    return {
+      width: c.w, height: c.h,
+      drawFrame: (video, canvas, ctx) => {
+        drawFullTransform(video, stageCanvas, stageCtx, t);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(stageCanvas, c.x, c.y, c.w, c.h, 0, 0, canvas.width, canvas.height);
+      }
+    };
   }
 
   function drawCropOverlay(){
@@ -319,12 +326,8 @@
   }
 
   function renderPreview(){
-    // Guarded the same way as every video tool sharing wireVideoControls.
-    // Export drives sourceVideo's own seek/play internally, which would
-    // otherwise also fire this callback and resize the canvas back to
-    // transformedDims() mid-export, silently dropping the crop from the
-    // exported file (a real bug that shipped once already, see the export
-    // handler below).
+    // Export seeks and plays sourceVideo, which fires this callback; without the
+    // exporting guard it would resize previewCanvas and drop the crop.
     if (!hasVideo || exporting) return;
     const td = transformedDims();
     previewCanvas.width = td.width;
@@ -535,7 +538,7 @@
   }
 
   function onDown(e){
-    if (!hasVideo) return;
+    if (!hasVideo || exporting) return;
     e.preventDefault();
     isDragging = true;
     lastDragBox = null;
@@ -576,7 +579,7 @@
   // exists: otherwise arrow keys do nothing special here.
   const NUDGE_STEP = 5, NUDGE_STEP_FINE = 1;
   previewCanvas.addEventListener('keydown', e => {
-    if (!crop) return;
+    if (!crop || exporting) return;
     const deltas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const d = deltas[e.key];
     if (!d) return;
@@ -646,7 +649,7 @@
   });
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const playback = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber,
     timeLabel: document.getElementById('videoTime'),
@@ -724,33 +727,27 @@
     if (!hasVideo) return;
     exportBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
-    exportStatus.textContent = 'Rendering… this takes about as long as the clip itself.';
+    exportStatus.textContent = 'Rendering… This takes about as long as the clip.';
 
-    // recordCanvasFromVideo seeks/plays sourceVideo internally, which would
-    // also fire renderPreview via wireVideoControls and resize previewCanvas
-    // back to transformedDims() (losing the crop) mid-export: the
-    // `exporting` guard in renderPreview() is what stops that. Shipped
-    // without an equivalent guard once before: exported files silently came
-    // out uncropped, full-frame size.
+    // Export seeks and plays sourceVideo, which fires renderPreview; the exporting
+    // guard there stops it from resizing previewCanvas and dropping the crop.
     exporting = true;
+    // Pausing or scrubbing would cut the recording short, so playback and settings lock.
+    playback.setEnabled(false);
+    cropFieldset.disabled = true;
+    resizeFieldset.disabled = true;
+    rotateFieldset.disabled = true;
     try {
-      const dims = outputDims();
-      previewCanvas.width = dims.width;
-      previewCanvas.height = dims.height;
+      const plan = makeExportPlan();
+      previewCanvas.width = plan.width;
+      previewCanvas.height = plan.height;
 
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, previewCanvas, pctx, {
-        drawFrame: drawExportFrame
+        drawFrame: plan.drawFrame
       });
-      exporting = false;
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (transformed).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: originalName + ' (transformed).' + ext, blob }]);
       exportStatus.textContent = 'Done.';
-      renderPreview();
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't export that video. Try a different file.";
@@ -758,6 +755,11 @@
       exporting = false;
       exportBtn.disabled = false;
       chooseAnotherBtn.disabled = false;
+      playback.setEnabled(true);
+      cropFieldset.disabled = false;
+      resizeFieldset.disabled = false;
+      rotateFieldset.disabled = false;
+      renderPreview();
     }
   });
 

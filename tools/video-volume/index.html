@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -32,7 +32,7 @@
     <fieldset id="volumeFieldset" disabled>
       <legend>Volume</legend>
       <div class="field">
-        <label>Level <span id="gainOut">100%</span></label>
+        <label for="gainSlider">Level <span id="gainOut">100%</span></label>
         <input type="range" id="gainSlider" data-remember="level" min="0" max="300" step="5" value="100">
       </div>
     </fieldset>
@@ -64,7 +64,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-volume' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-volume' });
@@ -96,12 +96,13 @@
   let originalName = 'video';
   let videoUrl = null;
   let downloaded = false;
+  let busy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   gainSlider.addEventListener('input', () => { gainOut.textContent = gainSlider.value + '%'; });
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const controls = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
     timeLabel: document.getElementById('videoTime'),
@@ -113,7 +114,22 @@
   Haven.wireDropzone(dropzone, fileInput, addFiles);
   addMoreBtn.addEventListener('click', () => fileInput.click());
 
+  // While an export runs, the list, settings and playback stay locked: switching files or
+  // seeking would change the video that's being recorded.
+  function setBusy(on){
+    busy = on;
+    fileList.inert = on;
+    addMoreBtn.disabled = on;
+    volumeFieldset.disabled = on || !hasVideo;
+    controls.setEnabled(!on);
+    const resetBtn = document.querySelector('.reset-settings');
+    if (resetBtn) resetBtn.disabled = on;
+    renderFileList();
+    exportBtn.disabled = on || !hasVideo || activeIndex === -1;
+  }
+
   function addFiles(fileListArg){
+    if (busy) return;
     const picked = Array.from(fileListArg).filter(f => f.type.startsWith('video/'));
     if (!picked.length) return;
     downloaded = false;
@@ -129,14 +145,14 @@
       <li class="file-row selectable${idx === activeIndex ? ' active' : ''}" data-id="${item.id}">
         <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
           <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg></span>
-          <span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span>
+          <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${Haven.formatBytes(item.size)}</span></span>
         </div>
         <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
       </li>
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
-    clearAllBtn.disabled = files.length === 0;
-    downloadAllBtn.disabled = files.length < 2;
+    clearAllBtn.disabled = busy || files.length === 0;
+    downloadAllBtn.disabled = busy || files.length < 2;
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -194,158 +210,74 @@
     dropzone.style.display = 'none';
     sourceVideo.classList.add('active');
     videoControls.classList.add('active');
-    volumeFieldset.disabled = false;
-    exportBtn.disabled = false;
+    volumeFieldset.disabled = busy;
+    exportBtn.disabled = busy;
     exportStatus.textContent = '';
   }
 
   // ---------- export ----------
-  // Can't reuse Haven.recordCanvasFromVideo as-is: it passes the source
-  // video's own audio track straight through with no gain step. Volume
-  // needs a real Web Audio gain node in the path.
-  //
-  // Deliberately taps the audio via video.captureStream() -> createMediaStreamSource
-  // rather than createMediaElementSource(video): the latter permanently
-  // reroutes the ELEMENT's own audio output into the Web Audio graph the
-  // first time it's called, which would silently leave the live preview
-  // player mute for the rest of the page's life after the first export (a
-  // real bug caught before shipping, not just a style preference). Tapping
-  // a captured copy of the stream instead leaves the element's own audio
-  // routing untouched, the same "copy, don't claim" approach
-  // recordCanvasFromVideo already uses for plain passthrough elsewhere.
-  //
-  // The seek runs before the audio track is captured, for the same reason as in
-  // recordCanvasFromVideo: a just-loaded video swaps in a fresh audio track as it
-  // seeks, so a track captured earlier is dead, and every file after the first in
-  // "Download all" came out silent.
-  async function recordWithGain(video, canvas, ctx, gainValue){
-    const wasMuted = video.muted;
-    video.muted = true;
-    await new Promise(res => {
-      video.addEventListener('seeked', res, { once: true });
-      video.currentTime = 0;
-    });
-
-    const mimeType = Haven.pickVideoMimeType();
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const dest = audioCtx.createMediaStreamDestination();
-    const audioTracks = video.captureStream ? video.captureStream().getAudioTracks() : [];
-    if (audioTracks.length){
-      const tapStream = new MediaStream(audioTracks);
-      const source = audioCtx.createMediaStreamSource(tapStream);
-      const gainNode = audioCtx.createGain();
-      gainNode.gain.value = gainValue;
-      source.connect(gainNode).connect(dest);
-    }
-
-    const outStream = new MediaStream();
-    // Drawn once per source frame when the browser can, so 60 fps stays 60 fps.
-    const perFrame = 'requestVideoFrameCallback' in video;
-    (perFrame ? canvas.captureStream() : canvas.captureStream(30)).getVideoTracks().forEach(t => outStream.addTrack(t));
-    // Only when there's real audio: an audio track fed by nothing makes the recorder
-    // wait for sound that never comes, and a 6 second clip saved as half a second.
-    if (audioTracks.length) dest.stream.getAudioTracks().forEach(t => outStream.addTrack(t));
-
-    const recorder = new MediaRecorder(outStream, { mimeType, ...Haven.defaultRecorderBitrates(canvas) });
-    const chunks = [];
-    recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    const stopped = new Promise(res => { recorder.onstop = res; });
-
-    recorder.start();
-    await video.play();
-
-    await new Promise(resolveDraw => {
-      const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
-      let done = false;
-      function finish(){
-        if (done) return;
-        done = true;
-        video.pause();
-        resolveDraw();
-      }
-      // A frame callback never fires again once the video ends, so 'ended' finishes too.
-      video.addEventListener('ended', finish, { once: true });
-      function tick(){
-        if (done) return;
-        if (video.paused || video.ended){ finish(); return; }
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        next(tick);
-      }
-      next(tick);
-    });
-
-    recorder.stop();
-    await stopped;
-    video.muted = wasMuted;
-    await audioCtx.close();
-
-    const blob = new Blob(chunks, { type: mimeType });
-    const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
-    return { blob, ext };
-  }
-
-  async function exportCurrent(){
+  async function exportCurrent(gainValue){
     renderCanvas.width = sourceVideo.videoWidth;
     renderCanvas.height = sourceVideo.videoHeight;
-    const gainValue = parseInt(gainSlider.value, 10) / 100;
-    return await recordWithGain(sourceVideo, renderCanvas, rctx, gainValue);
+    return await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
+      drawFrame: (v, c, x) => x.drawImage(v, 0, 0, c.width, c.height),
+      gain: gainValue
+    });
   }
 
   exportBtn.addEventListener('click', async () => {
-    if (!hasVideo) return;
-    exportBtn.disabled = true;
-    exportStatus.textContent = 'Rendering… this takes about as long as the clip.';
+    if (!hasVideo || busy) return;
+    const level = gainSlider.value;
+    setBusy(true);
+    exportStatus.textContent = 'Rendering… This takes about as long as the clip.';
     try {
-      const { blob, ext } = await exportCurrent();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (volume ' + gainSlider.value + '%).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      const { blob, ext } = await exportCurrent(parseInt(level, 10) / 100);
+      await Haven.downloadSequentially([{ name: originalName + ' (volume ' + level + '%).' + ext, blob }]);
       downloaded = true;
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't export that video. Try a different file.";
     } finally {
-      exportBtn.disabled = false;
+      setBusy(false);
     }
   });
 
-  // Batch: applies the CURRENT volume level to every loaded file. Strictly
-  // sequential (each export drives the shared sourceVideo through real-time
-  // playback via recordWithGain, its own fresh AudioContext closed before
-  // the next file starts).
+  // Batch: applies the current volume level to every loaded file, one after another,
+  // since each export plays the shared sourceVideo in real time.
   downloadAllBtn.addEventListener('click', async () => {
-    if (files.length < 2) return;
-    downloadAllBtn.disabled = true;
-    exportBtn.disabled = true;
+    if (files.length < 2 || busy) return;
+    const level = gainSlider.value;
+    setBusy(true);
     const startIndex = activeIndex;
     const results = [];
-    for (let i = 0; i < files.length; i++){
-      const item = files[i];
-      exportStatus.textContent = `File ${i + 1} of ${files.length}: loading…`;
-      try {
-        await loadIntoPreview(item.file);
-        exportStatus.textContent = `File ${i + 1} of ${files.length}: rendering…`;
-        const { blob, ext } = await exportCurrent();
-        results.push({ name: Haven.baseName(item.name) + ' (volume ' + gainSlider.value + '%).' + ext, blob });
-      } catch (err){
-        console.error(`Couldn't export ${item.name}:`, err);
+    try {
+      for (let i = 0; i < files.length; i++){
+        const item = files[i];
+        exportStatus.textContent = `File ${i + 1} of ${files.length}: loading…`;
+        try {
+          await loadIntoPreview(item.file);
+          exportStatus.textContent = `File ${i + 1} of ${files.length}: rendering…`;
+          const { blob, ext } = await exportCurrent(parseInt(level, 10) / 100);
+          results.push({ name: Haven.baseName(item.name) + ' (volume ' + level + '%).' + ext, blob });
+        } catch (err){
+          console.error(`Couldn't export ${item.name}:`, err);
+        }
       }
+      if (files[startIndex]) await selectFile(startIndex);
+      else if (files.length) await selectFile(0);
+      else showEmptyState();
+      if (!results.length){
+        exportStatus.textContent = "Couldn't export any of those videos. Try one at a time to see which file is the problem.";
+      } else {
+        exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+        await Haven.downloadSequentially(results);
+        exportStatus.textContent = 'Done.';
+        downloaded = true;
+      }
+    } finally {
+      setBusy(false);
     }
-    if (startIndex !== -1) await selectFile(startIndex);
-    if (!results.length){
-      exportStatus.textContent = "Couldn't export any of those videos.";
-    } else {
-      exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
-      await Haven.downloadSequentially(results);
-      exportStatus.textContent = 'Done.';
-      downloaded = true;
-    }
-    downloadAllBtn.disabled = files.length < 2;
-    exportBtn.disabled = activeIndex === -1;
   });
 
   Haven.rememberSettings('video-volume');

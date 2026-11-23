@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -21,31 +21,31 @@
     <h1 class="tool-title">Video Watermark</h1>
 
     <fieldset id="modeFieldset" disabled>
-      <legend>Text / Image</legend>
+      <legend>Watermark type</legend>
       <div class="modes" id="wmModes" data-remember="type">
         <button class="mode-btn active" data-mode="text">Text</button>
         <button class="mode-btn" data-mode="image">Image</button>
       </div>
       <div class="field" id="wmTextField" style="margin-top:10px;">
-        <label>Watermark text</label>
-        <input type="text" id="wmTextInput" data-remember="text" placeholder="e.g. yourname.com">
+        <label for="wmTextInput">Watermark text</label>
+        <input type="text" id="wmTextInput" data-remember="text" placeholder="Your text">
       </div>
       <div class="field" id="wmFontSizeField" style="margin-top:10px;">
-        <label>Text size <span id="wmFontSizeOut">5%</span></label>
+        <label for="wmFontSizeSlider">Text size <span id="wmFontSizeOut">5%</span></label>
         <input type="range" id="wmFontSizeSlider" data-remember="text-size" min="1" max="25" step="1" value="5">
       </div>
       <div class="field" id="wmColorField" style="margin-top:10px;">
-        <label>Color</label>
+        <label for="wmColorInput">Text color</label>
         <input type="color" id="wmColorInput" data-remember="text-color" value="#FBF8FF">
       </div>
       <div class="field" id="wmLogoField" style="margin-top:10px;display:none;">
         <label>Watermark image</label>
-        <button class="btn" id="chooseLogoBtn">Choose image</button>
+        <button class="btn" id="chooseLogoBtn">Choose watermark image</button>
         <input type="file" id="wmLogoInput" accept="image/*" style="display:none;">
         <p class="hint-text" id="wmLogoName" style="display:none;"></p>
       </div>
       <div class="field" id="wmScaleField" style="margin-top:10px;display:none;">
-        <label>Image size <span id="wmScaleOut">25%</span></label>
+        <label for="wmScaleSlider">Image size <span id="wmScaleOut">25%</span></label>
         <input type="range" id="wmScaleSlider" data-remember="image-size" min="5" max="80" step="1" value="25">
       </div>
     </fieldset>
@@ -53,7 +53,7 @@
     <fieldset id="placementFieldset" disabled>
       <legend>Placement</legend>
       <div class="field" style="margin-top:10px;">
-        <label>Opacity <span id="wmOpacityOut">100%</span></label>
+        <label for="wmOpacitySlider">Opacity <span id="wmOpacityOut">100%</span></label>
         <input type="range" id="wmOpacitySlider" data-remember="opacity" min="10" max="100" step="1" value="100">
       </div>
       <div class="position-grid" id="wmPositionGrid" style="margin-top:10px;">
@@ -96,7 +96,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-watermark' });
@@ -145,6 +145,14 @@
   let videoUrl = null;
   let exporting = false;
 
+  const fontMono = getComputedStyle(document.documentElement).getPropertyValue('--font-mono');
+
+  // Export stays off until there's something to stamp.
+  function updateExportEnabled(){
+    const ready = mode === 'text' ? wmTextInput.value.trim() !== '' : !!logoImg;
+    exportBtn.disabled = exporting || !hasVideo || !ready;
+  }
+
   // ---------- mode switching ----------
   modeButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -157,11 +165,12 @@
       wmColorField.style.display = isText ? 'flex' : 'none';
       wmLogoField.style.display = isText ? 'none' : 'flex';
       wmScaleField.style.display = isText ? 'none' : 'flex';
+      updateExportEnabled();
       renderPreview();
     });
   });
 
-  wmTextInput.addEventListener('input', renderPreview);
+  wmTextInput.addEventListener('input', () => { updateExportEnabled(); renderPreview(); });
   wmFontSizeSlider.addEventListener('input', () => {
     wmFontSizeOut.textContent = wmFontSizeSlider.value + '%';
     renderPreview();
@@ -196,6 +205,7 @@
       wmLogoName.textContent = file.name + ' selected';
       wmLogoName.style.display = 'block';
       URL.revokeObjectURL(url);
+      updateExportEnabled();
       renderPreview();
     };
     img.src = url;
@@ -212,35 +222,44 @@
     return { x: Math.max(0, x), y: Math.max(0, y) };
   }
 
-  // Stamps the currently-configured watermark onto whatever canvas/ctx is
-  // passed in: used identically by the live preview and by every frame
-  // during export, so "preview matches download" the same way Audio
-  // Editor's buildGraph() guarantees it for audio.
-  function stampWatermark(canvas, ctx){
-    const opacity = parseInt(wmOpacitySlider.value, 10) / 100;
+  // Export takes one snapshot of these, so editing during an export can't change it.
+  function readSettings(){
+    return {
+      mode,
+      text: wmTextInput.value.trim(),
+      fontPct: parseInt(wmFontSizeSlider.value, 10),
+      color: wmColorInput.value,
+      logo: logoImg,
+      scale: parseInt(wmScaleSlider.value, 10) / 100,
+      opacity: parseInt(wmOpacitySlider.value, 10) / 100,
+      anchor: currentAnchor
+    };
+  }
+
+  // Stamps the watermark onto whatever canvas/ctx is passed in: the live preview
+  // and every exported frame share it, so the preview matches the download.
+  function stampWatermark(canvas, ctx, s = readSettings()){
     const pad = Math.round(Math.min(canvas.width, canvas.height) * 0.03);
 
     ctx.save();
-    ctx.globalAlpha = opacity;
+    ctx.globalAlpha = s.opacity;
 
-    if (mode === 'text'){
-      const text = wmTextInput.value.trim();
-      if (text){
+    if (s.mode === 'text'){
+      if (s.text){
         // A share of the video's shorter side, so it reads the same at 720p and 1440p.
-        const fontSize = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * parseInt(wmFontSizeSlider.value, 10) / 100));
-        ctx.font = `600 ${fontSize}px ${getComputedStyle(document.documentElement).getPropertyValue('--font-mono')}`;
-        ctx.fillStyle = wmColorInput.value;
+        const fontSize = Math.max(8, Math.round(Math.min(canvas.width, canvas.height) * s.fontPct / 100));
+        ctx.font = `600 ${fontSize}px ${fontMono}`;
+        ctx.fillStyle = s.color;
         ctx.textBaseline = 'top';
-        const boxW = ctx.measureText(text).width;
-        const { x, y } = anchorBox(currentAnchor, boxW, fontSize, pad, canvas);
-        ctx.fillText(text, x, y);
+        const boxW = ctx.measureText(s.text).width;
+        const { x, y } = anchorBox(s.anchor, boxW, fontSize, pad, canvas);
+        ctx.fillText(s.text, x, y);
       }
-    } else if (logoImg){
-      const scale = parseInt(wmScaleSlider.value, 10) / 100;
-      const boxW = canvas.width * scale;
-      const boxH = boxW * (logoImg.naturalHeight / logoImg.naturalWidth);
-      const { x, y } = anchorBox(currentAnchor, boxW, boxH, pad, canvas);
-      ctx.drawImage(logoImg, x, y, boxW, boxH);
+    } else if (s.logo){
+      const boxW = canvas.width * s.scale;
+      const boxH = boxW * (s.logo.naturalHeight / s.logo.naturalWidth);
+      const { x, y } = anchorBox(s.anchor, boxW, boxH, pad, canvas);
+      ctx.drawImage(s.logo, x, y, boxW, boxH);
     }
 
     ctx.restore();
@@ -258,7 +277,7 @@
   }
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const playback = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber,
     timeLabel: document.getElementById('videoTime'),
@@ -290,7 +309,7 @@
       modeFieldset.disabled = false;
       placementFieldset.disabled = false;
       chooseAnotherBtn.disabled = false;
-      exportBtn.disabled = false;
+      updateExportEnabled();
       exportStatus.textContent = '';
     };
   }
@@ -316,33 +335,35 @@
     if (!hasVideo) return;
     exportBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
-    exportStatus.textContent = 'Rendering… this takes about as long as the clip itself.';
+    exportStatus.textContent = 'Rendering… This takes about as long as the clip.';
 
     exporting = true;
+    // Pausing or scrubbing would cut the recording short, so playback and settings lock.
+    playback.setEnabled(false);
+    modeFieldset.disabled = true;
+    placementFieldset.disabled = true;
     try {
+      const settings = readSettings();
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, previewCanvas, pctx, {
         drawFrame: (video, canvas, ctx) => {
           ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          stampWatermark(canvas, ctx);
+          stampWatermark(canvas, ctx, settings);
         }
       });
-      exporting = false;
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (watermarked).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: originalName + ' (watermarked).' + ext, blob }]);
       exportStatus.textContent = 'Done.';
-      renderPreview();
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't export that video. Try a different file.";
     } finally {
       exporting = false;
-      exportBtn.disabled = false;
       chooseAnotherBtn.disabled = false;
+      playback.setEnabled(true);
+      modeFieldset.disabled = false;
+      placementFieldset.disabled = false;
+      updateExportEnabled();
+      renderPreview();
     }
   });
 

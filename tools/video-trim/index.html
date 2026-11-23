@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 </head>
 <body>
 
@@ -57,7 +57,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-trim' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-trim' });
@@ -84,6 +84,7 @@
   let videoUrl = null;
   let trimStart = 0;
   let trimEnd = 0;
+  let busy = false;
 
   const formatTime = Haven.formatClipTime;
 
@@ -92,7 +93,7 @@
   }
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const controls = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
     timeLabel: document.getElementById('videoTime'),
@@ -104,16 +105,16 @@
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
 
   function loadFile(file){
-    if (!file || !file.type.startsWith('video/')) return;
+    if (busy || !file || !file.type.startsWith('video/')) return;
     originalName = Haven.baseName(file.name);
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
 
-    sourceVideo.onloadedmetadata = () => {
+    sourceVideo.onloadedmetadata = async () => {
       hasVideo = true;
       trimStart = 0;
-      trimEnd = sourceVideo.duration;
+      trimEnd = await Haven.finiteDuration(sourceVideo);
       updateReadout();
       dropzone.style.display = 'none';
       sourceVideo.classList.add('active');
@@ -154,35 +155,43 @@
   });
 
   // ---------- export ----------
+  // While an export runs, the trim points and playback stay locked: seeking would move the
+  // recording.
+  function setBusy(on){
+    busy = on;
+    trimFieldset.disabled = on || !hasVideo;
+    exportBtn.disabled = on || !hasVideo;
+    chooseAnotherBtn.disabled = on || !hasVideo;
+    controls.setEnabled(!on);
+  }
+
   exportBtn.addEventListener('click', async () => {
-    if (!hasVideo) return;
-    exportBtn.disabled = true;
-    chooseAnotherBtn.disabled = true;
-    exportStatus.textContent = 'Rendering… this takes about as long as the trimmed clip.';
+    if (!hasVideo || busy) return;
+    setBusy(true);
+    exportStatus.textContent = 'Rendering… This takes about as long as the trimmed part.';
 
     try {
       renderCanvas.width = sourceVideo.videoWidth;
       renderCanvas.height = sourceVideo.videoHeight;
 
+      // The recorder stops once currentTime reaches endTime, so one more frame is allowed
+      // to keep the frame she was paused on when she pressed Set end.
+      const duration = isFinite(sourceVideo.duration) ? sourceVideo.duration : Infinity;
+      const endTime = Math.min(duration, trimEnd + 1 / 30);
+
       const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
         startTime: trimStart,
-        endTime: trimEnd,
+        endTime,
         drawFrame: (video, canvas, ctx) => ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
       });
 
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = originalName + ' (trimmed).' + ext;
-      a.click();
-      URL.revokeObjectURL(url);
+      await Haven.downloadSequentially([{ name: originalName + ' (trimmed).' + ext, blob }]);
       exportStatus.textContent = 'Done.';
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't export that video. Try a different file.";
     } finally {
-      exportBtn.disabled = false;
-      chooseAnotherBtn.disabled = false;
+      setBusy(false);
     }
   });
 })();

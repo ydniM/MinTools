@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=17">
+<link rel="stylesheet" href="../../shell.css?v=18">
 <style>
   #resultWrap{display:none;margin-top:16px;}
   #resultWrap.active{display:block;}
@@ -38,11 +38,11 @@
     <fieldset id="optionsFieldset" disabled>
       <legend>Options</legend>
       <div class="field" style="margin-top:10px;">
-        <label>Frame rate <span id="fpsOut">10 fps</span></label>
+        <label for="fpsSlider">Frame rate <span id="fpsOut">10 fps</span></label>
         <input type="range" id="fpsSlider" data-remember="fps" min="4" max="20" step="1" value="10">
       </div>
       <div class="field" style="margin-top:10px;">
-        <label>Size <span id="scaleOut">100%</span></label>
+        <label for="scaleSlider">Size <span id="scaleOut">100%</span></label>
         <input type="range" id="scaleSlider" min="10" max="100" step="5" value="100">
       </div>
       <p class="hint-text" id="gifEstimate" style="margin-top:10px;" aria-live="polite"></p>
@@ -84,7 +84,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=19"></script>
+<script src="../../shell.js?v=20"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-to-gif' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-to-gif' });
@@ -174,7 +174,7 @@
   });
 
   // ---------- playback controls ----------
-  Haven.wireVideoControls(sourceVideo, {
+  const playback = Haven.wireVideoControls(sourceVideo, {
     playPauseBtn: document.getElementById('playPauseBtn'),
     scrubber: document.getElementById('scrubber'),
     timeLabel: document.getElementById('videoTime'),
@@ -213,8 +213,15 @@
     };
   }
 
+  function clearResult(){
+    if (resultImg.src) URL.revokeObjectURL(resultImg.src);
+    resultImg.removeAttribute('src');
+    resultBlob = null;
+  }
+
   chooseAnotherBtn.addEventListener('click', () => {
     hasVideo = false;
+    clearResult();
     gifEstimate.textContent = '';
     sourceVideo.pause();
     sourceVideo.classList.remove('active');
@@ -254,6 +261,10 @@
     if ((plan.memory > ASK_MEMORY || plan.file > ASK_FILE) && !confirm(`This GIF would be about ${Haven.formatBytes(Math.round(plan.file))} and needs about ${(plan.memory / 1073741824).toFixed(1)} GB of memory while it's made, which can slow down or crash the window. Make it anyway?`)) return;
     createBtn.disabled = true;
     chooseAnotherBtn.disabled = true;
+    // Playing, scrubbing or moving the clip points would move the frames being captured.
+    playback.setEnabled(false);
+    trimFieldset.disabled = true;
+    optionsFieldset.disabled = true;
     resultWrap.classList.remove('active');
     progressTrack.style.display = 'block';
     progressFill.style.width = '0%';
@@ -264,7 +275,6 @@
       const scale = parseInt(scaleSlider.value, 10) / 100;
       const outW = Math.round(sourceVideo.videoWidth * scale);
       const outH = Math.round(sourceVideo.videoHeight * scale);
-      const frameDelay = Math.round(1000 / fps);
       const frameCount = Math.max(1, Math.round((trimEnd - trimStart) * fps));
 
       const gif = new GIF({
@@ -285,7 +295,10 @@
         sourceVideo.currentTime = Math.min(t, trimEnd);
         await new Promise(res => { sourceVideo.onseeked = res; });
         fctx.drawImage(sourceVideo, 0, 0, outW, outH);
-        gif.addFrame(fctx, { copy: true, delay: frameDelay });
+        // gif.js stores delays in hundredths of a second, so each frame gets its share of
+        // whole hundredths and 12, 15 or 18 fps clips keep their real length.
+        const delay = (Math.round((i + 1) * 100 / fps) - Math.round(i * 100 / fps)) * 10;
+        gif.addFrame(fctx, { copy: true, delay });
         progressFill.style.width = Math.round(((i + 1) / frameCount) * 50) + '%';
       }
 
@@ -293,15 +306,25 @@
       gif.on('progress', p => {
         progressFill.style.width = Math.round(50 + p * 50) + '%';
       });
-      const blob = await new Promise(resolve => {
-        gif.on('finished', resolve);
-        gif.render();
-      });
+      let blob;
+      try {
+        blob = await new Promise((resolve, reject) => {
+          gif.on('finished', resolve);
+          gif.on('abort', () => reject(new Error('GIF encoding was aborted.')));
+          gif.render();
+          gif.activeWorkers.concat(gif.freeWorkers).forEach(w => {
+            w.onerror = e => { reject(e.error || new Error(e.message || 'The GIF worker failed.')); gif.abort(); };
+          });
+        });
+      } finally {
+        gif.activeWorkers.concat(gif.freeWorkers).forEach(w => w.terminate());
+      }
 
+      clearResult();
       resultBlob = blob;
       resultImg.src = URL.createObjectURL(blob);
       resultWrap.classList.add('active');
-      exportStatus.textContent = `Done. ${Haven.formatBytes(blob.size)}.`;
+      exportStatus.textContent = `Done. The GIF is ${Haven.formatBytes(blob.size)}.`;
     } catch (err){
       console.error(err);
       exportStatus.textContent = "Couldn't create a GIF from that video. Try a different file.";
@@ -309,17 +332,15 @@
       progressTrack.style.display = 'none';
       createBtn.disabled = false;
       chooseAnotherBtn.disabled = false;
+      playback.setEnabled(true);
+      trimFieldset.disabled = false;
+      optionsFieldset.disabled = false;
     }
   });
 
   downloadBtn.addEventListener('click', () => {
     if (!resultBlob) return;
-    const url = URL.createObjectURL(resultBlob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = originalName + ' (GIF).gif';
-    a.click();
-    URL.revokeObjectURL(url);
+    Haven.downloadSequentially([{ name: originalName + ' (GIF).gif', blob: resultBlob }]);
   });
 
   Haven.rememberSettings('video-to-gif');
