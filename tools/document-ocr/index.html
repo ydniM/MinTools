@@ -187,7 +187,7 @@
     try {
       let el;
       if (item.kind === 'pdf'){
-        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
+        const pdf = await pdfjsLib.getDocument({ isEvalSupported: false, data: new Uint8Array(await item.file.arrayBuffer()) }).promise;
         const page = await pdf.getPage(1);
         const base = page.getViewport({ scale: 1 });
         const viewport = page.getViewport({ scale: Math.min(2, 720 / base.height) });
@@ -244,7 +244,7 @@
 
   async function pdfToCanvasList(file){
     const buf = await file.arrayBuffer();
-    const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+    const pdf = await pdfjsLib.getDocument({ isEvalSupported: false, data: buf }).promise;
     const canvases = [];
     for (let i = 1; i <= pdf.numPages; i++){
       const page = await pdf.getPage(i);

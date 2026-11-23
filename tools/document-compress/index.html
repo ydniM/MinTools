@@ -121,7 +121,7 @@
     try {
       const buf = await item.file.arrayBuffer();
       const bytes = new Uint8Array(buf);
-      const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
       item.bytes = bytes;
       item.pageCount = doc.numPages;
       renderFileList();
@@ -209,7 +209,7 @@
   // is a shared resource).
   async function compressPdf(item, quality, onPageProgress){
     const { scale, jpegQuality } = qualityToParams(quality);
-    const doc = await pdfjsLib.getDocument({ data: item.bytes.slice() }).promise;
+    const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: item.bytes.slice() }).promise;
     const pageCount = doc.numPages;
     const out = await PDFLib.PDFDocument.create();
     for (let i = 1; i <= pageCount; i++){

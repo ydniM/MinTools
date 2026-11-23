@@ -396,7 +396,7 @@
       }
       originalBytes = bytes;
       originalName = file.name;
-      pdfDoc = await pdfjsLib.getDocument({ data: originalBytes.slice() }).promise;
+      pdfDoc = await pdfjsLib.getDocument({ isEvalSupported: false, data: originalBytes.slice() }).promise;
       pageCount = pdfDoc.numPages;
 
       dropzone.style.display = 'none';

@@ -210,7 +210,7 @@
     pdfSummary.textContent = 'Reading ' + file.name + '…';
     try {
       const buf = await file.arrayBuffer();
-      pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+      pdfDoc = await pdfjsLib.getDocument({ isEvalSupported: false, data: buf }).promise;
       pdfName = file.name;
       dropzone.style.display = 'none';
       clearPdfActions.style.display = 'flex';

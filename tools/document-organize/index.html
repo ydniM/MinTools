@@ -113,7 +113,7 @@
       originalBytes = bytes;
       originalName = file.name;
 
-      const loadingTask = pdfjsLib.getDocument({ data: originalBytes.slice() });
+      const loadingTask = pdfjsLib.getDocument({ isEvalSupported: false, data: originalBytes.slice() });
       pdfDoc = await loadingTask.promise;
 
       pages = [];

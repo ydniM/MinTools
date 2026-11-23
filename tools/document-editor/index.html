@@ -1322,7 +1322,7 @@
         fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be edited here.`;
         return;
       }
-      const doc = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
+      const doc = await pdfjsLib.getDocument({ isEvalSupported: false, data: bytes.slice() }).promise;
 
       if (pdfDoc) pdfDoc.destroy();
       pdfDoc = doc;
