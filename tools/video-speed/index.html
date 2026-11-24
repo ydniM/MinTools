@@ -118,12 +118,24 @@
     durationOut.textContent = `${formatTime(sourceVideo.duration)} at normal speed, ${formatTime(sourceVideo.duration / speed)} at ${speed}×.`;
   }
 
+  // At 1x an export would only re-render an identical copy, so it stays off.
+  const NO_CHANGE_HINT = 'Pick a speed other than 1× to export.';
+  const noChange = () => speed === 1;
+  function updateActions(){
+    exportBtn.disabled = busy || !hasVideo || activeIndex === -1 || noChange();
+    downloadAllBtn.disabled = busy || files.length < 2 || noChange();
+    if (busy) return;
+    if (noChange() && hasVideo) exportStatus.textContent = NO_CHANGE_HINT;
+    else if (exportStatus.textContent === NO_CHANGE_HINT) exportStatus.textContent = '';
+  }
+
   speedButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       speedButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       speed = parseFloat(btn.dataset.speed);
       updateDurationOut();
+      updateActions();
     });
   });
 
@@ -151,7 +163,7 @@
     const resetBtn = document.querySelector('.reset-settings');
     if (resetBtn) resetBtn.disabled = on;
     renderFileList();
-    exportBtn.disabled = on || !hasVideo || activeIndex === -1;
+    updateActions();
   }
 
   function addFiles(fileListArg){
@@ -178,7 +190,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = busy || files.length === 0;
-    downloadAllBtn.disabled = busy || files.length < 2;
+    downloadAllBtn.disabled = busy || files.length < 2 || noChange();
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -206,11 +218,11 @@
     if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
     dropzone.style.display = 'flex';
     speedFieldset.disabled = true;
-    exportBtn.disabled = true;
     exportStatus.textContent = '';
     durationOut.textContent = '';
     fileInput.value = '';
     renderFileList();
+    updateActions();
   }
 
   async function loadIntoPreview(file){
@@ -249,8 +261,8 @@
     sourceVideo.classList.add('active');
     videoControls.classList.add('active');
     speedFieldset.disabled = busy;
-    exportBtn.disabled = busy;
     exportStatus.textContent = '';
+    updateActions();
   }
 
   // ---------- export ----------
@@ -274,7 +286,7 @@
   }
 
   exportBtn.addEventListener('click', async () => {
-    if (!hasVideo || busy) return;
+    if (!hasVideo || busy || noChange()) return;
     const rate = speed, keepPitch = keepPitchCheckbox.checked;
     setBusy(true);
     exportStatus.textContent = `Rendering at ${rate}×… This takes about as long as the new clip.`;
@@ -299,7 +311,7 @@
   // sequential (each export drives the shared sourceVideo through real-time
   // playback at the chosen rate, so wall-clock time per file is duration/speed).
   downloadAllBtn.addEventListener('click', async () => {
-    if (files.length < 2 || busy) return;
+    if (files.length < 2 || busy || noChange()) return;
     const rate = speed, keepPitch = keepPitchCheckbox.checked;
     setBusy(true);
     const startIndex = activeIndex;

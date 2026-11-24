@@ -1327,6 +1327,19 @@
     fileInput.click();
   });
 
+  // pdf-lib can't save an encrypted PDF. pdf.js tells apart one that needs a password
+  // to open from one that opens but whose owner locked it against changes.
+  async function lockedMessage(bytes, name, verb){
+    try {
+      (await Haven.openPdf(bytes.slice())).destroy();
+    } catch (err){
+      if (err && err.name === 'PasswordException') return `${name} needs a password to open, so it can’t be used here.`;
+      console.error(err);
+      return "Couldn't open that PDF. It may be password-protected or corrupted.";
+    }
+    return `${name} is locked against changes by its owner, so it can’t be ${verb} here. Document Convert, Compress and OCR can still read it.`;
+  }
+
   // loadAttempt marks the newest pick; loadToken only moves once a file has opened, so a pick
   // that fails its checks leaves the file already shown fully in place.
   let loadAttempt = 0;
@@ -1339,13 +1352,13 @@
     try {
       const buf = await file.arrayBuffer();
       const bytes = new Uint8Array(buf);
-      // A PDF locked against changes (an owner password, common on bank statements)
-      // still opens for viewing, but pdf-lib can't decrypt it, so the saved file came
-      // out unreadable. Stop before any work goes into it.
+      // pdf-lib can't decrypt a PDF, so the saved file came out unreadable. Stop before
+      // any work goes into it.
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
       if (attempt !== loadAttempt) return;
       if (probe.isEncrypted){
-        fileSummary.textContent = `${file.name} is locked against changes with a password, so it can’t be edited here.`;
+        const message = await lockedMessage(bytes, file.name, 'edited');
+        if (attempt === loadAttempt) fileSummary.textContent = message;
         return;
       }
       const doc = await Haven.openPdf(bytes.slice());

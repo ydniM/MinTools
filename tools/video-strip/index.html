@@ -32,10 +32,10 @@
     <fieldset id="formatFieldset" disabled>
       <legend>Format</legend>
       <div class="modes" id="formatModes" data-remember="format">
-        <button class="mode-btn active" data-format="wav">WAV</button>
-        <button class="mode-btn" data-format="mp3">MP3</button>
+        <button class="mode-btn" data-format="wav">WAV</button>
+        <button class="mode-btn active" data-format="mp3">MP3</button>
       </div>
-      <div class="field" id="bitrateField" style="display:none;margin-top:10px;">
+      <div class="field" id="bitrateField" style="margin-top:10px;">
         <label for="bitrateSelect">Quality</label>
         <select id="bitrateSelect" data-remember="quality">
           <option value="96">96 kbps</option>
@@ -114,7 +114,7 @@
   let originalName = 'video';
   let currentFile = null;
   let sourceReady = false; // metadata loaded, or the error path decided it can still be extracted
-  let format = 'wav'; // global setting, shared across every file in the list
+  let format = 'mp3'; // global setting, shared across every file in the list
   let downloaded = false;
   let singleBusy = false;
   let batchBusy = false;

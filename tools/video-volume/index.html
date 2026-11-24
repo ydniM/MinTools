@@ -99,7 +99,21 @@
   let busy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
-  gainSlider.addEventListener('input', () => { gainOut.textContent = gainSlider.value + '%'; });
+  // At 100% an export would only re-render an identical copy, so it stays off.
+  const NO_CHANGE_HINT = 'Pick a volume other than 100% to export.';
+  const noChange = () => gainSlider.value === '100';
+  function updateActions(){
+    exportBtn.disabled = busy || !hasVideo || activeIndex === -1 || noChange();
+    downloadAllBtn.disabled = busy || files.length < 2 || noChange();
+    if (busy) return;
+    if (noChange() && hasVideo) exportStatus.textContent = NO_CHANGE_HINT;
+    else if (exportStatus.textContent === NO_CHANGE_HINT) exportStatus.textContent = '';
+  }
+
+  gainSlider.addEventListener('input', () => {
+    gainOut.textContent = gainSlider.value + '%';
+    updateActions();
+  });
 
   // ---------- playback controls ----------
   const controls = Haven.wireVideoControls(sourceVideo, {
@@ -125,7 +139,7 @@
     const resetBtn = document.querySelector('.reset-settings');
     if (resetBtn) resetBtn.disabled = on;
     renderFileList();
-    exportBtn.disabled = on || !hasVideo || activeIndex === -1;
+    updateActions();
   }
 
   function addFiles(fileListArg){
@@ -152,7 +166,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = busy || files.length === 0;
-    downloadAllBtn.disabled = busy || files.length < 2;
+    downloadAllBtn.disabled = busy || files.length < 2 || noChange();
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -180,10 +194,10 @@
     if (videoUrl){ URL.revokeObjectURL(videoUrl); videoUrl = null; }
     dropzone.style.display = 'flex';
     volumeFieldset.disabled = true;
-    exportBtn.disabled = true;
     exportStatus.textContent = '';
     fileInput.value = '';
     renderFileList();
+    updateActions();
   }
 
   function loadIntoPreview(file){
@@ -220,8 +234,8 @@
     sourceVideo.classList.add('active');
     videoControls.classList.add('active');
     volumeFieldset.disabled = busy;
-    exportBtn.disabled = busy;
     exportStatus.textContent = '';
+    updateActions();
   }
 
   // ---------- export ----------
@@ -235,7 +249,7 @@
   }
 
   exportBtn.addEventListener('click', async () => {
-    if (!hasVideo || busy) return;
+    if (!hasVideo || busy || noChange()) return;
     const level = gainSlider.value;
     setBusy(true);
     exportStatus.textContent = 'Rendering… This takes about as long as the clip.';
@@ -255,7 +269,7 @@
   // Batch: applies the current volume level to every loaded file, one after another,
   // since each export plays the shared sourceVideo in real time.
   downloadAllBtn.addEventListener('click', async () => {
-    if (files.length < 2 || busy) return;
+    if (files.length < 2 || busy || noChange()) return;
     const level = gainSlider.value;
     setBusy(true);
     const startIndex = activeIndex;

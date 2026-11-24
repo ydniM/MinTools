@@ -56,8 +56,11 @@
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-merge' });
 </script>
 <script src="../../vendor/pdf-lib.min.js"></script>
+<script src="../../vendor/pdf.min.js"></script>
 <script>
 (function(){
+  pdfjsLib.GlobalWorkerOptions.workerSrc = '../../vendor/pdf.worker.min.js';
+
   const dropzone = document.getElementById('dropzone');
   const fileInput = document.getElementById('fileInput');
   const resultPanel = document.getElementById('resultPanel');
@@ -146,6 +149,19 @@
   Haven.wireDropzone(dropzone, fileInput, addFiles);
   addMoreBtn.addEventListener('click', () => fileInput.click());
 
+  // pdf-lib can't merge an encrypted PDF. pdf.js tells apart one that needs a password
+  // to open from one that opens but whose owner locked it against changes.
+  async function lockedNote(bytes){
+    try {
+      (await Haven.openPdf(bytes.slice())).destroy();
+    } catch (err){
+      if (err && err.name === 'PasswordException') return 'This file needs a password to open, so it can’t be used here.';
+      console.error(err);
+      return null;
+    }
+    return 'This file is locked against changes by its owner, so it can’t be merged here. Document Convert, Compress and OCR can still read it.';
+  }
+
   function addFiles(fileListArg){
     const picked = Array.from(fileListArg).filter(f => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'));
     if (!picked.length || busy) return;
@@ -159,10 +175,10 @@
       picked[i].arrayBuffer()
         .then(buf => {
           const bytes = new Uint8Array(buf);
-          return PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }).then(doc => {
+          return PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }).then(async doc => {
             item.bytes = bytes;
             item.pageCount = doc.isEncrypted ? null : doc.getPageCount();
-            if (doc.isEncrypted){ item.failNote = "This file is password-protected. It's left out of the merge."; item.failed = true; }
+            if (doc.isEncrypted){ item.failNote = await lockedNote(bytes); item.failed = true; }
           });
         })
         .catch(err => {
