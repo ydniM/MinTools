@@ -402,17 +402,11 @@
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
   chooseNewBtn.addEventListener('click', () => fileInput.click());
 
-  // pdf-lib can't save an encrypted PDF. pdf.js tells apart one that needs a password
-  // to open from one that opens but whose owner locked it against changes.
   async function lockedMessage(bytes, name, verb){
-    try {
-      (await Haven.openPdf(bytes.slice())).destroy();
-    } catch (err){
-      if (err && err.name === 'PasswordException') return `${name} needs a password to open, so it can’t be used here.`;
-      console.error(err);
-      return "Couldn't open that PDF. It may be password-protected or corrupted.";
-    }
-    return `${name} is locked against changes by its owner, so it can’t be ${verb} here. Document Convert, Compress and OCR can still read it.`;
+    const kind = await Haven.pdfLockKind(bytes);
+    if (kind === 'password') return `${name} needs a password to open, so it can’t be used here.`;
+    if (kind === 'owner') return `${name} is locked against changes by its owner, so it can’t be ${verb} here. Document Convert, Compress and OCR can still read it.`;
+    return "Couldn't open that PDF. It may be password-protected or corrupted.";
   }
 
   async function loadFile(file){

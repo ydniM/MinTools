@@ -149,17 +149,11 @@
   Haven.wireDropzone(dropzone, fileInput, addFiles);
   addMoreBtn.addEventListener('click', () => fileInput.click());
 
-  // pdf-lib can't merge an encrypted PDF. pdf.js tells apart one that needs a password
-  // to open from one that opens but whose owner locked it against changes.
   async function lockedNote(bytes){
-    try {
-      (await Haven.openPdf(bytes.slice())).destroy();
-    } catch (err){
-      if (err && err.name === 'PasswordException') return 'This file needs a password to open, so it can’t be used here.';
-      console.error(err);
-      return null;
-    }
-    return 'This file is locked against changes by its owner, so it can’t be merged here. Document Convert, Compress and OCR can still read it.';
+    const kind = await Haven.pdfLockKind(bytes);
+    if (kind === 'password') return 'This file needs a password to open, so it can’t be used here.';
+    if (kind === 'owner') return 'This file is locked against changes by its owner, so it can’t be merged here. Document Convert, Compress and OCR can still read it.';
+    return null;
   }
 
   function addFiles(fileListArg){

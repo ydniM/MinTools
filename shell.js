@@ -481,7 +481,7 @@ window.Haven = (function () {
       const source = sourceFile.size * 8 / video.duration * scale;
       bps = Math.min(bps, Math.max(1.5e6, source * 1.5));
     }
-    return { videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 256000 };
+    return { videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 160000 };
   }
 
   // Seeks and resolves once the frame there is ready. The listener goes on before the seek
@@ -1281,6 +1281,20 @@ window.Haven = (function () {
     return pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
   }
 
+  // pdf-lib can't save an encrypted PDF. pdf.js tells apart one that needs a password to
+  // open ('password') from one that opens but whose owner locked it against changes
+  // ('owner'). Anything else that stops pdf.js gives null.
+  async function pdfLockKind(bytes) {
+    try {
+      (await openPdf(bytes.slice())).destroy();
+      return 'owner';
+    } catch (err) {
+      if (err && err.name === 'PasswordException') return 'password';
+      console.error(err);
+      return null;
+    }
+  }
+
   // pdf-lib's copyPages brings each page's form widgets along but not the document's form
   // (/AcroForm), so fillable fields stopped being fillable. This copies the pages with one
   // shared copier, then lists the copied fields in the output's form, so each field is the
@@ -1480,5 +1494,5 @@ window.Haven = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initA11y);
   else initA11y();
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, copyPagesWithForm };
+  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, pdfLockKind, copyPagesWithForm };
 })();
