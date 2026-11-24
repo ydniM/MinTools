@@ -667,6 +667,8 @@
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(file);
     sourceVideo.src = videoUrl;
+    // The recorder caps its bitrate from the source file's own, so a small clip stays small.
+    sourceVideo.sourceFile = file;
     const openedUrl = videoUrl;
     sourceVideo.onerror = () => {
       if (videoUrl !== openedUrl) return;

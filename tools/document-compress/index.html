@@ -40,7 +40,7 @@
 
     <div class="actions">
       <button class="btn primary" id="downloadBtn" disabled>Compress &amp; download</button>
-      <button class="btn" id="downloadAllBtn" disabled>Compress all</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
     <p class="hint-text" id="exportStatus" aria-live="polite"></p>
     <p class="hint-text" id="batchStatus" style="display:none;" aria-live="polite"></p>
@@ -157,7 +157,7 @@
     downloadAllBtn.disabled = !canCompressAll();
   }
 
-  // "Compress all" waits until every PDF in the list has loaded.
+  // "Download all" waits until every PDF in the list has loaded.
   function canCompressAll(){
     return !busy && files.length >= 2 && files.every(f => f.pageCount != null);
   }
@@ -211,7 +211,7 @@
   // ---------- compress one PDF, independent of the live selection ----------
   // Loads its own pdf.js document and builds its own pdf-lib output document
   // every call, so a run against one file never shares state with another.
-  // Used by both the single Download button and "Compress all" (sequentially,
+  // Used by both the single Download button and "Download all" (sequentially,
   // one file fully finished before the next starts, since the pdf.js worker
   // is a shared resource).
   // Pages are capped at 50 megapixels, the same limit Document Convert uses, because the

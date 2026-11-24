@@ -135,7 +135,7 @@ window.Haven = (function () {
     { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'purple', category: 'video' },
 
     { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
-    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
+    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPEG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
     { id: 'document-editor',   name: 'Document Edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor', tint: 'lemon', category: 'document' },
     { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'mint', category: 'document' },
     { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'sky', category: 'document' },
@@ -470,9 +470,18 @@ window.Haven = (function () {
   // Without a bitrate Chrome picked about 1 to 2 Mbps, so a 34 Mbps 1440p60 recording came
   // out blocky with shifted colors. About 4 bits per pixel per second keeps it clean:
   // roughly 15 Mbps at 1440p, 8 Mbps at 1080p. Tools that set their own (Compress) win.
-  function defaultRecorderBitrates(canvas) {
-    const video = Math.round(Math.min(40e6, Math.max(1.5e6, canvas.width * canvas.height * 4)));
-    return { videoBitsPerSecond: video, audioBitsPerSecond: 256000 };
+  // Given the source file, the bitrate is also capped at 1.5 times the source's own (scaled
+  // to the output size, at least 1.5 Mbps), so a small phone clip isn't re-saved 4 to 5
+  // times bigger. The extra half makes up for Chrome's real-time encoder being less
+  // efficient than the one that made the source.
+  function defaultRecorderBitrates(canvas, sourceFile, video) {
+    let bps = Math.min(40e6, Math.max(1.5e6, canvas.width * canvas.height * 4));
+    if (sourceFile && video && isFinite(video.duration) && video.duration > 0 && video.videoWidth) {
+      const scale = (canvas.width * canvas.height) / (video.videoWidth * video.videoHeight) * (video.playbackRate || 1);
+      const source = sourceFile.size * 8 / video.duration * scale;
+      bps = Math.min(bps, Math.max(1.5e6, source * 1.5));
+    }
+    return { videoBitsPerSecond: Math.round(bps), audioBitsPerSecond: 256000 };
   }
 
   // Seeks and resolves once the frame there is ready. The listener goes on before the seek
@@ -495,6 +504,8 @@ window.Haven = (function () {
   // drawFrame(video, canvas, ctx) draws one frame (a plain copy for Trim, a filter, crop or
   // watermark for the others). Size the canvas before calling. videoBitsPerSecond and
   // audioBitsPerSecond are optional target bitrates. gain (Video Volume) sets the volume.
+  // sourceFile (or video.sourceFile, which the tools set when loading) lets the default
+  // bitrate follow the source's own.
   //
   // The audio always goes through Web Audio. The element shows each frame when its sound
   // reaches the speakers, but its captured audio skips that wait, so passed straight to
@@ -503,7 +514,7 @@ window.Haven = (function () {
   // from 50 ms early to under one frame. It taps a captured copy of the stream, because
   // createMediaElementSource would take over the element's own sound for good and leave
   // the preview mute after the first export.
-  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond, gain } = {}) {
+  async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond, gain, sourceFile } = {}) {
     const wasMuted = video.muted;
     video.muted = true;
     const tracks = [];
@@ -533,7 +544,7 @@ window.Haven = (function () {
         dest.stream.getAudioTracks().forEach(t => { tracks.push(t); outStream.addTrack(t); });
       }
 
-      const defaults = defaultRecorderBitrates(canvas);
+      const defaults = defaultRecorderBitrates(canvas, sourceFile || video.sourceFile, video);
       const recorder = new MediaRecorder(outStream, {
         mimeType,
         videoBitsPerSecond: videoBitsPerSecond || defaults.videoBitsPerSecond,

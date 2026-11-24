@@ -65,7 +65,7 @@
 
     <div class="actions">
       <button class="btn primary" id="exportBtn" disabled>Compress &amp; download</button>
-      <button class="btn" id="downloadAllBtn" disabled>Compress all</button>
+      <button class="btn" id="downloadAllBtn" disabled>Download all</button>
     </div>
     <p class="hint-text" id="exportStatus" aria-live="polite"></p>
   </section>
@@ -224,6 +224,8 @@
       videoUrl = URL.createObjectURL(file);
       sourceVideo.onerror = () => reject(new Error(`Couldn't load ${file.name}`));
       sourceVideo.src = videoUrl;
+      // The recorder caps its bitrate from the source file's own, so a small clip stays small.
+      sourceVideo.sourceFile = file;
       sourceVideo.onloadedmetadata = () => { hasVideo = true; resolve(); };
     });
     await Haven.finiteDuration(sourceVideo);
