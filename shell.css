@@ -83,6 +83,10 @@
   --line-height:1.6;
   /* Shared shorthand recipes, so a value can't drift out of sync between call sites. */
   --border-default:2px solid var(--border-color);
+  /* Edges of fields, checkboxes and slider tracks: darker than --border-color so a control's
+     outline reaches the 3:1 contrast WCAG asks for (3.3:1 on the page). Panels and buttons
+     keep the lighter border, since their text or fill already marks them out. */
+  --control-border:#9573F2;
   /* Shared column width so header/content/footer stay aligned. */
   --content-width:1200px;
   /* One border-radius for the whole site. */
@@ -259,7 +263,8 @@ header.shell-header::after{
   text-shadow:var(--text-shadow);
 }
 /* Terminal-prompt cursor: a sharp on/off blink (step-end), not a smooth
-   fade, so it reads as a blinking text cursor. */
+   fade, so it reads as a blinking text cursor. It blinks five times and then
+   stays lit, since WCAG asks for blinking to stop within 5 seconds. */
 @keyframes terminal-blink{
   0%, 49%{opacity:1;}
   50%, 100%{opacity:0;}
@@ -274,7 +279,7 @@ header.shell-header::after{
   margin-right:-5px;
 }
 .wordmark .site-name-cursor{
-  animation:terminal-blink 1s step-end infinite;
+  animation:terminal-blink 1s step-end 5;
 }
 @media (prefers-reduced-motion: reduce){
   .wordmark .site-name-cursor{animation:none;}
@@ -578,7 +583,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   width:100%;
   height:2px;
   border-radius:999px;
-  background:var(--border-color);
+  background:var(--control-border);
   cursor:pointer;
 }
 /* Was missing entirely: a fully custom-styled range input (track/thumb
@@ -589,12 +594,12 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 .field input[type=range]::-webkit-slider-runnable-track, .video-controls input[type=range]::-webkit-slider-runnable-track{
   height:2px;
   border-radius:999px;
-  background:var(--border-color);
+  background:var(--control-border);
 }
 .field input[type=range]::-moz-range-track, .video-controls input[type=range]::-moz-range-track{
   height:2px;
   border-radius:999px;
-  background:var(--border-color);
+  background:var(--control-border);
 }
 /* Same two-state pink as the toolbar buttons: soft at rest, vivid on hover. */
 .field input[type=range]::-webkit-slider-thumb, .video-controls input[type=range]::-webkit-slider-thumb{
@@ -604,7 +609,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   height:16px;
   border-radius:var(--radius);
   background:rgba(var(--pink-live-rgb),0.16);
-  border:2px solid var(--pink-soft);
+  border:2px solid var(--pink-vivid);
   margin-top:-7px;
   cursor:pointer;
 }
@@ -613,23 +618,23 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   height:16px;
   border-radius:var(--radius);
   background:rgba(var(--pink-live-rgb),0.16);
-  border:2px solid var(--pink-soft);
+  border:2px solid var(--pink-vivid);
   cursor:pointer;
 }
 .field input[type=range]:hover:not(:disabled)::-webkit-slider-thumb,
 .field input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb,
 .video-controls input[type=range]:hover:not(:disabled)::-webkit-slider-thumb,
-.video-controls input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{border-color:var(--pink-vivid);}
+.video-controls input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{border-color:var(--accent);}
 .field input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb,
 .video-controls input[type=range]:focus-visible:not(:disabled)::-webkit-slider-thumb{box-shadow:0 0 0 2px var(--accent);}
 .field input[type=range]:hover:not(:disabled)::-moz-range-thumb,
 .field input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb,
 .video-controls input[type=range]:hover:not(:disabled)::-moz-range-thumb,
-.video-controls input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb{border-color:var(--pink-vivid);}
+.video-controls input[type=range]:focus-visible:not(:disabled)::-moz-range-thumb{border-color:var(--accent);}
 .field select{
   background:var(--panel-bg-solid);
   color:var(--text-color);
-  border:var(--border-default);
+  border:2px solid var(--control-border);
   border-radius:var(--radius);
   padding:10px 12px;
   font-family:var(--font-body);
@@ -663,7 +668,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 .field input[type=number], .field input[type=text]{
   background:var(--panel-bg-solid);
   color:var(--text-color);
-  border:var(--border-default);
+  border:2px solid var(--control-border);
   border-radius:var(--radius);
   padding:10px 12px;
   font-family:var(--font-body);
@@ -709,7 +714,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   line-height:var(--line-height);
   color:var(--text-color);
   background:var(--panel-bg-solid);
-  border:var(--border-default);
+  border:2px solid var(--control-border);
   border-radius:var(--radius);
   padding:10px 12px;
   transition:var(--transition-hover);
@@ -745,7 +750,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
   width:100%;
   height:42px;
   padding:4px;
-  border:var(--border-default);
+  border:2px solid var(--control-border);
   border-radius:var(--radius);
   background:var(--panel-bg-solid);
   cursor:pointer;
@@ -810,7 +815,7 @@ input[type=checkbox]{
   height:16px;
   flex-shrink:0;
   margin:0;
-  border:var(--border-default);
+  border:2px solid var(--control-border);
   border-radius:calc(var(--radius) - 2px);
   background:var(--panel-bg-solid);
   cursor:pointer;
@@ -823,11 +828,11 @@ input[type=checkbox]:hover:not(:disabled), input[type=checkbox]:focus-visible:no
   box-shadow:var(--shadow-pop);
 }
 input[type=checkbox]:checked{
-  border-color:var(--pink-soft);
+  border-color:var(--pink-vivid);
   background:rgba(var(--pink-live-rgb),0.16);
 }
 input[type=checkbox]:checked:hover, input[type=checkbox]:checked:focus-visible{
-  border-color:var(--pink-vivid);
+  border-color:var(--accent);
 }
 input[type=checkbox]:checked::after{
   content:'';
