@@ -101,7 +101,9 @@ by name: a bare `video/mp4` got VP9 and Opus in an .mp4), `MP4_TYPES`,
 `defaultRecorderBitrates`, `encodeMp3` (lamejs, yields with progress, optional ID3 tag in
 front; downmixes 5.1 and resamples above 48 kHz first), `MP3_BITRATES`, `isLosslessAudio`,
 `readId3Tag`, `sourceKbps` (cover art left out), `nearestBitrate`, `keepImageFormat`,
-`canvasToBlob`, `saveCanvasKeepingFormat` (image output follows the input's format),
+`canvasToBlob`, `saveCanvasKeepingFormat` (image output follows the input's format; pass
+the source file to keep its EXIF), `copyJpegExif` (JPEG edits keep the date taken, camera,
+lens and exposure from a short list; never GPS or thumbnails; Orientation set to 1),
 `openPdf` (pdf.js with eval off: CVE-2024-4367), `copyPagesWithForm` (Document Merge and
 Organize: keeps fillable fields; links to pages that weren't copied are dropped so they
 don't drag hidden page copies along), `rememberSettings(toolId)` (saves controls marked `data-remember` to localStorage
@@ -142,6 +144,16 @@ the identical thing, not before.
   keep fillable form fields. Image Merge's grid can crop to fill or show each
   image whole (cells take the median shape, never upscale). Image Merge picks JPEG when any input is a JPEG
   (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
+- **Batch buttons are all "Download all"**, and image formats are written "JPEG" in the UI
+  (the file extension stays .jpg).
+- **Defaults chosen on 2026-11-23:** Image Compress follows the input's format until she
+  picks one (not remembered; File size mode uses WebP for PNGs); Image Convert targets
+  JPEG; Video Strip saves MP3; Video Volume at 100% and Speed at 1x disable export;
+  Images to PDF embeds a JPEG's own bytes when it needs no rotation, and gives a Letter or
+  A4 page to a paper-shaped scan with no dpi. Re-rendered video caps its bitrate at 1.5x
+  the source's own (tools set `sourceVideo.sourceFile`). Bad files are still reported with
+  `alert()`: it's unmissable and the same in every tool. Owner-locked PDFs are refused by
+  pdf-lib tools with a message pointing to Convert, Compress and OCR, which can read them.
 - **Batch tools** (13 of them) share one pattern: a `.file-list` with `data-id` rows, a
   "Download all" button, `Haven.wireFileList`, `Haven.downloadSequentially`, and a
   `downloaded` flag driving `Haven.warnBeforeUnload`.
@@ -183,6 +195,9 @@ the identical thing, not before.
   heading color with a hard offset text shadow. No gradient-clipped text. No
   `backdrop-filter` behind text (blurs it on HiDPI screens).
 - IBM Plex Mono everywhere, weights 400 and 600 only.
+- Form-control edges (fields, selects, swatches, checkboxes, slider tracks) use
+  `--control-border` (3.3:1); panels and buttons keep the lighter `--border-color`. The
+  wordmark cursor blinks five times, then stays lit (WCAG 2.2.2).
 - Colors, shadows, sizes and fonts are tokens at the top of `shell.css`. Tokenize values that
   represent one real shared decision. Don't force coincidentally equal numbers into tokens.
 - All native chrome is restyled (range sliders, checkboxes, number steppers, scrollbars,
