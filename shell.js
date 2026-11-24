@@ -1112,13 +1112,140 @@ window.Haven = (function () {
     });
   }
   // Saves a canvas as "name (verb).ext" in the input's format. Returns false if it
-  // couldn't be encoded, after telling her why.
-  async function saveCanvasKeepingFormat(canvas, inputType, name, verb) {
+  // couldn't be encoded, after telling her why. With sourceFile, a JPEG keeps the
+  // source photo's date taken and camera details (copyJpegExif).
+  async function saveCanvasKeepingFormat(canvas, inputType, name, verb, sourceFile) {
     const fmt = keepImageFormat(inputType);
-    const blob = await canvasToBlob(canvas, fmt.mime, fmt.quality);
+    let blob = await canvasToBlob(canvas, fmt.mime, fmt.quality);
     if (!blob) { alert('This image is too big for the browser to save. Try making it smaller in Image Transform first.'); return false; }
+    if (sourceFile && fmt.mime === 'image/jpeg') blob = await copyJpegExif(sourceFile, blob);
     await downloadSequentially([{ name: `${baseName(name)} (${verb}).${fmt.ext}`, blob }]);
     return true;
+  }
+
+  // ---------- images: keep the date taken ----------
+  // A canvas-made JPEG has no EXIF, so edited photos lost their date taken, which photo
+  // apps sort by. This copies a whitelist of date and camera tags from the source JPEG
+  // into the output. GPS, MakerNote and thumbnails are left out on purpose, and
+  // Orientation is written as 1 because the pixels are already drawn upright.
+  const EXIF_IFD0_TAGS = [0x010F, 0x0110, 0x0132, 0x013B, 0x8298];
+  const EXIF_SUB_TAGS = [0x829A, 0x829D, 0x8827, 0x9003, 0x9004, 0x9010, 0x9011, 0x9012, 0x9291, 0x920A, 0xA405, 0xA433, 0xA434];
+  const EXIF_TYPE_SIZE = { 2: 1, 3: 2, 4: 4, 5: 8, 10: 8 };
+
+  // Finds the "Exif\0\0" APP1 payload (the TIFF data) in a JPEG File/Blob, or null.
+  async function readJpegExifTiff(file) {
+    const read = async (start, len) => new Uint8Array(await file.slice(start, start + len).arrayBuffer());
+    const soi = await read(0, 2);
+    if (soi[0] !== 0xFF || soi[1] !== 0xD8) return null;
+    let pos = 2;
+    for (let guard = 0; guard < 64; guard++) {
+      const h = await read(pos, 10);
+      if (h.length < 4 || h[0] !== 0xFF) return null;
+      const marker = h[1];
+      if (marker === 0xDA || marker === 0xD9) return null;
+      const len = (h[2] << 8) | h[3];
+      if (marker === 0xE1 && h[4] === 0x45 && h[5] === 0x78 && h[6] === 0x69 && h[7] === 0x66 && h[8] === 0 && h[9] === 0) {
+        return read(pos + 10, len - 8);
+      }
+      pos += 2 + len;
+    }
+    return null;
+  }
+
+  // Reads the whitelisted entries of one IFD as { tag, type, count, bytes } with the
+  // value bytes already converted to little-endian.
+  function readExifIfd(view, le, offset, whitelist) {
+    const out = [];
+    let pointer = 0;
+    const n = view.getUint16(offset, le);
+    for (let i = 0; i < n; i++) {
+      const e = offset + 2 + i * 12;
+      const tag = view.getUint16(e, le), type = view.getUint16(e + 2, le), count = view.getUint32(e + 4, le);
+      if (tag === 0x8769) pointer = view.getUint32(e + 8, le);
+      const size = EXIF_TYPE_SIZE[type];
+      if (!whitelist.includes(tag) || !size || !count) continue;
+      const total = size * count;
+      const at = total <= 4 ? e + 8 : view.getUint32(e + 8, le);
+      if (at + total > view.byteLength) throw new Error('EXIF value out of range');
+      const bytes = new Uint8Array(total);
+      const dv = new DataView(bytes.buffer);
+      const unit = type === 3 ? 2 : (type === 2 ? 1 : 4);
+      for (let j = 0; j < total; j += unit) {
+        if (unit === 1) bytes[j] = view.getUint8(at + j);
+        else if (unit === 2) dv.setUint16(j, view.getUint16(at + j, le), true);
+        else dv.setUint32(j, view.getUint32(at + j, le), true);
+      }
+      out.push({ tag, type, count, bytes });
+    }
+    return { entries: out, pointer };
+  }
+
+  async function copyJpegExif(srcFile, outBlob) {
+    try {
+      if (!srcFile || !outBlob) return outBlob;
+      const tiff = await readJpegExifTiff(srcFile);
+      if (!tiff || tiff.length < 8) return outBlob;
+      const out = new Uint8Array(await outBlob.arrayBuffer());
+      if (out[0] !== 0xFF || out[1] !== 0xD8) return outBlob;
+
+      const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength);
+      const order = view.getUint16(0, false);
+      if (order !== 0x4949 && order !== 0x4D4D) return outBlob;
+      const le = order === 0x4949;
+      const ifd0 = readExifIfd(view, le, view.getUint32(4, le), EXIF_IFD0_TAGS);
+      const sub = ifd0.pointer ? readExifIfd(view, le, ifd0.pointer, EXIF_SUB_TAGS).entries : [];
+      const e0 = ifd0.entries.concat([{ tag: 0x0112, type: 3, count: 1, bytes: new Uint8Array([1, 0]) }]);
+      if (sub.length) e0.push({ tag: 0x8769, type: 4, count: 1, bytes: new Uint8Array(4) });
+      const ifds = [e0, sub].filter(list => list.length);
+      ifds.forEach(list => list.sort((a, b) => a.tag - b.tag));
+
+      // Layout: 8-byte header, the IFDs, then values longer than 4 bytes, each at an even offset.
+      let size = 8;
+      const ifdAt = ifds.map(list => { const at = size; size += 2 + list.length * 12 + 4; return at; });
+      const dataAt = new Map();
+      ifds.flat().forEach(en => { if (en.bytes.length > 4) { dataAt.set(en, size); size += en.bytes.length + (en.bytes.length & 1); } });
+      if (size > 65000) return outBlob;
+      if (sub.length) new DataView(e0.find(en => en.tag === 0x8769).bytes.buffer).setUint32(0, ifdAt[1], true);
+
+      const t = new Uint8Array(size);
+      const w = new DataView(t.buffer);
+      w.setUint16(0, 0x4949); w.setUint16(2, 42, true); w.setUint32(4, 8, true);
+      ifds.forEach((list, k) => {
+        let p = ifdAt[k];
+        w.setUint16(p, list.length, true); p += 2;
+        list.forEach(en => {
+          w.setUint16(p, en.tag, true); w.setUint16(p + 2, en.type, true); w.setUint32(p + 4, en.count, true);
+          if (en.bytes.length > 4) { w.setUint32(p + 8, dataAt.get(en), true); t.set(en.bytes, dataAt.get(en)); }
+          else t.set(en.bytes, p + 8);
+          p += 12;
+        });
+        w.setUint32(p, 0, true);
+      });
+
+      const app1 = new Uint8Array(10 + size);
+      app1.set([0xFF, 0xE1, (size + 8) >> 8, (size + 8) & 0xFF, 0x45, 0x78, 0x69, 0x66, 0, 0]);
+      app1.set(t, 10);
+
+      // Copy the output's own segments, dropping any EXIF APP1 it already has.
+      const parts = [];
+      let pos = 2;
+      while (pos + 4 <= out.length) {
+        if (out[pos] !== 0xFF) return outBlob;
+        const marker = out[pos + 1];
+        if (marker === 0xDA) break;
+        const end = pos + 2 + ((out[pos + 2] << 8) | out[pos + 3]);
+        const isExif = marker === 0xE1 && out[pos + 4] === 0x45 && out[pos + 5] === 0x78 && out[pos + 6] === 0x69 && out[pos + 7] === 0x66;
+        if (!isExif) parts.push(out.subarray(pos, end));
+        pos = end;
+      }
+      parts.push(out.subarray(pos));
+      // A JFIF segment has to come first, so the EXIF goes right after it when there is one.
+      const jfifFirst = parts.length > 1 && parts[0][1] === 0xE0;
+      const ordered = jfifFirst ? [parts[0], app1, ...parts.slice(1)] : [app1, ...parts];
+      return new Blob([out.subarray(0, 2), ...ordered], { type: 'image/jpeg' });
+    } catch (e) {
+      return outBlob;
+    }
   }
 
   // ---------- audio: default output format ----------
@@ -1353,5 +1480,5 @@ window.Haven = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initA11y);
   else initA11y();
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, copyPagesWithForm };
+  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, copyPagesWithForm };
 })();

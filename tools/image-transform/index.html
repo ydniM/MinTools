@@ -249,6 +249,7 @@
   let hasImage = false;
   let originalName = 'image';
   let originalType = 'image/png';
+  let originalFile = null;
   let cropRatio = null; // null = free, else a number (w/h)
   let pendingCrop = null; // { x, y, w, h } in canvas pixels, while a drag selection exists
   let isDraggingCrop = false;
@@ -489,6 +490,7 @@
       }
       originalName = file.name;
       originalType = file.type;
+      originalFile = file;
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       overlay.width = img.naturalWidth;
@@ -804,7 +806,7 @@
   downloadBtn.addEventListener('click', async () => {
     downloadBtn.disabled = true;
     try {
-      if (await Haven.saveCanvasKeepingFormat(canvas, originalType, originalName, 'transformed')) downloaded = true;
+      if (await Haven.saveCanvasKeepingFormat(canvas, originalType, originalName, 'transformed', originalFile)) downloaded = true;
     } finally {
       syncActionButtons();
     }

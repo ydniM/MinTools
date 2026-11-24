@@ -649,6 +649,7 @@
           name: file.name,
           size: file.size,
           type: file.type,
+          file,
           sourceCanvas: document.createElement('canvas'),
           sourceCtx: null,
           canvasHistory: null,
@@ -731,8 +732,9 @@
       for (let i = 0; i < ready.length; i++){
         batchStatus.textContent = `Saving ${i + 1} of ${ready.length}…`;
         const fmt = Haven.keepImageFormat(ready[i].type);
-        const blob = await Haven.canvasToBlob(snapshotCanvas(ready[i].canvasHistory.current()), fmt.mime, fmt.quality);
+        let blob = await Haven.canvasToBlob(snapshotCanvas(ready[i].canvasHistory.current()), fmt.mime, fmt.quality);
         if (!blob){ failed.push(ready[i].name); continue; }
+        if (fmt.mime === 'image/jpeg') blob = await Haven.copyJpegExif(ready[i].file, blob);
         results.push({ name: Haven.baseName(ready[i].name) + ' (watermarked).' + fmt.ext, blob });
         saved.push(ready[i]);
       }
@@ -761,7 +763,7 @@
     if (!entry) return;
     downloadBtn.disabled = true;
     try {
-      if (await Haven.saveCanvasKeepingFormat(snapshotCanvas(entry.canvasHistory.current()), entry.type, entry.name, 'watermarked')) entry.downloaded = true;
+      if (await Haven.saveCanvasKeepingFormat(snapshotCanvas(entry.canvasHistory.current()), entry.type, entry.name, 'watermarked', entry.file)) entry.downloaded = true;
     } finally {
       syncNavButtons();
     }

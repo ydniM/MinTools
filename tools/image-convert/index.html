@@ -34,11 +34,11 @@
       <div class="field" style="margin-top:10px;">
         <select id="formatSelect" data-remember="format">
           <option value="image/png">PNG</option>
-          <option value="image/jpeg">JPEG</option>
+          <option value="image/jpeg" selected>JPEG</option>
           <option value="image/webp">WebP</option>
         </select>
       </div>
-      <div class="field" id="qualityField" style="display:none;margin-top:10px;">
+      <div class="field" id="qualityField" style="margin-top:10px;">
         <label for="qualitySlider">Quality <span id="qualityOut">85%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="85">
       </div>
@@ -216,8 +216,10 @@
     currentBlob = null;
     downloadBtn.disabled = true;
     outSizeOut.textContent = 'converting…';
+    const item = files[activeIndex];
     const source = format === 'image/jpeg' ? Haven.flattenOnWhite(canvas, canvas.width, canvas.height) : canvas;
-    source.toBlob(blob => {
+    source.toBlob(async blob => {
+      blob = await withExif(item, blob, format);
       if (myToken !== requestToken) return;
       outFormatOut.textContent = format.replace('image/', '').toUpperCase();
       if (!blob){
@@ -230,6 +232,12 @@
       outSizeOut.textContent = Haven.formatBytes(blob.size);
       downloadBtn.disabled = false;
     }, format, useQuality ? parseInt(qualitySlider.value, 10) / 100 : undefined);
+  }
+
+  // A JPEG made from a JPEG keeps the photo's date taken and camera details.
+  async function withExif(item, blob, format){
+    if (!blob || format !== 'image/jpeg' || item.file.type !== 'image/jpeg') return blob;
+    return Haven.copyJpegExif(item.file, blob);
   }
 
   formatSelect.addEventListener('change', reencode);
@@ -287,7 +295,7 @@
         batchStatus.textContent = `Converting ${i + 1} of ${queue.length}…`;
         const item = queue[i];
         if (!item.img){ notReady.push(item.name); continue; }
-        const blob = await encodeImage(item.img, format, q);
+        const blob = await withExif(item, await encodeImage(item.img, format, q), format);
         if (!blob){ failed.push(item.name); continue; }
         results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });
       }

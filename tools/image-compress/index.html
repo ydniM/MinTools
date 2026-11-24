@@ -38,7 +38,7 @@
     <div>
       <h2>Format</h2>
       <div class="field" style="margin-top:10px;">
-        <select id="formatSelect" data-remember="format">
+        <select id="formatSelect">
           <option value="image/jpeg">JPEG</option>
           <option value="image/webp">WebP</option>
           <option value="image/png">PNG</option>
@@ -298,6 +298,8 @@ const PngEncoder = (function(){
   let requestToken = 0;
   let debounceTimer = null;
   let downloaded = false;
+  // Format follows each input until she picks one herself, then her pick sticks.
+  let formatManual = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
   Haven.wireDropzone(dropzone, imageInput, addFiles);
@@ -358,7 +360,7 @@ const PngEncoder = (function(){
   // A row's detail shows the original size, or once a File size result exists
   // for the current settings, the size and quality it came out at.
   function currentFit(item){
-    return item.fit && item.fit.key === fitKey() ? item.fit : null;
+    return item.fit && item.fit.key === fitKey(item) ? item.fit : null;
   }
   function detailText(item){
     const fit = currentFit(item);
@@ -423,6 +425,7 @@ const PngEncoder = (function(){
     canvasWrap.classList.add('active');
     resultPanel.classList.add('active');
     origSizeOut.textContent = Haven.formatBytes(originalBytes);
+    syncAutoFormat();
     renderFileList();
     reencode();
   }
@@ -449,14 +452,15 @@ const PngEncoder = (function(){
       }
       const item = files[activeIndex];
       const fit = await fitUnderSize(canvas, format, limit, originalBytes, () => myToken !== requestToken);
+      if (fit.status === 'ok') await keepExif(item, fit, format, limit);
       if (myToken !== requestToken) return;
-      item.fit = Object.assign({ key: fitKey() }, fit, { blob: undefined });
+      item.fit = Object.assign({ key: fitKey(item) }, fit, { blob: undefined });
       renderFileList();
       handleFit(fit, format, limit);
       return;
     }
     const q = parseInt(qualitySlider.value, 10) / 100;
-    const blob = await encodeCanvas(canvas, format, q);
+    const blob = await withExif(files[activeIndex], await encodeCanvas(canvas, format, q), format);
     if (myToken === requestToken) handleBlob(blob, format);
   }
 
@@ -488,6 +492,31 @@ const PngEncoder = (function(){
     if (fit.resized && currentBlob){
       showStatus(`Even low quality was too big at full size, so the image was made smaller to fit under ${Haven.formatBytes(limit)}.`);
     }
+  }
+
+  // A JPEG made from a JPEG keeps the photo's date taken and camera details.
+  async function withExif(item, blob, format){
+    if (!blob || format !== 'image/jpeg' || item.file.type !== 'image/jpeg') return blob;
+    return Haven.copyJpegExif(item.file, blob);
+  }
+  // Same for a File size result, unless the extra bytes would push it over the limit.
+  async function keepExif(item, fit, format, limit){
+    const blob = await withExif(item, fit.blob, format);
+    if (blob.size <= limit){ fit.blob = blob; fit.size = blob.size; }
+  }
+
+  // JPEG and WebP inputs keep their format. Anything else saves as PNG, or as WebP
+  // in File size mode, since PNG has no quality setting to search.
+  function autoFormat(type){
+    if (type === 'image/jpeg' || type === 'image/webp') return type;
+    return mode === 'target' ? 'image/webp' : 'image/png';
+  }
+  function formatFor(item){
+    return formatManual ? formatSelect.value : autoFormat(item.file.type);
+  }
+  function syncAutoFormat(){
+    if (!formatManual && files[activeIndex]) formatSelect.value = autoFormat(files[activeIndex].file.type);
+    syncFormatUI();
   }
 
   function extFor(format){
@@ -534,8 +563,8 @@ const PngEncoder = (function(){
     return Math.floor(n * parseInt(targetUnit.value, 10));
   }
   // Results are remembered per file only for the settings they were made with.
-  function fitKey(){
-    return mode === 'target' ? formatSelect.value + '|' + targetBytes() : null;
+  function fitKey(item){
+    return mode === 'target' ? formatFor(item) + '|' + targetBytes() : null;
   }
 
   function setMode(next){
@@ -551,7 +580,7 @@ const PngEncoder = (function(){
   // PNG has no quality setting to search, so File size only works with JPEG
   // and WebP. Picking PNG falls back to Quality and says why.
   function syncFormatUI(){
-    const isPng = formatSelect.value === 'image/png';
+    const isPng = formatManual && formatSelect.value === 'image/png';
     targetModeBtn.disabled = isPng;
     pngTargetHint.style.display = isPng ? 'block' : 'none';
     if (isPng && mode === 'target') setMode('quality');
@@ -560,6 +589,7 @@ const PngEncoder = (function(){
   modeButtons.forEach(btn => btn.addEventListener('click', () => {
     if (btn.disabled || btn.dataset.mode === mode) return;
     setMode(btn.dataset.mode);
+    syncAutoFormat();
     reencode();
   }));
   targetInput.addEventListener('input', () => {
@@ -621,7 +651,7 @@ const PngEncoder = (function(){
     return { status: 'failed' };
   }
 
-  formatSelect.addEventListener('change', () => { syncFormatUI(); renderFileList(); reencode(); });
+  formatSelect.addEventListener('change', () => { formatManual = true; syncFormatUI(); renderFileList(); reencode(); });
   syncFormatUI();
   qualitySlider.addEventListener('input', () => {
     qualityOut.textContent = qualitySlider.value + '%';
@@ -666,12 +696,9 @@ const PngEncoder = (function(){
 
   downloadAllBtn.addEventListener('click', async () => {
     if (files.length < 2) return;
-    const format = formatSelect.value;
     const q = parseInt(qualitySlider.value, 10) / 100;
-    const ext = extFor(format);
     const limit = mode === 'target' ? targetBytes() : null;
     if (mode === 'target' && !limit){ showStatus('Type a file size above to compress to.'); return; }
-    const key = fitKey();
     const unfit = [];
     let resizedCount = 0;
     // A copy, so removing or adding files while this runs doesn't shift the loop.
@@ -687,13 +714,16 @@ const PngEncoder = (function(){
         batchStatus.textContent = `Compressing ${i + 1} of ${queue.length}…`;
         const item = queue[i];
         if (!item.img){ notReady.push(item.name); continue; }
+        const format = formatFor(item);
+        const ext = extFor(format);
         if (limit){
           const off = document.createElement('canvas');
           off.width = item.img.naturalWidth;
           off.height = item.img.naturalHeight;
           off.getContext('2d').drawImage(item.img, 0, 0);
           const fit = await fitUnderSize(off, format, limit, item.size, () => false);
-          item.fit = Object.assign({ key }, fit, { blob: undefined });
+          if (fit.status === 'ok') await keepExif(item, fit, format, limit);
+          item.fit = Object.assign({ key: fitKey(item) }, fit, { blob: undefined });
           renderFileList();
           if (fit.status === 'fits'){ kept.push(item.name); continue; }
           if (fit.status !== 'ok'){ (fit.tooLarge ? failed : unfit).push(item.name); continue; }
@@ -701,7 +731,7 @@ const PngEncoder = (function(){
           results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob: fit.blob });
           continue;
         }
-        const blob = await encodeImage(item.img, format, q);
+        const blob = await withExif(item, await encodeImage(item.img, format, q), format);
         if (!blob){ failed.push(item.name); continue; }
         if (blob.size >= item.size){ kept.push(item.name); continue; }
         results.push({ name: Haven.baseName(item.name) + ' (compressed).' + ext, blob });

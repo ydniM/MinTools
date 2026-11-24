@@ -491,7 +491,7 @@
     if (!item) return;
     downloadBtn.disabled = true;
     try {
-      if (await Haven.saveCanvasKeepingFormat(canvas, item.file.type, originalName, 'adjusted')) downloaded = true;
+      if (await Haven.saveCanvasKeepingFormat(canvas, item.file.type, originalName, 'adjusted', item.file)) downloaded = true;
     } finally {
       syncActionButtons();
     }
@@ -529,8 +529,9 @@
         const item = queue[i];
         if (!item.img){ notReady.push(item.name); continue; }
         const fmt = Haven.keepImageFormat(item.file.type);
-        const blob = await encodeImage(item.img, filterString, fmt);
+        let blob = await encodeImage(item.img, filterString, fmt);
         if (!blob){ failed.push(item.name); continue; }
+        if (fmt.mime === 'image/jpeg') blob = await Haven.copyJpegExif(item.file, blob);
         results.push({ name: Haven.baseName(item.name) + ' (adjusted).' + fmt.ext, blob });
       }
       batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
