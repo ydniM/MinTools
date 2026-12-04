@@ -91,7 +91,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=20"></script>
+<script src="../../shell.js?v=21"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
@@ -396,7 +396,7 @@
     const canvas = await renderFullRes(pageNum);
     const mime = formatSelect.value;
     const ext = mime === 'image/png' ? 'png' : 'jpg';
-    const blob = await new Promise(res => canvas.toBlob(res, mime, 0.92));
+    const blob = await new Promise(res => canvas.toBlob(res, mime, 1));
     const scaledDown = canvas.scaledDown;
     canvas.width = canvas.height = 0;
     if (!blob) throw new Error('The browser could not encode page ' + pageNum + '.');
@@ -741,7 +741,7 @@
         // that is under half the PNG's size: a 129 KB WebP photo once made a 2 MB PDF as
         // PNG, while a screenshot is about the same size either way and its text stays
         // sharper as PNG.
-        const toBlob = type => new Promise(res => canvas.toBlob(res, type, 0.92));
+        const toBlob = type => new Promise(res => canvas.toBlob(res, type, 1));
         let blob, asJpeg;
         if (item.type === 'image/jpeg'){
           asJpeg = true; blob = await toBlob('image/jpeg');

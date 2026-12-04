@@ -72,7 +72,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=20"></script>
+<script src="../../shell.js?v=21"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-metadata' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-metadata' });
@@ -444,7 +444,7 @@
       off.width = item.img.naturalWidth;
       off.height = item.img.naturalHeight;
       off.getContext('2d').drawImage(item.img, 0, 0);
-      const blob = await Haven.canvasToBlob(off, 'image/jpeg', 0.92);
+      const blob = await Haven.canvasToBlob(off, 'image/jpeg', 1);
       if (!blob) throw new Error(`Couldn't remove the metadata from ${item.name}. Try a different file.`);
       return blob;
     }

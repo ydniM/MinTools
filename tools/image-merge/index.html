@@ -99,8 +99,8 @@
         <button class="mode-btn" data-format="image/webp">WebP</button>
       </div>
       <div class="field" id="qualityField" style="display:none;margin-top:10px;">
-        <label for="qualitySlider">Quality <span id="qualityOut">85%</span></label>
-        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="85">
+        <label for="qualitySlider">Quality <span id="qualityOut">100%</span></label>
+        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="100">
       </div>
     </fieldset>
 
@@ -126,7 +126,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=20"></script>
+<script src="../../shell.js?v=21"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
@@ -227,8 +227,6 @@
           return;
         }
         item.img = img;
-        item.hasAlpha = hasTransparency(img);
-        item.photoPng = item.type === 'image/png' && item.size / (img.naturalWidth * img.naturalHeight) > 0.6;
         settle();
       };
       img.onerror = () => {
@@ -446,26 +444,9 @@
     if (formatManual || !images.length) return;
     setFormat(images.some(i => i.type === 'image/jpeg') ? 'image/jpeg'
       : images.some(i => i.type === 'image/webp') ? 'image/webp'
-      : images.some(i => i.photoPng) && !images.some(i => i.hasAlpha) ? 'image/jpeg'
       : 'image/png');
   }
-  // Photos saved as PNG would also merge into a huge PNG. A PNG counts as a photo when it
-  // doesn't compress like a screenshot: photos take well over half a byte per pixel as
-  // PNG, screenshots and graphics far less. Any transparency keeps the merge PNG, since
-  // JPEG would turn it white.
-  function hasTransparency(img){
-    try {
-      const c = document.createElement('canvas');
-      c.width = c.height = 128;
-      const x = c.getContext('2d', { willReadFrequently: true });
-      x.drawImage(img, 0, 0, 128, 128);
-      const d = x.getImageData(0, 0, 128, 128).data;
-      for (let k = 3; k < d.length; k += 4) if (d[k] < 255) return true;
-      return false;
-    } catch (e) {
-      return true;
-    }
-  }
+
 
   function setFormat(f){
     format = f;

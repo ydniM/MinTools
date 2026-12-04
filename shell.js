@@ -1100,7 +1100,7 @@ window.Haven = (function () {
   // Output follows the input's format: a photo saved as PNG comes out several times bigger.
   // Formats Chrome can't write (GIF, BMP, AVIF, SVG) save as PNG.
   function keepImageFormat(type) {
-    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', quality: 0.9 };
+    if (type === 'image/jpeg') return { mime: 'image/jpeg', ext: 'jpg', quality: 1 };
     if (type === 'image/webp') return { mime: 'image/webp', ext: 'webp', quality: 0.9 };
     return { mime: 'image/png', ext: 'png' };
   }

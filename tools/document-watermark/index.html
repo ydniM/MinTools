@@ -113,7 +113,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=20"></script>
+<script src="../../shell.js?v=21"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-watermark' });
@@ -274,7 +274,7 @@
         c.width = img.naturalWidth; c.height = img.naturalHeight;
         const cctx = c.getContext('2d');
         cctx.drawImage(img, 0, 0);
-        const toBlob = type => new Promise(res => c.toBlob(res, type, 0.92));
+        const toBlob = type => new Promise(res => c.toBlob(res, type, 1));
         const png = await toBlob('image/png');
         if (!png) throw new Error('PNG encode returned nothing');
         const alpha = cctx.getImageData(0, 0, c.width, c.height).data;

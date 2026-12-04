@@ -133,7 +133,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=18`, `shell.js?v=20`.
+  content changes. Currently `shell.css?v=18`, `shell.js?v=21`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -146,11 +146,14 @@ the identical thing, not before.
   empty cells use the Background color, or the border color when a colored border is on), or fill rows (justified rows:
   whole images in list order, each row scaled to the full width, no empty space; the
   stepper then counts rows, defaulting to the most square result). Image Merge picks JPEG when any input is a JPEG
-  (PNG of merged photos came out 5x bigger than the originals), or when PNG inputs are
-  photos (over 0.6 bytes per pixel) and none has transparency, and offers JPEG, PNG and
-  WebP at quality 85. Its Size choice (Full size, Large = 12 MP, Medium = 4 MP; Large by
+  (PNG of merged photos came out 5x bigger than the originals), and never turns PNG inputs
+  into JPEG on its own. It offers JPEG, PNG and WebP. Its Size choice (Full size, Large = 12 MP, Medium = 4 MP; Large by
   default) caps the pixel count, because 27 phone photos merged at full size made a 22 MP
   file: 40 MB as PNG, 18 MB as JPEG.
+- **JPEG quality defaults to 100% everywhere** (Mindy's rule: no JPEG artifacts by
+  default), except Image and Document Compress, whose whole job is trading quality for
+  size. At 100% a pink border next to photos differed from PNG by at most 3 of 255 levels,
+  at half the file size.
 - **Batch buttons are all "Download all"**, and image formats are written "JPEG" in the UI
   (the file extension stays .jpg).
 - **Defaults chosen on 2026-11-23:** Image Compress follows the input's format until she
