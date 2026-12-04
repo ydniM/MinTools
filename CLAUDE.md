@@ -146,7 +146,11 @@ the identical thing, not before.
   empty cells use the Background color, or the border color when a colored border is on), or fill rows (justified rows:
   whole images in list order, each row scaled to the full width, no empty space; the
   stepper then counts rows, defaulting to the most square result). Image Merge picks JPEG when any input is a JPEG
-  (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
+  (PNG of merged photos came out 5x bigger than the originals), or when PNG inputs are
+  photos (over 0.6 bytes per pixel) and none has transparency, and offers JPEG, PNG and
+  WebP at quality 85. Its Size choice (Full size, Large = 12 MP, Medium = 4 MP; Large by
+  default) caps the pixel count, because 27 phone photos merged at full size made a 22 MP
+  file: 40 MB as PNG, 18 MB as JPEG.
 - **Batch buttons are all "Download all"**, and image formats are written "JPEG" in the UI
   (the file extension stays .jpg).
 - **Defaults chosen on 2026-11-23:** Image Compress follows the input's format until she

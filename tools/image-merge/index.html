@@ -83,6 +83,15 @@
     </fieldset>
 
     <fieldset>
+      <legend>Size</legend>
+      <div class="modes" id="sizeModes" data-remember="size">
+        <button class="mode-btn" data-size="full">Full size</button>
+        <button class="mode-btn active" data-size="large">Large</button>
+        <button class="mode-btn" data-size="medium">Medium</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
       <legend>Format</legend>
       <div class="modes" id="formatModes">
         <button class="mode-btn" data-format="image/jpeg">JPEG</button>
@@ -90,8 +99,8 @@
         <button class="mode-btn" data-format="image/webp">WebP</button>
       </div>
       <div class="field" id="qualityField" style="display:none;margin-top:10px;">
-        <label for="qualitySlider">Quality <span id="qualityOut">90%</span></label>
-        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="90">
+        <label for="qualitySlider">Quality <span id="qualityOut">85%</span></label>
+        <input type="range" id="qualitySlider" data-remember="quality" min="1" max="100" step="1" value="85">
       </div>
     </fieldset>
 
@@ -154,6 +163,7 @@
   const borderWidthOut = document.getElementById('borderWidthOut');
 
   const formatButtons = document.querySelectorAll('#formatModes .mode-btn');
+  const sizeButtons = document.querySelectorAll('#sizeModes .mode-btn');
   const qualityField = document.getElementById('qualityField');
   const qualitySlider = document.getElementById('qualitySlider');
   const qualityOut = document.getElementById('qualityOut');
@@ -173,6 +183,7 @@
   let borderWidth = parseInt(borderWidthSlider.value, 10);
   let format = 'image/png';        // image/jpeg | image/png | image/webp
   let formatManual = false;         // true once the user picks a format themselves
+  let sizeMode = 'large';           // full | large | medium
   let encodeToken = 0;              // drops results from an older, slower encode
   let currentBlob = null;
   let downloaded = false;
@@ -216,6 +227,8 @@
           return;
         }
         item.img = img;
+        item.hasAlpha = hasTransparency(img);
+        item.photoPng = item.type === 'image/png' && item.size / (img.naturalWidth * img.naturalHeight) > 0.6;
         settle();
       };
       img.onerror = () => {
@@ -432,8 +445,28 @@
   function syncDefaultFormat(){
     if (formatManual || !images.length) return;
     setFormat(images.some(i => i.type === 'image/jpeg') ? 'image/jpeg'
-      : images.some(i => i.type === 'image/webp') ? 'image/webp' : 'image/png');
+      : images.some(i => i.type === 'image/webp') ? 'image/webp'
+      : images.some(i => i.photoPng) && !images.some(i => i.hasAlpha) ? 'image/jpeg'
+      : 'image/png');
   }
+  // Photos saved as PNG would also merge into a huge PNG. A PNG counts as a photo when it
+  // doesn't compress like a screenshot: photos take well over half a byte per pixel as
+  // PNG, screenshots and graphics far less. Any transparency keeps the merge PNG, since
+  // JPEG would turn it white.
+  function hasTransparency(img){
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(img, 0, 0, 128, 128);
+      const d = x.getImageData(0, 0, 128, 128).data;
+      for (let k = 3; k < d.length; k += 4) if (d[k] < 255) return true;
+      return false;
+    } catch (e) {
+      return true;
+    }
+  }
+
   function setFormat(f){
     format = f;
     formatButtons.forEach(b => b.classList.toggle('active', b.dataset.format === f));
@@ -450,6 +483,37 @@
     qualityOut.textContent = qualitySlider.value + '%';
     encodeOutput();
   });
+
+  // ---------- output size ----------
+  // A merge keeps every image at full resolution, so 27 phone photos came out about
+  // 22 megapixels: 40 MB as PNG and 18 MB as JPEG. Large caps it at 12 megapixels (about
+  // 4000 x 3000) and Medium at 4 (about 2300 x 1700, plenty for a listing photo).
+  // It's a pixel count rather than a width, so a tall strip of screenshots isn't squeezed.
+  const SIZE_CAPS = { full: Infinity, large: 12e6, medium: 4e6 };
+  sizeButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      sizeButtons.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      sizeMode = btn.dataset.size;
+      render();
+    });
+  });
+  function applySizeCap(){
+    const cap = SIZE_CAPS[sizeMode] || Infinity;
+    const area = canvas.width * canvas.height;
+    if (area <= cap) return;
+    const f = Math.sqrt(cap / area);
+    const copy = document.createElement('canvas');
+    copy.width = canvas.width;
+    copy.height = canvas.height;
+    copy.getContext('2d').drawImage(canvas, 0, 0);
+    canvas.width = Math.max(1, Math.round(copy.width * f));
+    canvas.height = Math.max(1, Math.round(copy.height * f));
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(copy, 0, 0, canvas.width, canvas.height);
+    copy.width = copy.height = 0;
+  }
 
   // ---------- merge rendering ----------
   // Vertical/horizontal: each image is scaled to the narrowest width or
@@ -662,6 +726,7 @@
       });
     }
 
+    applySizeCap();
     encodeOutput();
   }
 
