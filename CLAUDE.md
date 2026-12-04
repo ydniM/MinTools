@@ -141,8 +141,10 @@ the identical thing, not before.
   Transform and Watermark keep JPEG/WebP; Audio Edit, Merge and Speed use MP3 unless every
   input is lossless; image-in-PDF uses JPEG for opaque photos. Image Metadata strips JPEG
   segments without re-encoding (keeps the ICC profile and Orientation). Merge and Organize
-  keep fillable form fields. Image Merge's grid can crop to fill or show each
-  image whole (cells take the median shape, never upscale). Image Merge picks JPEG when any input is a JPEG
+  keep fillable form fields. Image Merge's grid can crop to fill, show each
+  image whole (cells take the median shape, never upscale), or fill rows (justified rows:
+  whole images in list order, each row scaled to the full width, no empty space; the
+  stepper then counts rows, defaulting to the most square result). Image Merge picks JPEG when any input is a JPEG
   (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
 - **Batch buttons are all "Download all"**, and image formats are written "JPEG" in the UI
   (the file extension stays .jpg).

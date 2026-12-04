@@ -46,7 +46,7 @@
         </button>
       </div>
       <div class="field" id="gridColsField" style="display:none;margin-top:10px;">
-        <label>Columns</label>
+        <label id="gridColsLabel">Columns</label>
         <div class="stepper">
           <button type="button" class="btn stepper-btn" id="gridColsDownBtn" aria-label="Decrease columns">&minus;</button>
           <div class="stepper-input"><input type="number" id="gridColsInput" min="1" step="1" value="2" aria-label="Number of grid columns"></div>
@@ -57,6 +57,7 @@
         <div class="modes" id="gridFitModes" data-remember="grid-fit">
           <button class="mode-btn active" data-fit="cover">Crop to fill</button>
           <button class="mode-btn" data-fit="contain">Show whole</button>
+          <button class="mode-btn" data-fit="rows">Fill rows</button>
         </div>
         <div class="field" id="gridBgField" style="display:none;margin-top:10px;">
           <label for="gridBgInput">Background</label>
@@ -137,6 +138,7 @@
 
   const directionButtons = document.querySelectorAll('#directionModes .mode-btn');
   const gridColsField = document.getElementById('gridColsField');
+  const gridColsLabel = document.getElementById('gridColsLabel');
   const gridColsInput = document.getElementById('gridColsInput');
   const gridColsDownBtn = document.getElementById('gridColsDownBtn');
   const gridColsUpBtn = document.getElementById('gridColsUpBtn');
@@ -164,7 +166,9 @@
   let nextId = 1;
   let direction = 'vertical';       // vertical | horizontal | grid
   let gridColsManual = false;       // true once the user edits Columns themselves
-  let gridFit = 'cover';            // cover (crop to fill) | contain (show whole)
+  let gridRowsManual = false;       // true once the user edits Rows (Fill rows) themselves
+  let gridCols = 2, gridRows = 1;   // the stepper shows one or the other
+  let gridFit = 'cover';            // cover (crop to fill) | contain (show whole) | rows (fill rows)
   let borderMode = 'none';          // none | color
   let borderWidth = parseInt(borderWidthSlider.value, 10);
   let format = 'image/png';        // image/jpeg | image/png | image/webp
@@ -282,6 +286,7 @@
     currentBlob = null;
     encodeToken++;
     gridColsManual = false;
+    gridRowsManual = false;
     formatManual = false;
     renderFileList();
     updateStageVisibility();
@@ -308,17 +313,26 @@
     return Math.max(1, Math.ceil(Math.sqrt(n || 1)));
   }
 
-  // Keeps the Columns field's bounds in sync with the image count, and
-  // (until the user manually types/steps a value) keeps its default at a
-  // roughly-square arrangement for however many images are loaded.
+  // Keeps the stepper's bounds in sync with the image count, and (until the user
+  // types or steps a value) keeps its default at the most square arrangement for
+  // however many images are loaded. In Fill rows mode it counts rows, not columns.
   function syncGridColsBounds(){
     const max = Math.max(1, images.length);
     gridColsInput.max = max;
-    if (!gridColsManual){
-      gridColsInput.value = defaultGridCols(images.length);
-    } else if (parseInt(gridColsInput.value, 10) > max){
-      gridColsInput.value = max;
+    const rowsMode = gridFit === 'rows';
+    if (rowsMode){
+      if (!gridRowsManual) gridRows = squarestRowCount();
+      gridRows = Math.min(Math.max(1, gridRows), max);
+      gridColsInput.value = gridRows;
+    } else {
+      if (!gridColsManual) gridCols = defaultGridCols(images.length);
+      gridCols = Math.min(Math.max(1, gridCols), max);
+      gridColsInput.value = gridCols;
     }
+    gridColsLabel.textContent = rowsMode ? 'Rows' : 'Columns';
+    gridColsInput.setAttribute('aria-label', rowsMode ? 'Number of rows' : 'Number of grid columns');
+    gridColsDownBtn.setAttribute('aria-label', rowsMode ? 'Decrease rows' : 'Decrease columns');
+    gridColsUpBtn.setAttribute('aria-label', rowsMode ? 'Increase rows' : 'Increase columns');
   }
 
   function stepValue(input, delta, max){
@@ -360,7 +374,10 @@
   wireStepperHold(gridColsDownBtn, () => stepValue(gridColsInput, -1, parseInt(gridColsInput.max, 10)));
   wireStepperHold(gridColsUpBtn, () => stepValue(gridColsInput, 1, parseInt(gridColsInput.max, 10)));
   gridColsInput.addEventListener('input', () => {
-    gridColsManual = true;
+    const v = parseInt(gridColsInput.value, 10);
+    if (isNaN(v)) return;
+    if (gridFit === 'rows'){ gridRowsManual = true; gridRows = v; }
+    else { gridColsManual = true; gridCols = v; }
     render();
   });
 
@@ -370,6 +387,7 @@
       btn.classList.add('active');
       gridFit = btn.dataset.fit;
       gridBgField.style.display = gridFit === 'contain' ? 'flex' : 'none';
+      syncGridColsBounds();
       render();
     });
   });
@@ -428,15 +446,120 @@
   // upscaled and edges line up cleanly. Grid: every cell has to be the same
   // size. "Crop to fill" center-crops each image to fill its cell, like a
   // photo grid. "Show whole" fits each image inside its cell, centered, with
-  // the background color around it.
+  // the background color around it. "Fill rows" is the exception, see above.
+  // ---------- Fill rows ----------
+  // Every image keeps its whole picture and its shape, in list order, and each row is
+  // scaled to the same width, so there are no empty gaps. A row of wide group photos
+  // just comes out shorter than a row of single portraits. Rows are split so their
+  // total widths (at equal height) are as even as possible, which keeps row heights
+  // similar.
+  function splitRows(ratios, rowCount){
+    const n = ratios.length;
+    const k = Math.min(rowCount, n);
+    const prefix = [0];
+    ratios.forEach(r => prefix.push(prefix[prefix.length - 1] + r));
+    const ideal = prefix[n] / k;
+    // cost[j][i]: best total for the first i images in j rows. Squared distance from
+    // the ideal row width, so one very long row costs more than two slightly long ones.
+    const cost = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(Infinity));
+    const from = Array.from({ length: k + 1 }, () => new Array(n + 1).fill(0));
+    cost[0][0] = 0;
+    for (let j = 1; j <= k; j++){
+      for (let i = j; i <= n - (k - j); i++){
+        for (let m = j - 1; m < i; m++){
+          if (cost[j - 1][m] === Infinity) continue;
+          const d = prefix[i] - prefix[m] - ideal;
+          const c = cost[j - 1][m] + d * d;
+          if (c < cost[j][i]){ cost[j][i] = c; from[j][i] = m; }
+        }
+      }
+    }
+    const rows = [];
+    for (let j = k, i = n; j > 0; j--){ const m = from[j][i]; rows.unshift([m, i]); i = m; }
+    return rows;
+  }
+  // Width over height of the finished merge for a given row count (gaps left out,
+  // they barely change the shape).
+  function rowsShape(ratios, rowCount){
+    const rows = splitRows(ratios, rowCount);
+    let height = 0;
+    rows.forEach(([a, b]) => { height += 1 / ratios.slice(a, b).reduce((s, r) => s + r, 0); });
+    return 1 / height;
+  }
+  function squarestRowCount(){
+    if (!images.length || images.some(i => !i.img)) return 1;
+    const ratios = images.map(i => i.img.naturalWidth / i.img.naturalHeight);
+    // Even very wide pictures (about 3:1) are square at around sqrt(3n) rows, so the
+    // search stops a little past that rather than trying every count.
+    const maxRows = Math.min(ratios.length, Math.ceil(Math.sqrt(3 * ratios.length)) + 2);
+    let best = 1, bestErr = Infinity;
+    for (let k = 1; k <= maxRows; k++){
+      const err = Math.abs(Math.log(rowsShape(ratios, k)));
+      if (err < bestErr){ best = k; bestErr = err; }
+    }
+    return best;
+  }
+  // Chrome can't reliably encode canvases past 16384 px a side or about 64 MP.
+  const MAX_SIDE = 16384, MAX_AREA = 64e6;
+  function renderFillRows(gap){
+    const ratios = images.map(i => i.img.naturalWidth / i.img.naturalHeight);
+    const rows = splitRows(ratios, gridRows);
+    const sums = rows.map(([a, b]) => ratios.slice(a, b).reduce((s, r) => s + r, 0));
+    const innerGaps = rows.map(([a, b]) => gap * (b - a + 1));
+    // The widest output where no image is drawn bigger than it really is.
+    let width = Infinity;
+    rows.forEach(([a, b], r) => {
+      const minH = Math.min(...images.slice(a, b).map(i => i.img.naturalHeight));
+      width = Math.min(width, minH * sums[r] + innerGaps[r]);
+    });
+    const heightFor = w => rows.reduce((s, row, r) => s + (w - innerGaps[r]) / sums[r], 0) + gap * (rows.length + 1);
+    // Shrink until it fits Chrome's limits (height grows with width, so scale both).
+    for (let i = 0; i < 40; i++){
+      const h = heightFor(width);
+      const f = Math.min(1, MAX_SIDE / width, MAX_SIDE / h, Math.sqrt(MAX_AREA / (width * h)));
+      if (f >= 0.999) break;
+      width *= f;
+    }
+    width = Math.max(1, Math.floor(width));
+
+    canvas.width = width;
+    canvas.height = Math.max(1, Math.round(heightFor(width)));
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (gap > 0){
+      ctx.fillStyle = borderColorInput.value;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    // Positions are rounded from running totals, so rows end exactly at the right edge
+    // and the last row at the bottom edge, with no hairline gaps.
+    let y = gap, yExact = gap;
+    rows.forEach(([a, b], r) => {
+      const rowH = (width - innerGaps[r]) / sums[r];
+      yExact += rowH;
+      const y1 = r === rows.length - 1 ? canvas.height - gap : Math.round(yExact);
+      let xExact = gap, x = gap;
+      for (let i = a; i < b; i++){
+        xExact += ratios[i] * rowH;
+        const x1 = i === b - 1 ? width - gap : Math.round(xExact);
+        ctx.drawImage(images[i].img, x, y, x1 - x, y1 - y);
+        xExact += gap;
+        x = x1 + gap;
+      }
+      yExact += gap;
+      y = y1 + gap;
+    });
+  }
+
   function render(){
     if (!images.length || images.some(i => !i.img)) return;
     const gap = borderMode === 'color' ? borderWidth : 0;
     let canvasW, canvasH;
 
-    if (direction === 'grid'){
+    if (direction === 'grid' && gridFit === 'rows'){
       syncGridColsBounds();
-      const cols = Math.max(1, Math.min(parseInt(gridColsInput.value, 10) || 1, images.length));
+      renderFillRows(gap);
+    } else if (direction === 'grid'){
+      syncGridColsBounds();
+      const cols = Math.max(1, Math.min(gridCols, images.length));
       const rows = Math.ceil(images.length / cols);
       let cellW, cellH;
       if (gridFit === 'contain'){
