@@ -386,12 +386,22 @@
       gridFitButtons.forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       gridFit = btn.dataset.fit;
-      gridBgField.style.display = gridFit === 'contain' ? 'flex' : 'none';
+      syncGridBgField();
       syncGridColsBounds();
       render();
     });
   });
   gridBgInput.addEventListener('input', render);
+
+  // Show whole fills the space around each image. With a colored border on, that space
+  // takes the border's color, so the whole background is one color and only one color
+  // picker is shown.
+  function syncGridBgField(){
+    gridBgField.style.display = gridFit === 'contain' && borderMode !== 'color' ? 'flex' : 'none';
+  }
+  function gridFillColor(){
+    return borderMode === 'color' ? borderColorInput.value : gridBgInput.value;
+  }
 
   borderButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -401,6 +411,7 @@
       const show = borderMode === 'color';
       borderColorField.style.display = show ? 'flex' : 'none';
       borderWidthField.style.display = show ? 'flex' : 'none';
+      syncGridBgField();
       render();
     });
   });
@@ -580,8 +591,9 @@
       canvas.width = Math.round(canvasW);
       canvas.height = Math.round(canvasH);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (gap > 0){
-        ctx.fillStyle = borderColorInput.value;
+      // Show whole also fills the empty cells at the end of the last row.
+      if (gap > 0 || gridFit === 'contain'){
+        ctx.fillStyle = gridFit === 'contain' ? gridFillColor() : borderColorInput.value;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
       }
 
@@ -595,8 +607,6 @@
           const scale = Math.min(cellW / img.naturalWidth, cellH / img.naturalHeight);
           const dw = img.naturalWidth * scale;
           const dh = img.naturalHeight * scale;
-          ctx.fillStyle = gridBgInput.value;
-          ctx.fillRect(x, y, cellW, cellH);
           ctx.drawImage(img, x + (cellW - dw) / 2, y + (cellH - dh) / 2, dw, dh);
           return;
         }

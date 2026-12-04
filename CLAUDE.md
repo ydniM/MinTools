@@ -142,7 +142,8 @@ the identical thing, not before.
   input is lossless; image-in-PDF uses JPEG for opaque photos. Image Metadata strips JPEG
   segments without re-encoding (keeps the ICC profile and Orientation). Merge and Organize
   keep fillable form fields. Image Merge's grid can crop to fill, show each
-  image whole (cells take the median shape, never upscale), or fill rows (justified rows:
+  image whole (cells take the median shape, never upscale; the space around images and any
+  empty cells use the Background color, or the border color when a colored border is on), or fill rows (justified rows:
   whole images in list order, each row scaled to the full width, no empty space; the
   stepper then counts rows, defaulting to the most square result). Image Merge picks JPEG when any input is a JPEG
   (PNG of merged photos came out 5x bigger than the originals), and offers JPEG, PNG and WebP.
