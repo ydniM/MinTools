@@ -60,7 +60,7 @@
       </div>
 
       <p class="hint-text" id="estimateOut" aria-live="polite"></p>
-      <p class="hint-text">The result lands near this size, not exactly on it.</p>
+      <p class="hint-text">If it comes out bigger than this, it compresses again at a lower setting.</p>
     </fieldset>
 
     <div class="actions">
@@ -377,19 +377,47 @@
 
   // ---------- export ----------
   // Every setting is read once up front, so the whole file is recorded with the same ones.
-  async function exportCurrent(originalSize) {
+  //
+  // The bitrate is only a request. Chrome's hardware H.264 encoder on Windows can spend
+  // about twice what it was asked for (a 19.5 MB target came out 38.3 MB), while its
+  // software encoder lands close. So in File size mode, a result more than 5% over the
+  // target is recorded again with the bitrate scaled by how far it overshot, up to three
+  // tries in all, and the smallest result is kept.
+  const MAX_TRIES = 3;
+  async function exportCurrent(file, originalSize, onRetry) {
     const cmp = originalSize === undefined ? (activeSize() || Infinity) : originalSize;
     const { w, h } = computeOutputDims();
-    renderCanvas.width = w;
-    renderCanvas.height = h;
     const { videoBitsPerSecond, audioBitsPerSecond } = computeBitrate(cmp);
     const summary = settingsSummary();
-    const { blob, ext } = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
-      drawFrame: (v, c, cx) => cx.drawImage(v, 0, 0, c.width, c.height),
-      videoBitsPerSecond,
-      audioBitsPerSecond
-    });
-    return { blob, ext, summary, tooBig: blob.size >= cmp };
+    const targetBytes = mode === 'target' ? parseFloat(targetSize.value) * 1024 * 1024 : Infinity;
+    const audioBytes = audioBitsPerSecond * (sourceVideo.duration || 0) / 8;
+    let vbps = videoBitsPerSecond;
+    let best = null;
+    for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
+      // A fresh load for each retry: a second recording from the same element has come
+      // out short and silent before (see Video Speed).
+      if (attempt > 1) await loadIntoPreview(file);
+      renderCanvas.width = w;
+      renderCanvas.height = h;
+      const result = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
+        drawFrame: (v, c, cx) => cx.drawImage(v, 0, 0, c.width, c.height),
+        videoBitsPerSecond: vbps,
+        audioBitsPerSecond
+      });
+      if (!best || result.blob.size < best.blob.size) best = result;
+      if (result.blob.size <= targetBytes * 1.05 || attempt === MAX_TRIES || vbps <= MIN_VIDEO_BPS) break;
+      const ratio = (targetBytes - audioBytes) / Math.max(1, result.blob.size - audioBytes);
+      vbps = Math.max(MIN_VIDEO_BPS, Math.round(vbps * Math.max(0.05, ratio) * 0.95));
+      if (onRetry) onRetry(result.blob.size, attempt + 1);
+    }
+    return { blob: best.blob, ext: best.ext, summary, tooBig: best.blob.size >= cmp,
+      overTarget: best.blob.size > targetBytes * 1.05 };
+  }
+  function retryNote(size) {
+    return `That came out at ${Haven.formatBytes(size)}, over the ${targetSize.value} MB target, so it's compressing again at a lower setting…`;
+  }
+  function overTargetNote() {
+    return ` Chrome's video encoder couldn't get it under ${targetSize.value} MB. A lower resolution would help.`;
   }
 
   exportBtn.addEventListener('click', async () => {
@@ -397,14 +425,16 @@
     setBusy(true);
     exportStatus.textContent = 'Compressing… This takes about as long as the clip.';
     try {
-      const { blob, ext, summary, tooBig } = await exportCurrent();
+      const file = files[activeIndex].file;
+      const { blob, ext, summary, tooBig, overTarget } = await exportCurrent(file, undefined,
+        size => { exportStatus.textContent = retryNote(size); });
       if (tooBig) {
         exportStatus.textContent = 'This came out the same size or larger, so nothing was downloaded. Try a smaller file size, a lower level, or a lower resolution.';
         return;
       }
       await Haven.downloadSequentially([{ name: originalName + ' (' + summary + ').' + ext, blob }]);
       downloaded = true;
-      exportStatus.textContent = 'Done. The new file is ' + Haven.formatBytes(blob.size) + '.';
+      exportStatus.textContent = 'Done. The new file is ' + Haven.formatBytes(blob.size) + '.' + (overTarget ? overTargetNote() : '');
     } catch (err) {
       console.error(err);
       exportStatus.textContent = "Couldn't compress that video. Try a different file.";
@@ -419,6 +449,7 @@
     const startIndex = activeIndex;
     const results = [];
     let skipped = 0;
+    let overTargetCount = 0;
     const failed = [];
     try {
       for (let i = 0; i < files.length; i++) {
@@ -427,7 +458,9 @@
         try {
           await loadIntoPreview(item.file);
           exportStatus.textContent = `File ${i + 1} of ${files.length}: compressing…`;
-          const { blob, ext, summary, tooBig } = await exportCurrent(item.size);
+          const { blob, ext, summary, tooBig, overTarget } = await exportCurrent(item.file, item.size,
+            size => { exportStatus.textContent = `File ${i + 1} of ${files.length}: ` + retryNote(size); });
+          if (overTarget) overTargetCount++;
           if (tooBig) { skipped++; continue; }
           results.push({ name: Haven.baseName(item.name) + ' (' + summary + ').' + ext, blob });
         } catch (err) {
@@ -448,7 +481,9 @@
           : skipped ? ` ${skipped} were skipped because compressing didn't make them smaller.` : '';
         exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + skippedNote + failedNote;
         await Haven.downloadSequentially(results);
-        exportStatus.textContent = 'Done.' + skippedNote + failedNote;
+        const overNote = overTargetCount === 1 ? ` 1 came out over ${targetSize.value} MB because Chrome's video encoder wouldn't go lower.`
+          : overTargetCount ? ` ${overTargetCount} came out over ${targetSize.value} MB because Chrome's video encoder wouldn't go lower.` : '';
+        exportStatus.textContent = 'Done.' + skippedNote + failedNote + overNote;
         downloaded = true;
       }
     } finally {

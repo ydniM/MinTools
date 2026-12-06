@@ -249,6 +249,10 @@ the identical thing, not before.
 - Document Compress turns pages into pictures, so text is no longer selectable.
 - Image Metadata reads and strips JPEG only.
 - Video Merge falls back to WebM if an MP4 export comes out without a video track.
+- MediaRecorder's bitrate is only a request: on her PC (Windows, hardware H.264) a 19.5 MB
+  Video Compress target came out 38.3 MB, while headless software encoding lands close.
+  File size mode re-records with the bitrate scaled by the overshoot (over 5%, up to three
+  tries, smallest kept).
 - Document Edit writes text with the standard PDF fonts (Helvetica, Times, Courier), which
   only cover Western European characters; anything else saves as "?" and the status says
   so. Fillable fields work for normal (AcroForm) PDFs, not XFA forms.
