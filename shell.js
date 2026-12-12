@@ -521,6 +521,7 @@ window.Haven = (function () {
     let audioCtx = null;
     let onEnded = null;
     let stallTimer = null;
+    let visibilityHandler = null;
     try {
       await seekTo(video, startTime);
 
@@ -563,11 +564,36 @@ window.Haven = (function () {
 
       recorder.start();
       const startedAt = performance.now();
+      let pausedMs = 0;
       await video.play();
 
       await new Promise((resolveDraw, rejectDraw) => {
         const next = perFrame ? cb => video.requestVideoFrameCallback(cb) : cb => requestAnimationFrame(cb);
         let done = false;
+        // Chrome stops drawing frames for a minimized or fully covered window, while the
+        // sound plays on, so a 7-minute export left in the background came out with the
+        // picture frozen for 5 minutes. While the window is hidden, the video and the
+        // recorder both pause, and they pick up where they left off when it's shown again.
+        let suspended = false, hiddenAt = 0;
+        function onVisibility() {
+          if (done) return;
+          if (document.hidden && !suspended) {
+            suspended = true;
+            hiddenAt = performance.now();
+            video.pause();
+            if (recorder.state === 'recording') recorder.pause();
+          } else if (!document.hidden && suspended) {
+            pausedMs += performance.now() - hiddenAt;
+            if (recorder.state === 'paused') recorder.resume();
+            video.play().then(() => {
+              suspended = false;
+              stuckSince = performance.now();
+              next(tick);
+            }, err => finish(err));
+          }
+        }
+        visibilityHandler = onVisibility;
+        document.addEventListener('visibilitychange', onVisibility);
         function finish(err) {
           if (done) return;
           done = true;
@@ -581,17 +607,19 @@ window.Haven = (function () {
         // without ending, which used to leave the export on "Rendering…" for good.
         let lastSeen = -1, stuckSince = performance.now();
         stallTimer = setInterval(() => {
+          if (suspended) { stuckSince = performance.now(); return; }
           if (video.error) { finish(new Error('The video stopped playing partway through. It may be damaged.')); return; }
           if (video.currentTime !== lastSeen) { lastSeen = video.currentTime; stuckSince = performance.now(); return; }
           if (performance.now() - stuckSince > 8000) finish(new Error('The video stopped playing partway through. It may be damaged.'));
         }, 1000);
         function tick() {
-          if (done) return;
+          if (done || suspended) return;
           if (video.paused || video.ended || video.currentTime >= end) { finish(); return; }
           try { drawFrame(video, canvas, ctx); } catch (e) { finish(e); return; }
           next(tick);
         }
-        next(tick);
+        if (document.hidden) onVisibility();
+        else next(tick);
       });
 
       recorder.stop();
@@ -600,10 +628,11 @@ window.Haven = (function () {
       let blob = new Blob(chunks, { type: mimeType });
       const ext = mimeType.startsWith('video/mp4') ? 'mp4' : 'webm';
       // Wall-clock time is the recording's real length, also when playbackRate isn't 1.
-      if (ext === 'webm') blob = await fixWebmDuration(blob, performance.now() - startedAt);
+      if (ext === 'webm') blob = await fixWebmDuration(blob, performance.now() - startedAt - pausedMs);
       return { blob, mimeType, ext };
     } finally {
       clearInterval(stallTimer);
+      if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler);
       if (onEnded) video.removeEventListener('ended', onEnded);
       if (!video.paused) video.pause();
       tracks.forEach(t => t.stop());

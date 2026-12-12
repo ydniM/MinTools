@@ -133,7 +133,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=18`, `shell.js?v=21`.
+  content changes. Currently `shell.css?v=18`, `shell.js?v=22`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -235,6 +235,10 @@ the identical thing, not before.
 ## Known limits
 
 - Video tools that re-render (`recordCanvasFromVideo`) take about as long as the clip.
+  Chrome stops drawing frames while the window is minimized or covered (the sound plays
+  on), which froze 5 minutes of a 7-minute export left in the background. So the recorder,
+  the video (and Merge's scheduled sound) pause while the page is hidden and resume when
+  it's shown again: an export only progresses while the window is visible.
 - pdf.js stays on 3.11.174: 4.x ships only as ES modules, which don't load from file://.
   Its eval is off (`openPdf`). Under file:// its worker runs on the page itself.
 - Image Redact's strength and brush scale with the image (factor shorter side / 1000), so

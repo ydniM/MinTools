@@ -67,7 +67,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=21"></script>
+<script src="../../shell.js?v=22"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
@@ -333,6 +333,29 @@
     silence.connect(destination);
     silence.start();
 
+    // Chrome stops drawing frames while the window is minimized or covered, though the
+    // sound plays on, which froze the picture in long exports left in the background.
+    // While hidden, the clip, its scheduled sound and the recorder all pause.
+    let suspended = false, hiddenAt = 0, pausedMs = 0, resumeTick = null;
+    function onVisibility(){
+      if (document.hidden && !suspended){
+        suspended = true;
+        hiddenAt = performance.now();
+        sourceVideo.pause();
+        ctx.suspend();
+        if (recorder.state === 'recording') recorder.pause();
+      } else if (!document.hidden && suspended){
+        pausedMs += performance.now() - hiddenAt;
+        ctx.resume();
+        if (recorder.state === 'paused') recorder.resume();
+        sourceVideo.play().finally(() => {
+          suspended = false;
+          if (resumeTick){ const t = resumeTick; resumeTick = null; t(); }
+        });
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility);
+
     try {
       recorder.start();
       startedAt = performance.now();
@@ -351,6 +374,7 @@
         sourceVideo.onerror = null;
         await Haven.seekTo(sourceVideo, 0);
         await sourceVideo.play();
+        if (suspended) sourceVideo.pause();
 
         // Each clip's audio starts on the first frame drawn, from the video's own
         // position at that moment. Scheduling every clip up front at the summed
@@ -387,6 +411,7 @@
           sourceVideo.addEventListener('ended', finish);
           function tick(){
             if (done) return;
+            if (suspended){ resumeTick = () => next(tick); return; }
             if (sourceVideo.paused || sourceVideo.ended || sourceVideo.currentTime >= limit){
               finish();
               return;
@@ -405,6 +430,8 @@
       recorder.stop();
       await stopped;
     } finally {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (ctx.state === 'suspended') ctx.resume();
       sourceVideo.onloadedmetadata = null;
       sourceVideo.onerror = null;
       if (!sourceVideo.paused) sourceVideo.pause();
@@ -413,7 +440,7 @@
       videoTracks.forEach(t => t.stop());
     }
     let blob = new Blob(chunks, { type: mimeType });
-    if (mimeType.startsWith('video/webm')) blob = await Haven.fixWebmDuration(blob, stoppedAt - startedAt);
+    if (mimeType.startsWith('video/webm')) blob = await Haven.fixWebmDuration(blob, stoppedAt - startedAt - pausedMs);
     return blob;
   }
 
