@@ -126,7 +126,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
@@ -202,13 +202,13 @@
     }));
     images.push(...batch);
     let remaining = batch.length;
-    const failedNames = [];
+    const failed = [];
     function settle(){
       remaining--;
       if (remaining === 0){
-        if (failedNames.length){
-          images = images.filter(i => i.img);
-          alert(`Couldn't load ${failedNames.length === 1 ? failedNames[0] : failedNames.length + ' of the files'}. Try a different file or format.`);
+        if (failed.length){
+          images = images.filter(i => !failed.includes(i));
+          alert(`Couldn't load ${failed.length === 1 ? failed[0].name : failed.length + ' of the files'}. Try a different file or format.`);
         }
         syncDefaultFormat();
         renderFileList();
@@ -222,7 +222,7 @@
         // An SVG with no width or height of its own has no size to draw at.
         if (!img.naturalWidth || !img.naturalHeight){
           URL.revokeObjectURL(item.url);
-          failedNames.push(item.name);
+          failed.push(item);
           settle();
           return;
         }
@@ -232,7 +232,7 @@
       img.onerror = () => {
         console.error(`Couldn't decode image: ${item.name}`);
         URL.revokeObjectURL(item.url);
-        failedNames.push(item.name);
+        failed.push(item);
         settle();
       };
       img.src = item.url;
@@ -447,7 +447,6 @@
       : 'image/png');
   }
 
-
   function setFormat(f){
     format = f;
     formatButtons.forEach(b => b.classList.toggle('active', b.dataset.format === f));
@@ -457,7 +456,7 @@
     btn.addEventListener('click', () => {
       formatManual = true;
       setFormat(btn.dataset.format);
-      encodeOutput();
+      render();   // WebP has a lower size limit
     });
   });
   qualitySlider.addEventListener('input', () => {
@@ -479,21 +478,15 @@
       render();
     });
   });
-  function applySizeCap(){
-    const cap = SIZE_CAPS[sizeMode] || Infinity;
-    const area = canvas.width * canvas.height;
-    if (area <= cap) return;
-    const f = Math.sqrt(cap / area);
-    const copy = document.createElement('canvas');
-    copy.width = canvas.width;
-    copy.height = canvas.height;
-    copy.getContext('2d').drawImage(canvas, 0, 0);
-    canvas.width = Math.max(1, Math.round(copy.width * f));
-    canvas.height = Math.max(1, Math.round(copy.height * f));
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(copy, 0, 0, canvas.width, canvas.height);
-    copy.width = copy.height = 0;
+  // The scale that brings a full-size merge under the size cap and under what Chrome can
+  // draw and save (65,535 pixels a side, WebP 16,383, and about 200 megapixels before memory
+  // runs out). Everything is drawn once, at this scale. Drawing at full size first came out
+  // blank for a long strip of phone photos, even though the finished size was fine.
+  const MAX_AREA = 200e6;
+  function scaleFor(w, h){
+    const side = format === 'image/webp' ? 16383 : 65000;
+    const area = Math.min(SIZE_CAPS[sizeMode] || Infinity, MAX_AREA);
+    return Math.min(1, side / w, side / h, Math.sqrt(area / (w * h)));
   }
 
   // ---------- merge rendering ----------
@@ -502,7 +495,8 @@
   // upscaled and edges line up cleanly. Grid: every cell has to be the same
   // size. "Crop to fill" center-crops each image to fill its cell, like a
   // photo grid. "Show whole" fits each image inside its cell, centered, with
-  // the background color around it. "Fill rows" is the exception, see above.
+  // the background color around it. "Fill rows" is the exception, see below.
+
   // ---------- Fill rows ----------
   // Every image keeps its whole picture and its shape, in list order, and each row is
   // scaled to the same width, so there are no empty gaps. A row of wide group photos
@@ -555,159 +549,129 @@
     }
     return best;
   }
-  // Chrome can't reliably encode canvases past 16384 px a side or about 64 MP.
-  const MAX_SIDE = 16384, MAX_AREA = 64e6;
-  function renderFillRows(gap){
+  // Each layout works out its size at full resolution, asks scaleFor for the scale, then
+  // returns { width, height, boxes } in whole pixels, so there are no hairline gaps between
+  // images. boxes hold { img, x, y, w, h } plus an optional source crop.
+  const scaledGap = (gap, f) => gap > 0 ? Math.max(1, Math.round(gap * f)) : 0;
+
+  function layoutRows(gap){
     const ratios = images.map(i => i.img.naturalWidth / i.img.naturalHeight);
     const rows = splitRows(ratios, gridRows);
     const sums = rows.map(([a, b]) => ratios.slice(a, b).reduce((s, r) => s + r, 0));
-    const innerGaps = rows.map(([a, b]) => gap * (b - a + 1));
+    const rowHeight = (r, w, g) => (w - g * (rows[r][1] - rows[r][0] + 1)) / sums[r];
+    const heightFor = (w, g) => rows.reduce((s, _, r) => s + rowHeight(r, w, g), 0) + g * (rows.length + 1);
     // The widest output where no image is drawn bigger than it really is.
-    let width = Infinity;
-    rows.forEach(([a, b], r) => {
-      const minH = Math.min(...images.slice(a, b).map(i => i.img.naturalHeight));
-      width = Math.min(width, minH * sums[r] + innerGaps[r]);
-    });
-    const heightFor = w => rows.reduce((s, row, r) => s + (w - innerGaps[r]) / sums[r], 0) + gap * (rows.length + 1);
-    // Shrink until it fits Chrome's limits (height grows with width, so scale both).
-    for (let i = 0; i < 40; i++){
-      const h = heightFor(width);
-      const f = Math.min(1, MAX_SIDE / width, MAX_SIDE / h, Math.sqrt(MAX_AREA / (width * h)));
-      if (f >= 0.999) break;
-      width *= f;
-    }
-    width = Math.max(1, Math.floor(width));
-
-    canvas.width = width;
-    canvas.height = Math.max(1, Math.round(heightFor(width)));
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (gap > 0){
-      ctx.fillStyle = borderColorInput.value;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
+    const full = Math.min(...rows.map(([a, b], r) =>
+      Math.min(...images.slice(a, b).map(i => i.img.naturalHeight)) * sums[r] + gap * (b - a + 1)));
+    const f = scaleFor(full, heightFor(full, gap));
+    const g = scaledGap(gap, f);
+    const width = Math.max(1, Math.floor(full * f));
+    const height = Math.max(1, Math.round(heightFor(width, g)));
     // Positions are rounded from running totals, so rows end exactly at the right edge
-    // and the last row at the bottom edge, with no hairline gaps.
-    let y = gap, yExact = gap;
+    // and the last row at the bottom edge.
+    const boxes = [];
+    let y = g, yExact = g;
     rows.forEach(([a, b], r) => {
-      const rowH = (width - innerGaps[r]) / sums[r];
+      const rowH = rowHeight(r, width, g);
       yExact += rowH;
-      const y1 = r === rows.length - 1 ? canvas.height - gap : Math.round(yExact);
-      let xExact = gap, x = gap;
+      const y1 = r === rows.length - 1 ? height - g : Math.round(yExact);
+      let xExact = g, x = g;
       for (let i = a; i < b; i++){
         xExact += ratios[i] * rowH;
-        const x1 = i === b - 1 ? width - gap : Math.round(xExact);
-        ctx.drawImage(images[i].img, x, y, x1 - x, y1 - y);
-        xExact += gap;
-        x = x1 + gap;
+        const x1 = i === b - 1 ? width - g : Math.round(xExact);
+        boxes.push({ img: images[i].img, x, y, w: x1 - x, h: y1 - y });
+        xExact += g;
+        x = x1 + g;
       }
-      yExact += gap;
-      y = y1 + gap;
+      yExact += g;
+      y = y1 + g;
     });
+    return { width, height, boxes };
+  }
+
+  function layoutGrid(gap){
+    const cols = Math.max(1, Math.min(gridCols, images.length));
+    const rows = Math.ceil(images.length / cols);
+    let cellW, cellH;
+    if (gridFit === 'contain'){
+      // Cells take the typical (median) shape of the set, so most images fill
+      // their cell, and the cell is no bigger than any image in either
+      // direction, so nothing gets upscaled.
+      const ratios = images.map(i => i.img.naturalHeight / i.img.naturalWidth).sort((a, b) => a - b);
+      const ratio = ratios[Math.floor(ratios.length / 2)];
+      cellW = Math.floor(Math.min(...images.map(i => Math.min(i.img.naturalWidth, i.img.naturalHeight / ratio))));
+      cellH = Math.floor(cellW * ratio);
+    } else {
+      cellW = Math.min(...images.map(i => i.img.naturalWidth));
+      cellH = Math.min(...images.map(i => i.img.naturalHeight));
+    }
+    const f = scaleFor(cols * cellW + gap * (cols + 1), rows * cellH + gap * (rows + 1));
+    const g = scaledGap(gap, f);
+    cellW = Math.max(1, Math.round(cellW * f));
+    cellH = Math.max(1, Math.round(cellH * f));
+    const boxes = images.map(({ img }, idx) => {
+      const x = g + (idx % cols) * (cellW + g);
+      const y = g + Math.floor(idx / cols) * (cellH + g);
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      if (gridFit === 'contain'){
+        const scale = Math.min(cellW / iw, cellH / ih);
+        const w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+        return { img, x: x + Math.floor((cellW - w) / 2), y: y + Math.floor((cellH - h) / 2), w, h };
+      }
+      // Cover-fit crop: scale to fill the cell on its shorter axis, then
+      // crop the overflow evenly off both sides of the longer axis.
+      const scale = Math.max(cellW / iw, cellH / ih);
+      const sw = cellW / scale, sh = cellH / scale;
+      return { img, x, y, w: cellW, h: cellH, crop: [(iw - sw) / 2, (ih - sh) / 2, sw, sh] };
+    });
+    return { width: cols * cellW + g * (cols + 1), height: rows * cellH + g * (rows + 1), boxes };
+  }
+
+  // Vertical and horizontal are the same strip with the sides swapped: "across" is the side
+  // every image shares, "along" is the one they're lined up on.
+  function layoutStrip(gap){
+    const vertical = direction === 'vertical';
+    const across = Math.min(...images.map(i => vertical ? i.img.naturalWidth : i.img.naturalHeight));
+    const ratios = images.map(i => vertical ? i.img.naturalHeight / i.img.naturalWidth : i.img.naturalWidth / i.img.naturalHeight);
+    const total = ratios.reduce((s, r) => s + r, 0);
+    const gaps = gap * (images.length + 1);
+    const f = scaleFor(across + gap * 2, across * total + gaps);
+    const g = scaledGap(gap, f);
+    const a = Math.max(1, Math.round(across * f));
+    let done = 0;
+    const boxes = images.map(({ img }, i) => {
+      const from = Math.round(done * a);
+      done += ratios[i];
+      const at = g * (i + 1) + from, len = Math.max(1, Math.round(done * a) - from);
+      return vertical ? { img, x: g, y: at, w: a, h: len } : { img, x: at, y: g, w: len, h: a };
+    });
+    const last = boxes[boxes.length - 1];
+    return { width: last.x + last.w + g, height: last.y + last.h + g, boxes };
   }
 
   function render(){
     if (!images.length || images.some(i => !i.img)) return;
     const gap = borderMode === 'color' ? borderWidth : 0;
-    let canvasW, canvasH;
-
-    if (direction === 'grid' && gridFit === 'rows'){
+    let layout;
+    if (direction === 'grid'){
       syncGridColsBounds();
-      renderFillRows(gap);
-    } else if (direction === 'grid'){
-      syncGridColsBounds();
-      const cols = Math.max(1, Math.min(gridCols, images.length));
-      const rows = Math.ceil(images.length / cols);
-      let cellW, cellH;
-      if (gridFit === 'contain'){
-        // Cells take the typical (median) shape of the set, so most images fill
-        // their cell, and the cell is no bigger than any image in either
-        // direction, so nothing gets upscaled.
-        const ratios = images.map(i => i.img.naturalHeight / i.img.naturalWidth).sort((a, b) => a - b);
-        const ratio = ratios[Math.floor(ratios.length / 2)];
-        cellW = Math.floor(Math.min(...images.map(i => Math.min(i.img.naturalWidth, i.img.naturalHeight / ratio))));
-        cellH = Math.floor(cellW * ratio);
-      } else {
-        cellW = Math.min(...images.map(i => i.img.naturalWidth));
-        cellH = Math.min(...images.map(i => i.img.naturalHeight));
-      }
-      canvasW = cols * cellW + gap * (cols + 1);
-      canvasH = rows * cellH + gap * (rows + 1);
-
-      canvas.width = Math.round(canvasW);
-      canvas.height = Math.round(canvasH);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // Show whole also fills the empty cells at the end of the last row.
-      if (gap > 0 || gridFit === 'contain'){
-        ctx.fillStyle = gridFit === 'contain' ? gridFillColor() : borderColorInput.value;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-
-      images.forEach((item, idx) => {
-        if (gridFit === 'contain'){
-          const col = idx % cols;
-          const row = Math.floor(idx / cols);
-          const x = gap + col * (cellW + gap);
-          const y = gap + row * (cellH + gap);
-          const img = item.img;
-          const scale = Math.min(cellW / img.naturalWidth, cellH / img.naturalHeight);
-          const dw = img.naturalWidth * scale;
-          const dh = img.naturalHeight * scale;
-          ctx.drawImage(img, x + (cellW - dw) / 2, y + (cellH - dh) / 2, dw, dh);
-          return;
-        }
-        const col = idx % cols;
-        const row = Math.floor(idx / cols);
-        const x = gap + col * (cellW + gap);
-        const y = gap + row * (cellH + gap);
-        const img = item.img;
-        // Cover-fit crop: scale to fill the cell on its shorter axis, then
-        // crop the overflow evenly off both sides of the longer axis.
-        const scale = Math.max(cellW / img.naturalWidth, cellH / img.naturalHeight);
-        const sw = cellW / scale;
-        const sh = cellH / scale;
-        const sx = (img.naturalWidth - sw) / 2;
-        const sy = (img.naturalHeight - sh) / 2;
-        ctx.drawImage(img, sx, sy, sw, sh, x, y, cellW, cellH);
-      });
+      layout = gridFit === 'rows' ? layoutRows(gap) : layoutGrid(gap);
     } else {
-      let scaled; // [{ item, w, h }]
-      if (direction === 'vertical'){
-        const targetW = Math.min(...images.map(i => i.img.naturalWidth));
-        scaled = images.map(item => ({
-          item, w: targetW, h: item.img.naturalHeight * (targetW / item.img.naturalWidth)
-        }));
-        canvasW = targetW + gap * 2;
-        canvasH = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.h, 0);
-      } else {
-        const targetH = Math.min(...images.map(i => i.img.naturalHeight));
-        scaled = images.map(item => ({
-          item, h: targetH, w: item.img.naturalWidth * (targetH / item.img.naturalHeight)
-        }));
-        canvasH = targetH + gap * 2;
-        canvasW = gap * (images.length + 1) + scaled.reduce((s, d) => s + d.w, 0);
-      }
-
-      canvas.width = Math.round(canvasW);
-      canvas.height = Math.round(canvasH);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      if (gap > 0){
-        ctx.fillStyle = borderColorInput.value;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-      }
-
-      let cursor = gap;
-      scaled.forEach(d => {
-        if (direction === 'vertical'){
-          ctx.drawImage(d.item.img, gap, cursor, d.w, d.h);
-          cursor += d.h + gap;
-        } else {
-          ctx.drawImage(d.item.img, cursor, gap, d.w, d.h);
-          cursor += d.w + gap;
-        }
-      });
+      layout = layoutStrip(gap);
     }
-
-    applySizeCap();
+    canvas.width = layout.width;
+    canvas.height = layout.height;
+    // Show whole also fills the empty cells at the end of the last row.
+    const showWhole = direction === 'grid' && gridFit === 'contain';
+    if (gap > 0 || showWhole){
+      ctx.fillStyle = showWhole ? gridFillColor() : borderColorInput.value;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.imageSmoothingQuality = 'high';
+    layout.boxes.forEach(({ img, x, y, w, h, crop }) => {
+      if (crop) ctx.drawImage(img, ...crop, x, y, w, h);
+      else ctx.drawImage(img, x, y, w, h);
+    });
     encodeOutput();
   }
 

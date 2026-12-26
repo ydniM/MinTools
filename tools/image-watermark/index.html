@@ -133,7 +133,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-watermark' });
@@ -262,7 +262,7 @@
 
   function renderImageList(){
     imageListEl.innerHTML = images.map((entry, i) => `
-      <li class="file-row selectable${i === activeIndex ? ' active' : ''}" data-index="${i}">
+      <li class="file-row selectable${i === activeIndex ? ' active' : ''}" data-index="${i}" data-id="${entry.order}">
         <span class="name-stack"><span class="name" title="${Haven.escapeHtml(entry.name)}">${Haven.escapeHtml(entry.name)}</span><span class="hint-text">${Haven.formatBytes(entry.size)}</span></span>
         <button type="button" class="btn" data-remove="${i}" title="Remove" aria-label="Remove ${Haven.escapeHtml(entry.name)}">&times;</button>
       </li>
@@ -308,15 +308,7 @@
     }
     if (index < activeIndex) activeIndex--;
     else if (index === activeIndex) activeIndex = Math.min(index, images.length - 1);
-    const entry = images[activeIndex];
-    const snap = entry.canvasHistory.current();
-    canvas.width = snap.width;
-    canvas.height = snap.height;
-    ctx.putImageData(snap.data, 0, 0);
-    syncSourceFromCanvas(entry);
-    syncNavButtons();
-    renderImageList();
-    renderPreview();
+    showActive();
   }
 
   function resetToEmptyState(){

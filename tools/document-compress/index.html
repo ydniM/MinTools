@@ -31,7 +31,7 @@
 
     <fieldset id="qualityFieldset" disabled>
       <legend>Quality</legend>
-      <div class="field">
+      <div class="field" style="margin-top:10px;">
         <label for="qualitySlider">Quality <span id="qualityOut">60%</span></label>
         <input type="range" id="qualitySlider" data-remember="quality" min="10" max="100" step="5" value="60">
       </div>
@@ -61,7 +61,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });

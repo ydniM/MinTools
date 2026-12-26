@@ -32,7 +32,7 @@
     <div>
       <h2>Convert to</h2>
       <div class="field" style="margin-top:10px;">
-        <select id="formatSelect" data-remember="format">
+        <select id="formatSelect" aria-label="Convert to" data-remember="format">
           <option value="image/png">PNG</option>
           <option value="image/jpeg" selected>JPEG</option>
           <option value="image/webp">WebP</option>
@@ -66,7 +66,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-convert' });
@@ -221,7 +221,7 @@
     source.toBlob(async blob => {
       blob = await withExif(item, blob, format);
       if (myToken !== requestToken) return;
-      outFormatOut.textContent = format.replace('image/', '').toUpperCase();
+      outFormatOut.textContent = formatSelect.selectedOptions[0].textContent;
       if (!blob){
         // The browser hands back nothing when an image is too large to encode.
         outSizeOut.textContent = 'Too large to save';

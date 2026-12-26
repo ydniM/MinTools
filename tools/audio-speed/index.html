@@ -31,7 +31,7 @@
 
     <fieldset id="speedFieldset" disabled>
       <legend>Speed</legend>
-      <div class="field">
+      <div class="field" style="margin-top:10px;">
         <label for="speedSlider">Speed <span id="speedOut">1.00&times;</span></label>
         <input type="range" id="speedSlider" data-remember="speed" min="0.25" max="4" step="0.05" value="1">
       </div>
@@ -88,7 +88,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
@@ -147,8 +147,8 @@
   // (not tied to module state) so the batch loop below can reverse each
   // file's own buffer independently, without touching the single-file
   // preview's reversedBuffer cache.
-  function buildReversed(ctx, buffer){
-    const rev = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
+  function buildReversed(buffer){
+    const rev = new AudioBuffer(buffer);
     for (let ch = 0; ch < buffer.numberOfChannels; ch++){
       const src = buffer.getChannelData(ch);
       const dst = rev.getChannelData(ch);
@@ -159,13 +159,14 @@
 
   function getReversedBuffer(){
     if (reversedBuffer) return reversedBuffer;
-    reversedBuffer = buildReversed(ensureAudioCtx(), audioBuffer);
+    reversedBuffer = buildReversed(audioBuffer);
     return reversedBuffer;
   }
 
   function updateDurationOut(){
     if (activeIndex === -1) { durationOut.textContent = ''; return; }
-    durationOut.textContent = `${formatTime(audioBuffer.duration)} at normal speed, ${formatTime(audioBuffer.duration / speed)} at ${speed}×.`;
+    durationOut.textContent = `${formatTime(audioBuffer.duration)} at normal speed` +
+      (speed === 1 ? '.' : `, ${formatTime(audioBuffer.duration / speed)} at ${speed}×.`);
   }
 
   speedSlider.addEventListener('input', () => {
@@ -419,8 +420,6 @@
     source.onended = () => { if (previewSource === source) stopPreview(); };
   });
 
-
-
   // ---------- single-file export ----------
   downloadBtn.addEventListener('click', async () => {
     if (activeIndex === -1 || !audioBuffer) return;
@@ -428,6 +427,7 @@
     singleBusy = true;
     downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
+    const { file } = files[activeIndex];
     try {
       const rendered = await renderCurrent(p => showProgress('Changing speed…', p));
 
@@ -437,7 +437,7 @@
         batchStatus.textContent = 'Saving as MP3…';
       }
       const blob = format === 'mp3'
-        ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
+        ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; }, await Haven.readId3Tag(file))
         : Haven.encodeWav(rendered);
       const ext = format === 'mp3' ? 'mp3' : 'wav';
       const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
@@ -473,23 +473,24 @@
     const keepPitch = keepPitchCheckbox.checked;
     const curSpeed = speed;
     const suffix = (curSpeed !== 1 ? curSpeed + 'x' : '') + (reverse ? (curSpeed !== 1 ? ' reversed' : 'reversed') : '');
-    const ctx = ensureAudioCtx();
     const results = [];
+    const failed = [];
     try {
       for (let i = 0; i < queue.length; i++){
         const item = queue[i];
         const label = `Changing speed of ${i + 1} of ${queue.length}…`;
         batchStatus.textContent = label;
         try {
-          const decoded = item.audioBuffer || await ctx.decodeAudioData(await item.file.arrayBuffer());
-          const srcBuffer = reverse ? buildReversed(ctx, decoded) : decoded;
+          const decoded = item.audioBuffer || await Haven.decodeAudio(item.file);
+          const srcBuffer = reverse ? buildReversed(decoded) : decoded;
           const rendered = await renderSpeed(srcBuffer, curSpeed, keepPitch, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
           const blob = format === 'mp3'
-            ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; })
+            ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await Haven.readId3Tag(item.file))
             : Haven.encodeWav(rendered);
           results.push({ name: Haven.baseName(item.name) + ' (' + (suffix || 'edited') + ').' + ext, blob });
         } catch (err){
           console.error(err);
+          failed.push(item.name);
         }
       }
       if (!results.length){
@@ -498,7 +499,8 @@
       }
       batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
       await Haven.downloadSequentially(results);
-      batchStatus.style.display = 'none';
+      batchStatus.textContent = failed.length ? `Couldn't change the speed of ${failed.join(', ')}.` : '';
+      batchStatus.style.display = failed.length ? 'block' : 'none';
       downloaded = true;
     } finally {
       batchBusy = false;
@@ -548,13 +550,11 @@
     if (!picked.length) return;
     downloaded = false;
     dropzone.style.display = 'none';
-    const ctx = ensureAudioCtx();
     const batch = picked.map(file => ({ id: nextId++, file, name: file.name, size: file.size, audioBuffer: null }));
     files.push(...batch);
     renderFileList();
     batch.forEach(item => {
-      item.file.arrayBuffer()
-        .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
+      Haven.decodeAudio(item.file)
         .then(buffer => {
           item.audioBuffer = buffer;
           syncDefaultFormat();
@@ -563,7 +563,13 @@
         })
         .catch(err => {
           console.error(err);
-          files = files.filter(f => f !== item);
+          const idx = files.indexOf(item);
+          if (idx !== -1){
+            files.splice(idx, 1);
+            // Keep pointing at the file that's open.
+            if (idx < activeIndex) activeIndex--;
+          }
+          if (!files.length) showEmptyState();
           renderFileList();
           if (activeIndex === -1 && files[0] && files[0].audioBuffer) selectFile(0);
           alert(`Couldn't read ${item.name}. Try a different file or format.`);

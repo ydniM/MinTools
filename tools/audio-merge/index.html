@@ -76,7 +76,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
@@ -106,7 +106,6 @@
   // to, potentially) that haven't been merged & downloaded yet.
   Haven.warnBeforeUnload(() => clips.length >= 2 && !downloaded);
   let nextId = 1;
-  let audioCtx = null;
   let format = 'wav'; // wav | mp3
   let formatManual = false; // true once she picks a format herself
   let selectedId = null;
@@ -142,13 +141,6 @@
     const options = Array.from(bitrateSelect.options, o => parseInt(o.value, 10)).filter(v => v > 0);
     bitrateSelect.value = String(Haven.nearestBitrate(Math.max(...rates), options));
     setFormat('mp3');
-  }
-
-
-
-  function ensureAudioCtx(){
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    return audioCtx;
   }
 
   // ---------- clip preview ----------
@@ -245,20 +237,16 @@
     const files = Array.from(fileListArg).filter(f => f.type.startsWith('audio/'));
     if (!files.length) return;
     dropzone.style.display = 'none';
-    const ctx = ensureAudioCtx();
     // Pre-allocate slots in drop order so async decode timing can't
-    // scramble it, same reasoning as image Merge. url is kept separately
-    // from the decoded buffer purely for playback preview: decodeAudioData
-    // consumes the arrayBuffer but a plain object URL still plays fine in
-    // an <audio> element regardless.
+    // scramble it, same reasoning as image Merge. url is only for the
+    // <audio> preview.
     const batch = files.map(file => ({ id: nextId++, file, name: file.name, type: file.type, size: file.size, url: URL.createObjectURL(file), buffer: null }));
     clips.push(...batch);
     downloaded = false;
     if (selectedId === null) selectClip(batch[0].id);
     renderFileList();
     batch.forEach(item => {
-      files[batch.indexOf(item)].arrayBuffer()
-        .then(arrayBuf => ctx.decodeAudioData(arrayBuf))
+      Haven.decodeAudio(item.file)
         .then(buffer => { item.buffer = buffer; syncDefaultFormat(); renderFileList(); })
         .catch(err => {
           // A clip that can't be read is taken out of the list. Left in, it sat at

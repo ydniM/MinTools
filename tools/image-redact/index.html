@@ -95,7 +95,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-redact' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-redact' });
@@ -162,7 +162,8 @@
   let downloaded = false;
   const historyCommit = canvasHistory.commit;
   canvasHistory.commit = (...args) => { downloaded = false; return historyCommit(...args); };
-  Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
+  const hasChanges = () => canvasHistory.canUndo() && !downloaded;
+  Haven.warnBeforeUnload(hasChanges);
 
   // Reset/Download only make sense once an edit exists to reset or
   // download: gated on canUndo() (true once history has advanced past
@@ -212,7 +213,7 @@
   });
 
   // ---------- file loading ----------
-  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]), { hasChanges });
 
   function loadFile(file){
     if (!file.type.startsWith('image/')) return;
@@ -268,6 +269,7 @@
   });
 
   chooseAnotherBtn.addEventListener('click', () => {
+    if (!Haven.confirmDiscard(hasChanges)) return;
     hasImage = false;
     canvasHistory.clear();
     isDragging = false;
@@ -456,10 +458,11 @@
     );
   }
 
+  // Returns whether anything was drawn: a plain click isn't an edit.
   function applyShapeEffect(start, current){
     const x0 = Math.min(start.x, current.x), y0 = Math.min(start.y, current.y);
     const w = Math.abs(current.x - start.x), h = Math.abs(current.y - start.y);
-    if (w < 2 || h < 2) return;
+    if (w < 2 || h < 2) return false;
     if (shape === 'ellipse'){
       const cx = x0 + w/2, cy = y0 + h/2, rx = w/2, ry = h/2;
       runEffect(
@@ -470,6 +473,7 @@
     } else {
       runEffect(x0, y0, w, h, () => true, { rect: { x: x0, y: y0, w, h } });
     }
+    return true;
   }
 
   function strokeTo(x, y){
@@ -541,9 +545,9 @@
       syncActionButtons();
     } else if (dragStart) {
       const p = getPos(e);
-      applyShapeEffect(dragStart, p);
+      const changed = applyShapeEffect(dragStart, p);
       clearOverlay();
-      canvasHistory.commit();
+      if (changed) canvasHistory.commit();
       syncActionButtons();
       dragStart = null;
     }

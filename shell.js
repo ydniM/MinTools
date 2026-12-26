@@ -187,16 +187,16 @@ window.Haven = (function () {
 
   // Two inputs can produce the same output name (song.wav and song.mp3
   // both converting to song.mp3), so repeats get " (2)", " (3)" added.
+  // A number that would match another file's own name is skipped.
   function uniqueNames(files) {
-    const seen = {};
+    const wanted = new Set(files.map(f => f.name.toLowerCase()));
+    const used = new Set();
     return files.map(({ name, blob }) => {
-      const key = name.toLowerCase();
-      seen[key] = (seen[key] || 0) + 1;
-      if (seen[key] === 1) return { name, blob };
-      const dot = name.lastIndexOf('.');
-      const stem = dot > 0 ? name.slice(0, dot) : name;
-      const ext = dot > 0 ? name.slice(dot) : '';
-      return { name: stem + ' (' + seen[key] + ')' + ext, blob };
+      const stem = baseName(name), ext = name.slice(stem.length);
+      let out = name;
+      for (let n = 2; used.has(out.toLowerCase()) || (out !== name && wanted.has(out.toLowerCase())); n++) out = `${stem} (${n})${ext}`;
+      used.add(out.toLowerCase());
+      return { name: out, blob };
     });
   }
 
@@ -721,6 +721,26 @@ window.Haven = (function () {
     return d > 0 ? d : Infinity;
   }
 
+  // Right after loading or seeking, Chrome sometimes hands drawImage an empty frame, which
+  // saved a fully transparent image. Video frames are always opaque, so a clear probe pixel
+  // means "not ready yet": wait a moment and try again. The probe is the frame's center
+  // pixel, away from any edge padding.
+  let probeCtx = null;
+  async function waitForOpaqueFrame(video) {
+    if (!probeCtx) {
+      const probe = document.createElement('canvas');
+      probe.width = probe.height = 1;
+      probeCtx = probe.getContext('2d', { willReadFrequently: true });
+    }
+    const cx = Math.floor(video.videoWidth / 2), cy = Math.floor(video.videoHeight / 2);
+    for (let tries = 0; tries < 40; tries++) {
+      probeCtx.clearRect(0, 0, 1, 1);
+      probeCtx.drawImage(video, cx, cy, 1, 1, 0, 0, 1, 1);
+      if (probeCtx.getImageData(0, 0, 1, 1).data[3] > 0) return;
+      await new Promise(res => setTimeout(res, 50));
+    }
+  }
+
   const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 4l14 8-14 8V4z"/></svg>';
   const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>';
   const VOLUME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 8a5 5 0 0 1 0 8"/></svg>';
@@ -813,12 +833,16 @@ window.Haven = (function () {
 
   // Shared dropzone wiring (click, keyboard, drag and drop). onFiles receives the raw
   // FileList. fileInput is reset after each pick so choosing the same file again still fires.
-  function wireDropzone(dropzone, fileInput, onFiles) {
+  //
+  // isBusy (optional) says when a new file has to wait, for tools that work on their one
+  // file for a while. hasChanges (optional) says when opening another file would throw
+  // away work that hasn't been downloaded, so it asks first.
+  function wireDropzone(dropzone, fileInput, onFiles, { isBusy, hasChanges } = {}) {
     dropzone.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('keydown', e => {
       if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); fileInput.click(); }
     });
-    dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+    dropzone.addEventListener('dragover', () => dropzone.classList.add('dragover'));
     dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
     // Files that don't match the input's accept list (a photo dropped on a video tool) are
     // left out with a message, instead of being ignored without a word.
@@ -835,12 +859,28 @@ window.Haven = (function () {
         alert(bad.length === 1 ? `${names} isn't a file this tool can open, so it was left out.`
           : `These aren't files this tool can open, so they were left out: ${names}.`);
       }
-      if (ok.length) onFiles(bad.length ? ok : files);
+      if (ok.length && confirmDiscard(hasChanges)) onFiles(bad.length ? ok : files);
     }
-    dropzone.addEventListener('drop', e => {
-      e.preventDefault();
+    // Video exports lock their file list (inert) or record through recordCanvasFromVideo.
+    // A new file then would swap the source mid-recording.
+    function mustWait() {
+      const busy = recordingCount > 0 || document.querySelector('.file-list[inert]') || (isBusy && isBusy());
+      if (busy) alert('Wait for this to finish, then add the file again.');
+      return !!busy;
+    }
+    // A drop works anywhere on the page. The dropzone hides once a file is loaded, and Chrome
+    // opens a file dropped outside it, which left the tool and lost the work. An image dragged
+    // from the page itself also counts as a file, so drags that started here are left alone.
+    let ownDrag = false;
+    document.addEventListener('dragstart', () => { ownDrag = true; });
+    document.addEventListener('dragend', () => { ownDrag = false; });
+    const isFileDrag = e => !ownDrag && e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+    document.addEventListener('dragover', e => { if (isFileDrag(e)) e.preventDefault(); });
+    document.addEventListener('drop', e => {
       dropzone.classList.remove('dragover');
-      if (e.dataTransfer.files && e.dataTransfer.files.length) deliver(e.dataTransfer.files);
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer.files.length && !mustWait()) deliver(e.dataTransfer.files);
     });
     fileInput.addEventListener('change', () => {
       if (fileInput.files && fileInput.files.length) deliver(fileInput.files);
@@ -853,14 +893,13 @@ window.Haven = (function () {
       const files = e.clipboardData ? Array.from(e.clipboardData.files || []) : [];
       if (!files.length) return;
       e.preventDefault();
-      // Video exports lock their file list (inert) or record through recordCanvasFromVideo;
-      // a paste then would swap the source mid-recording, like clicking another file did.
-      if (recordingCount > 0 || document.querySelector('.file-list[inert]')) {
-        alert('Wait for the export to finish, then paste again.');
-        return;
-      }
-      deliver(files.map(namePastedImage));
+      if (!mustWait()) deliver(files.map(namePastedImage));
     });
+  }
+
+  // Asks before work that hasn't been downloaded is replaced. True means go ahead.
+  function confirmDiscard(hasChanges) {
+    return !hasChanges || !hasChanges() || confirm('Open a different file? Your changes to this one haven’t been downloaded yet.');
   }
 
   // A copied screenshot or web image arrives named just "image.png", which would make every
@@ -875,6 +914,11 @@ window.Haven = (function () {
   // Undo and redo for a tool's main canvas. Snapshots include width and height because
   // Transform changes the canvas size. onRestore lets each tool re-sync after an undo,
   // redo or reset. The history wires its own back and forward buttons.
+  //
+  // The first entry is always the original, so Reset can go back to it however many edits
+  // were made. When there are too many steps, or they take too much memory (a 50-megapixel
+  // photo is 200 MB a step), the oldest edits after the original are dropped.
+  const MAX_HISTORY_BYTES = 800e6;
   function createCanvasHistory(canvas, ctx, { backBtn, forwardBtn, maxHistory = 10, onRestore } = {}) {
     let history = [];
     let historyIndex = -1;
@@ -906,7 +950,8 @@ window.Haven = (function () {
     function commit() {
       history = history.slice(0, historyIndex + 1);
       history.push(snapshot());
-      if (history.length > maxHistory) history.shift();
+      const tooMuch = () => history.reduce((sum, h) => sum + h.data.data.length, 0) > MAX_HISTORY_BYTES;
+      while (history.length > maxHistory || (history.length > 3 && tooMuch())) history.splice(1, 1);
       historyIndex = history.length - 1;
       updateButtons();
     }
@@ -1304,6 +1349,77 @@ window.Haven = (function () {
     }
   }
 
+  // ---------- audio: decoding ----------
+  // The sample rate written in an audio or video file's own header, or 0 when it isn't found.
+  function sourceSampleRate(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const len = bytes.length;
+    const text = (i, n) => String.fromCharCode(...bytes.subarray(i, i + n));
+    const find = (str, from, to) => {
+      const c = Array.from(str, x => x.charCodeAt(0));
+      outer: for (let i = from; i <= to - c.length; i++) {
+        for (let j = 0; j < c.length; j++) if (bytes[i + j] !== c[j]) continue outer;
+        return i;
+      }
+      return -1;
+    };
+    // AAC can store its rate halved (HE-AAC), so a low one is doubled: too high loses nothing.
+    const aacRate = rate => rate <= 24000 ? rate * 2 : rate;
+    if (len < 64) return 0;
+
+    if (text(0, 4) === 'RIFF') {
+      for (let pos = 12; pos + 16 <= len; pos += 8 + view.getUint32(pos + 4, true) + (view.getUint32(pos + 4, true) & 1)) {
+        if (text(pos, 4) === 'fmt ') return view.getUint32(pos + 12, true);
+      }
+      return 0;
+    }
+    if (text(0, 4) === 'fLaC') return view.getUint32(18) >>> 12;
+    if (text(0, 4) === 'OggS') {
+      const vorbis = find('\x01vorbis', 0, Math.min(len, 4096));
+      return vorbis < 0 || vorbis + 16 > len ? 48000 : view.getUint32(vorbis + 12, true);
+    }
+    if (text(4, 4) === 'ftyp') {
+      // Only the moov box is searched (OBS writes it at the end), so the media data can't
+      // produce a false match.
+      for (let pos = 0; pos + 8 <= len;) {
+        let size = view.getUint32(pos);
+        if (size === 1 && pos + 16 <= len) size = Number(view.getBigUint64(pos + 8));
+        else if (size === 0) size = len - pos;
+        if (size < 8) break;
+        if (text(pos + 4, 4) === 'moov') {
+          const at = find('mp4a', pos + 8, Math.min(len, pos + size) - 30);
+          return at < 0 ? 0 : aacRate(view.getUint16(at + 28));
+        }
+        pos += size;
+      }
+      return 0;
+    }
+    // MP3 and plain AAC: the first frame header, after any ID3 tag.
+    let start = 0;
+    if (text(0, 3) === 'ID3') start = 10 + ((bytes[6] & 0x7f) << 21 | (bytes[7] & 0x7f) << 14 | (bytes[8] & 0x7f) << 7 | (bytes[9] & 0x7f));
+    for (let i = start; i + 4 <= Math.min(len, start + 65536); i++) {
+      if (bytes[i] !== 0xff || (bytes[i + 1] & 0xe0) !== 0xe0) continue;
+      const version = bytes[i + 1] >> 3 & 3, layer = bytes[i + 1] >> 1 & 3, index = bytes[i + 2] >> 2 & 15;
+      if (layer === 0 && (bytes[i + 1] & 0xf0) === 0xf0) {
+        const rate = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000][index];
+        if (rate) return aacRate(rate);
+      } else if (layer === 1 && version !== 1 && (index & 3) !== 3 && bytes[i + 2] >> 4 !== 15 && bytes[i + 2] >> 4) {
+        return [44100, 48000, 32000][index & 3] / (version === 3 ? 1 : version === 2 ? 2 : 4);
+      }
+    }
+    return 0;
+  }
+
+  // Decodes an audio file, or a video file's sound, at its own sample rate. An ordinary
+  // AudioContext runs at the sound card's rate and converts everything to it, which quietly
+  // saved 44.1 kHz music as 48 kHz or the other way round. 48 kHz, the usual rate for video,
+  // is used when the file doesn't say.
+  async function decodeAudio(file) {
+    const data = await file.arrayBuffer();
+    const rate = sourceSampleRate(new Uint8Array(data));
+    return new OfflineAudioContext(1, 1, rate >= 8000 && rate <= 192000 ? rate : 48000).decodeAudioData(data);
+  }
+
   // ---------- audio: default output format ----------
   const MP3_BITRATES = [96, 128, 192, 256, 320];
   function isLosslessAudio(file) {
@@ -1349,6 +1465,14 @@ window.Haven = (function () {
       console.error(err);
       return null;
     }
+  }
+
+  // What to tell her about an encrypted PDF. verb is what the tool does: 'edited', 'merged'.
+  async function pdfLockedMessage(bytes, name, verb) {
+    const kind = await pdfLockKind(bytes);
+    if (kind === 'password') return `${name} needs a password to open, so it can’t be used here.`;
+    if (kind === 'owner') return `${name} is locked against changes by its owner, so it can’t be ${verb} here. Document Convert, Compress and OCR can still read it.`;
+    return "Couldn't open that PDF. It may be password-protected or corrupted.";
   }
 
   // pdf-lib's copyPages brings each page's form widgets along but not the document's form
@@ -1550,5 +1674,5 @@ window.Haven = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initA11y);
   else initA11y();
 
-  return { TOOLS, CATEGORIES, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, pickVideoMimeType, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, MP3_BITRATES, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, pdfLockKind, copyPagesWithForm };
+  return { TOOLS, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, confirmDiscard, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, waitForOpaqueFrame, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, decodeAudio, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, pdfLockedMessage, copyPagesWithForm };
 })();

@@ -28,8 +28,8 @@
 
     <fieldset id="subtitleFieldset" disabled>
       <legend>Subtitles</legend>
-      <div class="field">
-        <label for="subtitleText">One line per caption, in order</label>
+      <div class="field" style="margin-top:10px;">
+        <label for="subtitleText">One line per caption</label>
         <textarea id="subtitleText" class="text-area" placeholder="First caption&#10;Second caption&#10;Third caption"></textarea>
       </div>
       <p class="hint-text" style="margin-top:8px;">Captions are spaced evenly across the video’s length, in the order you type them.</p>
@@ -79,7 +79,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-subtitles' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-subtitles' });
@@ -209,7 +209,13 @@
     onFrame: () => { if (!exporting && hasVideo) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); }
   });
 
-  subtitleText.addEventListener('input', () => { if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
+  // There's nothing to save until there is a caption, and captions are spread across the
+  // video's length, so without one they can't be timed.
+  function updateExportEnabled(){
+    exportBtn.disabled = exporting || !hasVideo || !isFinite(duration) || !getLines().length;
+  }
+
+  subtitleText.addEventListener('input', () => { updateExportEnabled(); if (hasVideo && !exporting) drawSubtitleFrame(sourceVideo, previewCanvas, pctx); });
 
   // ---------- file loading ----------
   Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
@@ -222,18 +228,13 @@
     sourceVideo.src = videoUrl;
     // The recorder caps its bitrate from the source file's own, so a small clip stays small.
     sourceVideo.sourceFile = file;
-    const openedUrl = videoUrl;
+    const url = videoUrl;
     sourceVideo.onerror = () => {
-      if (videoUrl !== openedUrl) return;
-      sourceVideo.onerror = null;
-      sourceVideo.removeAttribute('src');
-      URL.revokeObjectURL(openedUrl);
-      videoUrl = null;
-      fileInput.value = '';
+      if (videoUrl !== url) return;
+      closeVideo();
       alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
     };
 
-    const url = videoUrl;
     sourceVideo.onloadedmetadata = async () => {
       sourceVideo.onerror = null;
       const d = await Haven.finiteDuration(sourceVideo);
@@ -248,10 +249,8 @@
       subtitleFieldset.disabled = false;
       styleFieldset.disabled = false;
       chooseAnotherBtn.disabled = false;
-      // Captions are spread across the video's length, so without one they can't be timed.
-      const timed = isFinite(duration);
-      exportBtn.disabled = !timed;
-      exportStatus.textContent = timed ? '' : "Couldn't work out how long this video is, so captions can't be timed.";
+      updateExportEnabled();
+      exportStatus.textContent = isFinite(duration) ? '' : "Couldn't work out how long this video is, so captions can't be timed.";
       drawSubtitleFrame(sourceVideo, previewCanvas, pctx);
       sourceVideo.currentTime = 0;
     };
@@ -263,7 +262,9 @@
     };
   }
 
-  chooseAnotherBtn.addEventListener('click', () => {
+  // Back to the empty page, also when a file turns out not to open.
+  function closeVideo(){
+    sourceVideo.onerror = null;
     hasVideo = false;
     sourceVideo.pause();
     previewCanvas.classList.remove('active');
@@ -278,7 +279,8 @@
     exportBtn.disabled = true;
     exportStatus.textContent = '';
     fileInput.value = '';
-  });
+  }
+  chooseAnotherBtn.addEventListener('click', closeVideo);
 
   // ---------- export ----------
   exportBtn.addEventListener('click', async () => {
@@ -310,7 +312,7 @@
       exportStatus.textContent = "Couldn't export that video. Try a different file.";
     } finally {
       exporting = false;
-      exportBtn.disabled = false;
+      updateExportEnabled();
       chooseAnotherBtn.disabled = false;
       playback.setEnabled(true);
       subtitleFieldset.disabled = false;

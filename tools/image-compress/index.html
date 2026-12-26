@@ -38,7 +38,7 @@
     <div>
       <h2>Format</h2>
       <div class="field" style="margin-top:10px;">
-        <select id="formatSelect">
+        <select id="formatSelect" aria-label="Format">
           <option value="image/jpeg">JPEG</option>
           <option value="image/webp">WebP</option>
           <option value="image/png">PNG</option>
@@ -97,7 +97,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-compress' });
@@ -296,7 +296,6 @@ const PngEncoder = (function(){
   let originalName = 'image';
   let currentBlob = null;
   let requestToken = 0;
-  let debounceTimer = null;
   let downloaded = false;
   // Format follows each input until she picks one herself, then her pick sticks.
   let formatManual = false;
@@ -430,8 +429,17 @@ const PngEncoder = (function(){
     reencode();
   }
 
-  // Download waits for the new encode: clicking it straight after changing the
-  // format used to save the previous format's data under the new extension.
+  // Drops the last result as soon as a setting changes, so Download can't save it, and
+  // compresses again once the setting has settled.
+  let debounceTimer = null;
+  function reencodeSoon(delay){
+    requestToken++;
+    currentBlob = null;
+    downloadBtn.disabled = true;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(reencode, delay);
+  }
+
   async function reencode(){
     if (activeIndex === -1) return;
     const format = formatSelect.value;
@@ -594,8 +602,7 @@ const PngEncoder = (function(){
   }));
   targetInput.addEventListener('input', () => {
     renderFileList();
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(reencode, 400);
+    reencodeSoon(400);
   });
   targetUnit.addEventListener('change', () => { renderFileList(); reencode(); });
 
@@ -657,8 +664,7 @@ const PngEncoder = (function(){
     qualityOut.textContent = qualitySlider.value + '%';
     // Debounced: PNG re-quantization is real work, no need to run it on
     // every intermediate value while the slider is being dragged.
-    clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(reencode, 200);
+    reencodeSoon(200);
   });
 
   // ---------- encode one image to a blob, independent of the live preview ----------

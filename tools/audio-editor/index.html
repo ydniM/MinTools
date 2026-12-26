@@ -17,6 +17,7 @@
   #waveformWrap{
     display:none;
     position:relative;
+    width:100%;
     max-width:100%;
     border:var(--border-default);
     border-radius:var(--radius);
@@ -105,7 +106,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
@@ -147,7 +148,11 @@
   let formatManual = false;   // true once she picks a format herself
   let originalName = 'audio';
   let audioBuffer = null;   // the decoded original: never mutated, everything re-renders from this
-  let audioCtx = null;      // lazily created, reused for decode + live preview
+  let audioCtx = null;      // lazily created, for the live preview
+  let sourceFile = null;
+  let dirty = false;        // edits that haven't been downloaded
+  const hasChanges = () => dirty;
+  Haven.warnBeforeUnload(hasChanges);
   let trimStart = 0;
   let trimEnd = 0;
 
@@ -198,8 +203,6 @@
     bitrateSelect.value = String(Haven.nearestBitrate(kbps, options));
     setFormat('mp3');
   }
-
-
 
   function showStatus(text){
     exportStatus.style.display = text ? 'block' : 'none';
@@ -319,6 +322,7 @@
     const minGap = 0.05;
     if (draggingHandle === 'start') trimStart = Math.min(t, trimEnd - minGap);
     else trimEnd = Math.max(t, trimStart + minGap);
+    dirty = true;
     drawOverlay();
     updateClipWarning();
   }
@@ -338,8 +342,10 @@
     fadeOutOut.textContent = mapFade(parseInt(fadeOutSlider.value, 10)).toFixed(1) + 's';
     if (audioBuffer) drawOverlay();
   }
-  fadeInSlider.addEventListener('input', updateFadeOutputs);
-  fadeOutSlider.addEventListener('input', updateFadeOutputs);
+  [fadeInSlider, fadeOutSlider].forEach(s => s.addEventListener('input', () => {
+    if (hasAudio) dirty = true;
+    updateFadeOutputs();
+  }));
 
   // Loudest sample in the selection. Cached per selection, since dragging the
   // volume slider asks for it on every move.
@@ -378,6 +384,7 @@
   }
 
   volumeSlider.addEventListener('input', () => {
+    dirty = true;
     volumeOut.textContent = volumeSlider.value + '%';
     updateClipWarning();
   });
@@ -388,6 +395,7 @@
     if (peak <= 0) return;
     const gain = Math.max(0, Math.min(2, 0.98 / peak));
     volumeSlider.value = Math.round(gain * 100);
+    dirty = true;
     volumeOut.textContent = volumeSlider.value + '%';
     updateClipWarning();
   });
@@ -469,11 +477,13 @@
       let blob;
       if (format === 'mp3'){
         showStatus('Saving as MP3…');
-        blob = await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`));
+        blob = await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`),
+          await Haven.readId3Tag(sourceFile));
       } else {
         blob = Haven.encodeWav(rendered);
       }
       await Haven.downloadSequentially([{ name: originalName + ' (edited).' + format, blob }]);
+      dirty = false;
       showStatus('');
     } catch (err){
       console.error(err);
@@ -484,7 +494,7 @@
   });
 
   // ---------- file loading ----------
-  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]), { hasChanges });
 
   // A new file keeps the fade lengths, since those are remembered settings.
   // Only the Reset button puts them back to zero, and it fires change so the
@@ -499,20 +509,31 @@
     trimStart = 0;
     trimEnd = audioBuffer ? audioBuffer.duration : 0;
     updateClipWarning();
+    dirty = false;
   }
 
+  // The token drops a file that finishes decoding after a newer one was chosen.
+  let loadToken = 0;
   async function loadFile(file){
     if (!file || !file.type.startsWith('audio/')) return;
+    const token = ++loadToken;
     stopPreview();
-    const ctx = ensureAudioCtx();
-    const arrayBuf = await file.arrayBuffer();
+    showStatus('Reading the audio…');
+    let decoded;
     try {
-      audioBuffer = await ctx.decodeAudioData(arrayBuf);
+      decoded = await Haven.decodeAudio(file);
     } catch (err) {
       console.error(err);
+      if (token !== loadToken) return;
+      showStatus('');
       alert("Couldn't read that audio file. Try a different file or format.");
       return;
     }
+    if (token !== loadToken) return;
+    showStatus('');
+    stopPreview();
+    audioBuffer = decoded;
+    sourceFile = file;
     // Set only after a successful decode, so a file that fails to load can't
     // rename the download of the audio still on screen.
     originalName = Haven.baseName(file.name);
@@ -520,16 +541,16 @@
 
     resetControls();
 
-    const rect = dropzone.getBoundingClientRect();
-    const W = Math.max(300, Math.round(rect.width));
+    dropzone.style.display = 'none';
+    waveformWrap.classList.add('active');
+    // As many pixels as the box is wide, so the waveform isn't stretched.
+    const W = Math.max(300, Math.round(waveformWrap.clientWidth));
     waveform.width = W; waveform.height = 160;
     waveformOverlay.width = W; waveformOverlay.height = 160;
     drawWaveform();
     drawOverlay();
 
     hasAudio = true;
-    dropzone.style.display = 'none';
-    waveformWrap.classList.add('active');
     timeReadout.style.display = 'block';
     audioControls.forEach(el => el.disabled = false);
   }
@@ -541,7 +562,9 @@
   });
 
   chooseAnotherBtn.addEventListener('click', () => {
+    if (!Haven.confirmDiscard(hasChanges)) return;
     stopPreview();
+    dirty = false;
     hasAudio = false;
     audioBuffer = null;
     formatManual = false;

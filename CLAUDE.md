@@ -80,14 +80,18 @@ tools/video-to-gif/vendor/        gif.js 0.2.0 (MIT), single consumer
 
 ## Shared helpers (shell.js, `window.Haven`)
 
-`TOOLS`, `CATEGORIES`, `renderHeader`, `renderToolSections`, `wireDropzone` (also takes Ctrl+V paste of files
-anywhere on the page, except during a video export; a pasted "image.png" is renamed
-"Pasted image <date time>.png"; each page has exactly one wireDropzone),
+`TOOLS`, `renderHeader`, `renderToolSections`, `wireDropzone` (takes files dropped or
+pasted with Ctrl+V anywhere on the page, except during a video export; a pasted "image.png"
+is renamed "Pasted image <date time>.png"; each page has exactly one wireDropzone; optional
+`isBusy` makes a new file wait, and `hasChanges` asks before undownloaded work is replaced),
+`confirmDiscard` (that same question, for a "Choose new" button),
 `wireFileList` (batch file list: select, remove, confirmed Clear all), `downloadSequentially`
 (400ms apart; repeated output names get " (2)" etc.), `escapeHtml` (use for every file name
 put into an innerHTML template), `flattenOnWhite` (draw onto white before any JPEG
 `toBlob`, or transparency saves as black), `drawWaveform` (Audio Convert/Speed
-preview), `warnBeforeUnload`, `createCanvasHistory` (undo/redo),
+preview), `warnBeforeUnload`, `createCanvasHistory` (undo/redo; the
+first entry is always the original, so Reset works after any number of edits, and the oldest
+edits are dropped past 10 steps or 800 MB),
 `strokeHalo`, `wireVideoControls`, `recordCanvasFromVideo` (re-render video through a canvas
 with MediaRecorder; real time, optional bitrates; it seeks before capturing the source's
 audio, because a just-loaded video swaps its audio track while seeking, which once made
@@ -98,15 +102,17 @@ which brought it back in line with the picture: passed straight through it ran 3
 early, measured with a flash-and-beep clip; `gain` option for Volume; WebM output gets its
 duration header patched from wall-clock time), `fixWebmDuration`, `finiteDuration` (works
 out the length of a Chrome-made WebM that reports Infinity; returns Infinity if it can't),
-`seekTo`, `pickVideoMimeType` (asks for H.264
-by name: a bare `video/mp4` got VP9 and Opus in an .mp4), `MP4_TYPES`,
+`seekTo`, `waitForOpaqueFrame` (Chrome can hand over an empty frame right after a seek),
+`MP4_TYPES` (asks for H.264 by name: a bare `video/mp4` got VP9 and Opus in an .mp4),
 `defaultRecorderBitrates`, `encodeMp3` (lamejs, yields with progress, optional ID3 tag in
-front; downmixes 5.1 and resamples above 48 kHz first), `MP3_BITRATES`, `isLosslessAudio`,
+front; downmixes 5.1 and resamples above 48 kHz first), `decodeAudio` (use it for every audio decode: it
+reads the file's own sample rate first, because an ordinary AudioContext converts everything
+to the sound card's rate), `isLosslessAudio`,
 `readId3Tag`, `sourceKbps` (cover art left out), `nearestBitrate`, `keepImageFormat`,
 `canvasToBlob`, `saveCanvasKeepingFormat` (image output follows the input's format; pass
 the source file to keep its EXIF), `copyJpegExif` (JPEG edits keep the date taken, camera,
 lens and exposure from a short list; never GPS or thumbnails; Orientation set to 1),
-`openPdf` (pdf.js with eval off: CVE-2024-4367), `copyPagesWithForm` (Document Merge and
+`openPdf` (pdf.js with eval off: CVE-2024-4367), `pdfLockedMessage`, `copyPagesWithForm` (Document Merge and
 Organize: keeps fillable fields; links to pages that weren't copied are dropped so they
 don't drag hidden page copies along), `rememberSettings(toolId)` (saves controls marked `data-remember` to localStorage
 and restores them by replaying input/change or a click; adds a "Reset to default settings"
@@ -135,7 +141,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=18`, `shell.js?v=23`.
+  content changes. Currently `shell.css?v=18`, `shell.js?v=24`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -151,7 +157,8 @@ the identical thing, not before.
   (PNG of merged photos came out 5x bigger than the originals), and never turns PNG inputs
   into JPEG on its own. It offers JPEG, PNG and WebP. Its Size choice (Full size, Large = 12 MP, Medium = 4 MP; Large by
   default) caps the pixel count, because 27 phone photos merged at full size made a 22 MP
-  file: 40 MB as PNG, 18 MB as JPEG.
+  file: 40 MB as PNG, 18 MB as JPEG. The layout is worked out first and drawn once at its
+  final size: drawing at full size and shrinking after came out blank for 20 phone photos.
 - **JPEG quality defaults to 100% everywhere** (Mindy's rule: no JPEG artifacts by
   default), except Image and Document Compress, whose whole job is trading quality for
   size. At 100% a pink border next to photos differed from PNG by at most 3 of 255 levels,

@@ -67,7 +67,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
@@ -485,7 +485,7 @@
       const ctx = ensureAudioCtx();
 
       // Decode every clip's audio up front (best-effort: a clip with no
-      // audio track, or one decodeAudioData can't parse, is skipped rather
+      // audio track, or one the browser can't decode, is skipped rather
       // than aborting the whole merge). Reused across both render attempts
       // below so a fallback re-render doesn't need to re-decode anything.
       // schedule[i] is clip i's decoded audio, or null when it has none.
@@ -493,8 +493,7 @@
       const silentNames = [];
       for (const clip of clips){
         try {
-          const arrayBuf = await clip.file.arrayBuffer();
-          schedule.push(await ctx.decodeAudioData(arrayBuf));
+          schedule.push(await Haven.decodeAudio(clip.file));
         } catch (err){
           console.warn('No usable audio in', clip.name, err);
           schedule.push(null);

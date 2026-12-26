@@ -37,11 +37,11 @@
       </div>
 
       <div id="qualityFields">
-        <div class="field">
+        <div class="field" style="margin-top:10px;">
           <label for="qualitySlider">Compression level <span id="qualityOut">Balanced</span></label>
           <input type="range" id="qualitySlider" data-remember="level" min="1" max="5" step="1" value="3">
         </div>
-        <div class="field">
+        <div class="field" style="margin-top:10px;">
           <label for="resolutionSelect">Resolution</label>
           <select id="resolutionSelect" data-remember="resolution">
             <option value="0">Original</option>
@@ -53,14 +53,14 @@
       </div>
 
       <div id="targetFields" hidden>
-        <div class="field">
+        <div class="field" style="margin-top:10px;">
           <label for="targetSize">Target size (MB)</label>
           <input type="number" id="targetSize" data-remember="target-size" min="1" step="1" value="10">
         </div>
+        <p class="hint-text" style="margin-top:8px;">If it comes out bigger than this, it compresses again at a lower setting.</p>
       </div>
 
-      <p class="hint-text" id="estimateOut" aria-live="polite"></p>
-      <p class="hint-text">If it comes out bigger than this, it compresses again at a lower setting.</p>
+      <p class="hint-text" id="estimateOut" style="margin-top:8px;" aria-live="polite"></p>
     </fieldset>
 
     <div class="actions">
@@ -90,7 +90,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-compress' });
@@ -182,7 +182,7 @@
     `).join('');
     fileCount.textContent = '(' + files.length + ')';
     clearAllBtn.disabled = busy || files.length === 0;
-    downloadAllBtn.disabled = busy || files.length < 2 || allTargetTooBig();
+    downloadAllBtn.disabled = busy || files.length < 2 || targetBlank() || allTargetTooBig();
   }
 
   Haven.wireFileList(fileList, clearAllBtn, {
@@ -299,7 +299,7 @@
       return { videoBitsPerSecond: NaN, audioBitsPerSecond: AUDIO_BPS };
     }
     const dur = sourceVideo.duration || 1;
-    const targetBytes = Math.max(1, parseFloat(targetSize.value || '0')) * 1024 * 1024;
+    const targetBytes = parseFloat(targetSize.value) * 1024 * 1024;
     const totalBps = targetBytes * 8 / dur;
     const videoBitsPerSecond = Math.min(cap, Math.max(MIN_VIDEO_BPS, Math.round(totalBps - AUDIO_BPS)));
     return { videoBitsPerSecond, audioBitsPerSecond: AUDIO_BPS };
@@ -315,6 +315,10 @@
     return activeIndex >= 0 && files[activeIndex] ? files[activeIndex].size : 0;
   }
 
+  function targetBlank() {
+    return mode === 'target' && !(parseFloat(targetSize.value) > 0);
+  }
+
   // In target mode a target at or above the file's own size has nothing to compress.
   function targetTooBig() {
     const orig = activeSize();
@@ -327,8 +331,8 @@
   }
 
   function updateExportBtn() {
-    exportBtn.disabled = busy || !hasVideo || activeIndex === -1 || targetTooBig();
-    downloadAllBtn.disabled = busy || files.length < 2 || allTargetTooBig();
+    exportBtn.disabled = busy || !hasVideo || activeIndex === -1 || targetBlank() || targetTooBig();
+    downloadAllBtn.disabled = busy || files.length < 2 || targetBlank() || allTargetTooBig();
   }
 
   function settingsSummary() {
@@ -348,6 +352,10 @@
       // finiteDuration gives up after a few seconds on a file it can't measure, so guard
       // rather than showing "Infinity MB" or a bogus warning.
       estimateOut.textContent = 'Estimated output size will appear once the video is ready.';
+      return;
+    }
+    if (targetBlank()) {
+      estimateOut.textContent = 'Type a target size above.';
       return;
     }
     if (targetTooBig()) {
@@ -417,7 +425,7 @@
     return `That came out at ${Haven.formatBytes(size)}, over the ${targetSize.value} MB target, so it's compressing again at a lower setting…`;
   }
   function overTargetNote() {
-    return ` Chrome's video encoder couldn't get it under ${targetSize.value} MB. A lower resolution would help.`;
+    return ` Chrome's video encoder couldn't get it under ${targetSize.value} MB. Compressing by quality at a lower resolution would help.`;
   }
 
   exportBtn.addEventListener('click', async () => {

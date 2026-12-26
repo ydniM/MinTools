@@ -192,7 +192,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });
@@ -277,7 +277,8 @@
   let downloaded = false;
   const historyCommit = canvasHistory.commit;
   canvasHistory.commit = (...args) => { downloaded = false; return historyCommit(...args); };
-  Haven.warnBeforeUnload(() => canvasHistory.canUndo() && !downloaded);
+  const hasChanges = () => canvasHistory.canUndo() && !downloaded;
+  Haven.warnBeforeUnload(hasChanges);
 
   // Reset/Download only make sense once an edit exists to reset or
   // download: gated on canUndo() (true once history has advanced past
@@ -470,7 +471,7 @@
   wireStepperHold(heightUpBtn, () => stepValue(heightInput, 1));
 
   // ---------- file loading ----------
-  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]), { hasChanges });
 
   function loadFile(file){
     if (!file || !file.type.startsWith('image/')) return;
@@ -572,7 +573,7 @@
   }
 
   function onDown(e){
-    if (!hasImage) return;
+    if (!hasImage || e.button > 0) return;
     e.preventDefault();
     isDraggingCrop = true;
     dragStart = getPos(e);
@@ -639,6 +640,11 @@
     overlay.width = canvas.width;
     overlay.height = canvas.height;
     ctx.putImageData(cropped, 0, 0);
+    finishResize();
+  });
+
+  // After any edit that changes the image's size.
+  function finishResize(){
     pendingCrop = null;
     applyCropBtn.disabled = true;
     clearOverlay();
@@ -646,7 +652,7 @@
     updateDims();
     canvasHistory.commit();
     syncActionButtons();
-  });
+  }
 
   // ---------- resize ----------
   let aspectRatio = 1;
@@ -690,29 +696,6 @@
     resizeTo(w, Math.max(1, Math.round(w * canvas.height / canvas.width)));
   }));
 
-  function resizeTo(w, h){
-    const temp = document.createElement('canvas');
-    temp.width = canvas.width;
-    temp.height = canvas.height;
-    temp.getContext('2d').drawImage(canvas, 0, 0);
-    canvas.width = w;
-    canvas.height = h;
-    overlay.width = w;
-    overlay.height = h;
-    // The default smoothing samples too few pixels when shrinking a lot, which
-    // leaves jagged edges and shimmering detail.
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(temp, 0, 0, w, h);
-    pendingCrop = null;
-    applyCropBtn.disabled = true;
-    clearOverlay();
-    syncAspectRatio();
-    updateDims();
-    canvasHistory.commit();
-    syncActionButtons();
-  }
-
-  // ---------- rotate / flip ----------
   function snapshotCurrentCanvas(){
     const temp = document.createElement('canvas');
     temp.width = canvas.width;
@@ -721,63 +704,54 @@
     return temp;
   }
 
-  rotateLeftBtn.addEventListener('click', () => {
+  // 100 megapixels already takes 400 MB of memory for every undo step.
+  const MAX_RESIZE_SIDE = 65000, MAX_RESIZE_AREA = 100e6;
+  function resizeTo(w, h){
+    if (w > MAX_RESIZE_SIDE || h > MAX_RESIZE_SIDE || w * h > Math.max(MAX_RESIZE_AREA, canvas.width * canvas.height)){
+      alert(`${w} × ${h} is too big for the browser to handle. Try a smaller size.`);
+      return;
+    }
     const temp = snapshotCurrentCanvas();
-    canvas.width = temp.height;
-    canvas.height = temp.width;
+    canvas.width = w;
+    canvas.height = h;
+    overlay.width = w;
+    overlay.height = h;
+    // The default smoothing samples too few pixels when shrinking a lot, which
+    // leaves jagged edges and shimmering detail.
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(temp, 0, 0, w, h);
+    finishResize();
+  }
+
+  // ---------- rotate / flip ----------
+  function rotate(angle){
+    const temp = snapshotCurrentCanvas();
+    canvas.width = overlay.width = temp.height;
+    canvas.height = overlay.height = temp.width;
     ctx.save();
     ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(-Math.PI / 2);
+    ctx.rotate(angle);
     ctx.drawImage(temp, -temp.width / 2, -temp.height / 2);
     ctx.restore();
-    overlay.width = canvas.width;
-    overlay.height = canvas.height;
-    syncAspectRatio();
-    updateDims();
-    canvasHistory.commit();
-    syncActionButtons();
-  });
+    // The new size clears the overlay, so a crop that was marked on it goes too.
+    finishResize();
+  }
+  rotateLeftBtn.addEventListener('click', () => rotate(-Math.PI / 2));
+  rotateRightBtn.addEventListener('click', () => rotate(Math.PI / 2));
 
-  rotateRightBtn.addEventListener('click', () => {
-    const temp = snapshotCurrentCanvas();
-    canvas.width = temp.height;
-    canvas.height = temp.width;
-    ctx.save();
-    ctx.translate(canvas.width / 2, canvas.height / 2);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(temp, -temp.width / 2, -temp.height / 2);
-    ctx.restore();
-    overlay.width = canvas.width;
-    overlay.height = canvas.height;
-    syncAspectRatio();
-    updateDims();
-    canvasHistory.commit();
-    syncActionButtons();
-  });
-
-  flipHBtn.addEventListener('click', () => {
+  function flip(scaleX, scaleY){
     const temp = snapshotCurrentCanvas();
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
-    ctx.translate(canvas.width, 0);
-    ctx.scale(-1, 1);
+    ctx.translate(scaleX < 0 ? canvas.width : 0, scaleY < 0 ? canvas.height : 0);
+    ctx.scale(scaleX, scaleY);
     ctx.drawImage(temp, 0, 0);
     ctx.restore();
     canvasHistory.commit();
     syncActionButtons();
-  });
-
-  flipVBtn.addEventListener('click', () => {
-    const temp = snapshotCurrentCanvas();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.save();
-    ctx.translate(0, canvas.height);
-    ctx.scale(1, -1);
-    ctx.drawImage(temp, 0, 0);
-    ctx.restore();
-    canvasHistory.commit();
-    syncActionButtons();
-  });
+  }
+  flipHBtn.addEventListener('click', () => flip(-1, 1));
+  flipVBtn.addEventListener('click', () => flip(1, -1));
 
   // ---------- reset / choose new / download ----------
   resetBtn.addEventListener('click', () => {
@@ -785,6 +759,7 @@
   });
 
   chooseAnotherBtn.addEventListener('click', () => {
+    if (!Haven.confirmDiscard(hasChanges)) return;
     hasImage = false;
     canvasHistory.clear();
     pendingCrop = null;

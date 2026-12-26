@@ -74,7 +74,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-speed' });
@@ -115,7 +115,8 @@
 
   function updateDurationOut(){
     if (!hasVideo) { durationOut.textContent = ''; return; }
-    durationOut.textContent = `${formatTime(sourceVideo.duration)} at normal speed, ${formatTime(sourceVideo.duration / speed)} at ${speed}×.`;
+    durationOut.textContent = `${formatTime(sourceVideo.duration)} at normal speed` +
+      (speed === 1 ? '.' : `, ${formatTime(sourceVideo.duration / speed)} at ${speed}×.`);
   }
 
   // At 1x an export would only re-render an identical copy, so it stays off.

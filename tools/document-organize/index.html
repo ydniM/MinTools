@@ -63,7 +63,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-organize' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-organize' });
@@ -98,17 +98,11 @@
   let pages = [];
   let downloaded = false;
 
-  Haven.warnBeforeUnload(() => pages.length > 0 && pages.some(p => p.removed || p.rotationAdd) && !downloaded);
+  const hasChanges = () => !downloaded && pages.some((p, i) => p.removed || p.rotationAdd || p.srcIndex !== i);
+  Haven.warnBeforeUnload(hasChanges);
 
-  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]));
+  Haven.wireDropzone(dropzone, fileInput, files => loadFile(files[0]), { hasChanges });
   chooseNewBtn.addEventListener('click', () => fileInput.click());
-
-  async function lockedMessage(bytes, name, verb){
-    const kind = await Haven.pdfLockKind(bytes);
-    if (kind === 'password') return `${name} needs a password to open, so it can’t be used here.`;
-    if (kind === 'owner') return `${name} is locked against changes by its owner, so it can’t be ${verb} here. Document Convert, Compress and OCR can still read it.`;
-    return "Couldn't open that PDF. It may be password-protected or corrupted.";
-  }
 
   async function loadFile(file){
     if (!file || (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf'))) return;
@@ -122,7 +116,7 @@
       const probe = await PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false });
       if (attempt !== loadAttempt) return;
       if (probe.isEncrypted){
-        const message = await lockedMessage(bytes, file.name, 'reorganized');
+        const message = await Haven.pdfLockedMessage(bytes, file.name, 'reorganized');
         if (attempt === loadAttempt) fileSummary.textContent = message;
         return;
       }

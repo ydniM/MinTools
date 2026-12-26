@@ -165,7 +165,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });
@@ -236,10 +236,14 @@
   // (falls back to the native, rotation-swapped size if they're
   // momentarily empty mid-edit) rather than a percentage, matching Image
   // Transform's exact-pixel Resize.
+  const MAX_RESIZE_SIDE = 8192;
+  function resizeTooBig(){
+    return Math.max(parseInt(resizeWidthInput.value, 10) || 0, parseInt(resizeHeightInput.value, 10) || 0) > MAX_RESIZE_SIDE;
+  }
   function transformedDims(){
     const w = parseInt(resizeWidthInput.value, 10);
     const h = parseInt(resizeHeightInput.value, 10);
-    if (w > 0 && h > 0) return { width: w, height: h };
+    if (w > 0 && h > 0 && !resizeTooBig()) return { width: w, height: h };
     const swapped = rotation === 90 || rotation === 270;
     return {
       width: swapped ? sourceVideo.videoHeight : sourceVideo.videoWidth,
@@ -538,7 +542,7 @@
   }
 
   function onDown(e){
-    if (!hasVideo || exporting) return;
+    if (!hasVideo || exporting || e.button > 0) return;
     e.preventDefault();
     isDragging = true;
     lastDragBox = null;
@@ -634,19 +638,23 @@
       const w = parseInt(resizeWidthInput.value, 10);
       if (w > 0) resizeHeightInput.value = Math.round(w / aspectRatio);
     }
-    crop = null;
-    renderPreview();
-    resetCropSizeFieldsToFull();
+    resizeChanged();
   });
   resizeHeightInput.addEventListener('input', () => {
     if (lockAspect.checked){
       const h = parseInt(resizeHeightInput.value, 10);
       if (h > 0) resizeWidthInput.value = Math.round(h * aspectRatio);
     }
+    resizeChanged();
+  });
+  function resizeChanged(){
     crop = null;
     renderPreview();
     resetCropSizeFieldsToFull();
-  });
+    const tooBig = resizeTooBig();
+    exportBtn.disabled = !hasVideo || tooBig;
+    exportStatus.textContent = tooBig ? `That size is too big for a video. Use ${MAX_RESIZE_SIDE} pixels or less on each side.` : '';
+  }
 
   // ---------- playback controls ----------
   const playback = Haven.wireVideoControls(sourceVideo, {
@@ -669,14 +677,10 @@
     sourceVideo.src = videoUrl;
     // The recorder caps its bitrate from the source file's own, so a small clip stays small.
     sourceVideo.sourceFile = file;
-    const openedUrl = videoUrl;
+    const url = videoUrl;
     sourceVideo.onerror = () => {
-      if (videoUrl !== openedUrl) return;
-      sourceVideo.onerror = null;
-      sourceVideo.removeAttribute('src');
-      URL.revokeObjectURL(openedUrl);
-      videoUrl = null;
-      fileInput.value = '';
+      if (videoUrl !== url) return;
+      closeVideo();
       alert(`Couldn't open ${file.name}. It may be damaged or use a format Chrome can't play.`);
     };
 
@@ -718,7 +722,9 @@
     };
   }
 
-  chooseAnotherBtn.addEventListener('click', () => {
+  // Back to the empty page, also when a file turns out not to open.
+  function closeVideo(){
+    sourceVideo.onerror = null;
     hasVideo = false;
     sourceVideo.pause();
     sourceVideo.removeAttribute('src');
@@ -733,7 +739,8 @@
     [chooseAnotherBtn, exportBtn].forEach(el => el.disabled = true);
     exportStatus.textContent = '';
     fileInput.value = '';
-  });
+  }
+  chooseAnotherBtn.addEventListener('click', closeVideo);
 
   // ---------- export ----------
   exportBtn.addEventListener('click', async () => {

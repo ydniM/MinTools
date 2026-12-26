@@ -78,7 +78,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-strip' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-strip' });
@@ -128,7 +128,6 @@
       bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
     });
   });
-
 
   // ---------- playback controls ----------
   // Preview only: extraction itself reads the file's raw bytes directly
@@ -253,51 +252,12 @@
     renderFileList();
   }
 
-
-
   // ---------- export ----------
-  // Decodes a video file's audio track directly via decodeAudioData rather
-  // than re-rendering the video through canvas/MediaRecorder. Extraction
-  // only needs the audio, so it skips the video pipeline entirely and
-  // finishes in seconds regardless of clip length, independent of any
-  // file's own duration. Shared by both the single "Extract & download"
-  // button and the batch "Download all" loop below.
-  // decodeAudioData resamples to its context's rate, and a default context runs at
-  // the sound card's rate (often 44.1 kHz), which quietly turned 48 kHz recordings
-  // into 44.1 kHz files. So the context is opened at the file's own rate: read from
-  // the MP4 audio entry when there is one, otherwise 48 kHz, the usual rate for video.
-  // Only the moov box is searched (OBS writes it at the end), so the media data can't
-  // produce a false match.
-  function sourceSampleRate(bytes){
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    const tag = i => String.fromCharCode(bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]);
-    let pos = 0;
-    while (pos + 8 <= bytes.length){
-      let size = view.getUint32(pos);
-      if (size === 1 && pos + 16 <= bytes.length) size = Number(view.getBigUint64(pos + 8));
-      else if (size === 0) size = bytes.length - pos;
-      if (size < 8) break;
-      if (tag(pos + 4) === 'moov'){
-        const end = Math.min(bytes.length, pos + size);
-        for (let i = pos + 8; i + 30 <= end; i++){
-          if (tag(i) === 'mp4a'){
-            const rate = view.getUint16(i + 28);
-            if (rate >= 8000 && rate <= 96000) return rate;
-          }
-        }
-        break;
-      }
-      pos += size;
-    }
-    return 48000;
-  }
-
+  // Only the sound is needed, so the file is decoded directly instead of being
+  // played through recordCanvasFromVideo. That takes seconds however long the
+  // clip is. Shared by "Extract & download" and "Download all".
   async function extractAudio(file, fmt, bitrate, onProgress){
-    const arrayBuf = await file.arrayBuffer();
-    const sampleRate = sourceSampleRate(new Uint8Array(arrayBuf));
-    const audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate });
-    const buffer = await audioCtx.decodeAudioData(arrayBuf);
-    await audioCtx.close();
+    const buffer = await Haven.decodeAudio(file);
     return fmt === 'mp3' ? Haven.encodeMp3(buffer, bitrate, onProgress) : Haven.encodeWav(buffer);
   }
 
@@ -339,7 +299,7 @@
     batchStatus.style.display = 'block';
     try {
       const results = [];
-      let failed = 0;
+      const failed = [];
       for (let i = 0; i < queue.length; i++){
         const item = queue[i];
         const label = `Extracting ${i + 1} of ${queue.length}…`;
@@ -349,13 +309,13 @@
           results.push({ name: Haven.baseName(item.name) + ' (audio).' + ext, blob });
         } catch (err){
           console.error(err);
-          failed++;
+          failed.push(item.name);
         }
       }
-      batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
+      if (results.length) batchStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…`;
       await Haven.downloadSequentially(results);
-      batchStatus.textContent = failed ? `${failed} file${failed === 1 ? '' : 's'} couldn't be extracted.` : '';
-      batchStatus.style.display = failed ? 'block' : 'none';
+      batchStatus.textContent = failed.length ? `Couldn't read the sound in ${failed.join(', ')}.` : '';
+      batchStatus.style.display = failed.length ? 'block' : 'none';
       if (results.length) downloaded = true;
     } finally {
       batchBusy = false;

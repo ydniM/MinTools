@@ -65,7 +65,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });
@@ -443,7 +443,7 @@
         downloadTxtBtn.disabled = !ocrOutput.value;
       }
       pageSlice = null;
-      setProgress(1, 'Done.');
+      setProgress(1, item.text.trim() ? 'Done.' : 'Done. No text was found.');
     } catch (err) {
       console.error(err);
       alert("Couldn't extract text from this file. It may be corrupted, password-protected, or in an unsupported format.");
@@ -521,9 +521,8 @@
   copyBtn.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(ocrOutput.value);
-      const original = copyBtn.textContent;
       copyBtn.textContent = 'Copied!';
-      setTimeout(() => { copyBtn.textContent = original; }, 1500);
+      setTimeout(() => { copyBtn.textContent = 'Copy to clipboard'; }, 1500);
     } catch (err) {
       console.error(err);
       ocrOutput.select();

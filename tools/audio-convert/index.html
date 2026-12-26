@@ -71,7 +71,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-convert' });
@@ -102,16 +102,10 @@
   let files = []; // { id, file, name, size, audioBuffer }
   let nextId = 1;
   let activeIndex = -1;
-  let audioCtx = null;
   let downloaded = false;
   let batchBusy = false;
   let singleBusy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
-
-  function ensureAudioCtx(){
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    return audioCtx;
-  }
 
   formatButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -121,7 +115,6 @@
       bitrateField.style.display = format === 'mp3' ? 'flex' : 'none';
     });
   });
-
 
   // "Match original" picks, per file, the listed bitrate nearest the source's own,
   // so a 320 kbps MP3 isn't quietly lowered to 128. Lossless files get the top quality.
@@ -136,7 +129,7 @@
   async function showMatchedBitrate(item){
     const opt = bitrateSelect.querySelector('option[value="match"]');
     opt.textContent = item && item.audioBuffer
-      ? `Match original (${await bitrateFor(item.file, item.audioBuffer.duration)} kbps)`
+      ? `Match (${await bitrateFor(item.file, item.audioBuffer.duration)} kbps)`
       : 'Match original';
   }
   bitrateSelect.addEventListener('change', () => showMatchedBitrate(files[activeIndex]));
@@ -220,10 +213,8 @@
     }
 
     fileMeta.textContent = 'Decoding…';
-    const ctx = ensureAudioCtx();
     try {
-      const arrayBuf = await item.file.arrayBuffer();
-      const decoded = await ctx.decodeAudioData(arrayBuf);
+      const decoded = await Haven.decodeAudio(item.file);
       // Guard against the user having clicked to a different row while
       // this decode was still in flight.
       if (files[activeIndex] !== item) return;
@@ -287,7 +278,6 @@
     batchBusy = true;
     downloadAllBtn.disabled = true;
     convertBtn.disabled = true;
-    const ctx = ensureAudioCtx();
     // Read once, so switching format mid-batch can't save MP3 bytes under .wav.
     const fmt = format;
     const ext = fmt === 'wav' ? 'wav' : 'mp3';
@@ -298,7 +288,7 @@
         const label = `Converting ${i + 1} of ${queue.length}…`;
         showStatus(label);
         try {
-          const buffer = item.audioBuffer || await ctx.decodeAudioData(await item.file.arrayBuffer());
+          const buffer = item.audioBuffer || await Haven.decodeAudio(item.file);
           const blob = fmt === 'wav' ? Haven.encodeWav(buffer)
             : await Haven.encodeMp3(buffer, await bitrateFor(item.file, buffer.duration), p => showStatus(`${label} ${Math.round(p * 100)}%`), await Haven.readId3Tag(item.file));
           results.push({ name: Haven.baseName(item.name) + ' (converted).' + ext, blob });

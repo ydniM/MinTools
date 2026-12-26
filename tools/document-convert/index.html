@@ -91,7 +91,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
@@ -138,6 +138,8 @@
   const matchDpiCache = new Map(); // page number -> dpi of its largest picture, or null
   let images = []; // { id, img, url, name, size, type, dpi, failed }
   let nextId = 1;
+  let downloaded = false;
+  Haven.warnBeforeUnload(() => images.length > 0 && !downloaded);
 
   directionButtons.forEach(btn => {
     btn.addEventListener('click', () => {
@@ -219,7 +221,11 @@
       doc = await Haven.openPdf(await file.arrayBuffer());
     } catch (err) {
       console.error(err);
-      if (token === pdfToken) pdfSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
+      if (token !== pdfToken) return;
+      // The PDF that was open is gone, so its pages go too, back to the empty state.
+      applyDirectionUI();
+      pdfSummary.style.display = 'block';
+      pdfSummary.textContent = "Couldn't open that PDF. It may be password-protected or corrupted.";
       return;
     }
     // Another PDF was dropped, or this one was cleared, while it opened.
@@ -463,6 +469,7 @@
     dropzone.style.display = 'none';
     const batch = files.map(file => ({ id: nextId++, file, img: null, url: URL.createObjectURL(file), name: file.name, size: file.size, type: file.type, dpi: null, failed: false }));
     images.push(...batch);
+    downloaded = false;
     renderImageGrid();
     batch.forEach((item, i) => {
       item.dpiReady = readSavedDpi(files[i]).then(dpi => { item.dpi = dpi; if (dpi) renderImageGrid(); }, () => {});
@@ -536,6 +543,7 @@
     } else if (btn.dataset.act === 'down' && idx < images.length - 1){
       [images[idx + 1], images[idx]] = [images[idx], images[idx + 1]];
     }
+    downloaded = false;
     renderImageGrid();
     dropzone.style.display = images.length ? 'none' : 'flex';
   });
@@ -764,6 +772,7 @@
       const bytes = await out.save();
       const blob = new Blob([bytes], { type: 'application/pdf' });
       await Haven.downloadSequentially([{ name: 'images.pdf', blob }]);
+      downloaded = true;
     } catch (err) {
       console.error(err);
       alert("Couldn't make a PDF from these images. Try removing any very large or unusual images.");

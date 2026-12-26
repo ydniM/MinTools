@@ -31,7 +31,7 @@
 
     <fieldset id="volumeFieldset" disabled>
       <legend>Volume</legend>
-      <div class="field">
+      <div class="field" style="margin-top:10px;">
         <label for="gainSlider">Level <span id="gainOut">100%</span></label>
         <input type="range" id="gainSlider" data-remember="level" min="0" max="300" step="5" value="100">
       </div>
@@ -64,7 +64,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-volume' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-volume' });

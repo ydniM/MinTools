@@ -72,7 +72,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=23"></script>
+<script src="../../shell.js?v=24"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-metadata' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-metadata' });
@@ -228,7 +228,7 @@
 
   function formatValue(key, val){
     if (key === 'GPS location') return `${val.lat.toFixed(6)}, ${val.lon.toFixed(6)}`;
-    if (key === 'Exposure time' && typeof val === 'number') return val < 1 ? `1/${Math.round(1 / val)}s` : `${val}s`;
+    if (key === 'Exposure time' && typeof val === 'number') return val > 0 && val < 1 ? `1/${Math.round(1 / val)}s` : `${val}s`;
     if (key === 'F-stop' && typeof val === 'number') return `f/${val.toFixed(1)}`;
     if (key === 'Focal length' && typeof val === 'number') return `${val}mm`;
     if (key === 'Orientation' && typeof val === 'number') return String(val);
@@ -284,7 +284,10 @@
       img.onerror = () => {
         console.error(`Couldn't decode image: ${file.name}`);
         URL.revokeObjectURL(item.url);
-        files = files.filter(f => f !== item);
+        const idx = files.indexOf(item);
+        if (idx !== -1) files.splice(idx, 1);
+        // Keep pointing at the file that's open.
+        if (idx !== -1 && idx < activeIndex) activeIndex--;
         renderFileList();
         if (activeIndex === -1 && files[0] && files[0].img) selectFile(0);
         alert(`Couldn't load ${file.name}. Try a different file.`);
