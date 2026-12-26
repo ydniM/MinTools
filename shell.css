@@ -24,6 +24,8 @@
   --text-color:#33197A;
   /* Edges of fields, buttons and slider tracks: 3.7:1 on white. */
   --control-border:#8E73DB;
+  /* The same neutral gray as MinReader's scrollbar. */
+  --scrollbar:rgba(28,26,31,.45);
   /* Hairlines and disabled edges. */
   --border-color:#CFC2F2;
   --text-disabled:#9A8CC4;
@@ -73,6 +75,8 @@ html{
   touch-action:manipulation; /* remove the ~300ms double-tap-zoom delay on taps */
   -webkit-tap-highlight-color:transparent;
   scrollbar-width:none;
+  /* Inherited, so it colors every list, menu and text box that scrolls. */
+  scrollbar-color:var(--scrollbar) transparent;
 }
 html::-webkit-scrollbar{width:0;height:0;background:transparent;}
 /* Height, top and visibility are driven by initScrollIndicator in shell.js. */
@@ -82,7 +86,7 @@ html::-webkit-scrollbar{width:0;height:0;background:transparent;}
   right:3px;
   width:5px;
   border-radius:var(--radius);
-  background:var(--control-border);
+  background:var(--scrollbar);
   opacity:0;
   transition:opacity .25s ease;
   pointer-events:none;
@@ -225,7 +229,6 @@ header.shell-header::after{
   grid-template-columns:repeat(4,1fr);
   gap:16px;
   scrollbar-width:thin;
-  scrollbar-color:var(--control-border) transparent;
 }
 .tools-menu-group h3{
   font-size:var(--font-size-base);
@@ -578,7 +581,6 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   padding:0;
   list-style:none;
   scrollbar-width:thin;
-  scrollbar-color:var(--control-border) transparent;
 }
 /* An empty list shouldn't add its own margin on top of the action row's. */
 .file-list:empty{margin-top:0;}

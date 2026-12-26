@@ -140,7 +140,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=22`, `shell.js?v=27`.
+  content changes. Currently `shell.css?v=23`, `shell.js?v=27`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -233,7 +233,8 @@ the identical thing, not before.
 - Colors, shadows, sizes and fonts are tokens at the top of `shell.css`. Tokenize values that
   represent one real shared decision. Don't force coincidentally equal numbers into tokens.
 - All native chrome is restyled (range sliders, checkboxes, number steppers, scrollbars,
-  `.scroll-indicator` replaces the page scrollbar). Every custom control needs hover, focus,
+  `.scroll-indicator` replaces the page scrollbar; every scrollbar is the neutral
+  `--scrollbar` gray). Every custom control needs hover, focus,
   and `:disabled` states, plus `forced-colors` handling where colors carry meaning.
 - Layout: 300px toolbar column plus preview area on desktop; under 800px the preview stacks
   first. The homepage and the bottom of every tool page share `renderToolSections`: one
