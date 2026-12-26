@@ -49,46 +49,70 @@ window.Haven = (function () {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register(root + 'Service%20Worker.js').catch(() => {});
   })();
 
-  // When the site runs in its own app window, it remembers the window's size and position,
-  // since Chrome doesn't always. It opens at 1200 x 960, the same as MinKitchen, until it's resized. Ordinary browser tabs are never touched. The window is put back once,
-  // when it first opens, not on every move between tools.
-  (function rememberAppWindow() {
-    if (!window.matchMedia || !matchMedia('(display-mode: standalone)').matches) return;
-    const KEY = 'mintools-window', OLD_KEY = 'mmt-app-window';
-    try {
-      if (!sessionStorage.getItem(KEY)) {
-        const s = window.screen;
-        const left = s.availLeft || 0, top = s.availTop || 0;
-        let saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (!saved) {
-          // Windows counts an invisible edge around a window as part of it: all but 1px of the frame.
-          const edge = Math.min(7, Math.max(0, (window.outerWidth - window.innerWidth) / 2 - 1));
-          const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null') || {};
-          saved = { x: old.x ?? window.screenX, y: old.y ?? window.screenY, w: 1200 + 2 * edge, h: Math.min(960 + edge, s.availHeight) };
-          saved.y = Math.max(top, Math.min(saved.y, top + s.availHeight - saved.h));
-          localStorage.removeItem(OLD_KEY);
-        }
-        // Skip the position if it would land off every screen (a monitor was unplugged).
-        const onScreen = saved.x + saved.w > left + 100 && saved.x < left + s.availWidth - 100 &&
-                         saved.y >= top - 20 && saved.y < top + s.availHeight - 100;
-        window.resizeTo(saved.w, saved.h);
-        if (onScreen) window.moveTo(saved.x, saved.y);
-      }
-      sessionStorage.setItem(KEY, '1');
-    } catch (_) { /* storage blocked: the window just opens at Chrome's size */ }
+  // When the site runs in its own app window, it first opens in the middle of the screen at 1200 x 960,
+  // the same as MinKitchen. After that it opens where it was left. Ordinary browser tabs are never
+  // touched. It's placed once, when the window opens, not on every move between tools.
+  (function sizeAppWindow() {
+    if (!window.matchMedia) return;
+    const appWindow = matchMedia('(display-mode: standalone)');
+    // Installing turns the open tab into the app window without reloading the page, and that
+    // window copies the browser window's size, maximized or not.
+    if (appWindow.matches) start();
+    else appWindow.addEventListener('change', () => setTimeout(() => { if (appWindow.matches) start(); }, 300), { once: true });
 
-    let last = '';
-    function save() {
-      const box = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
-      const text = JSON.stringify(box);
-      if (text === last || box.w < 200 || box.h < 200) return;
-      last = text;
-      try { localStorage.setItem(KEY, text); } catch (_) {}
+    function start() {
+      const KEY = 'mintools-app-window', s = window.screen;
+      const maximized = () => window.outerWidth >= s.availWidth && window.outerHeight >= s.availHeight;
+
+      function firstSize() {
+        // Windows counts an invisible edge around a window as part of it: all but 1px of the frame.
+        const edge = Math.min(7, Math.max(0, (window.outerWidth - window.innerWidth) / 2 - 1));
+        return { w: 1200 + 2 * edge, h: 960 + edge };
+      }
+      function place(b) {
+        const left = s.availLeft || 0, top = s.availTop || 0;
+        const w = Math.min(b.w, s.availWidth), h = Math.min(b.h, s.availHeight);
+        // Centered the first time, or if it would land off every screen (a monitor was unplugged).
+        const onScreen = b.x + w > left + 100 && b.x < left + s.availWidth - 100 &&
+                         b.y >= top - 20 && b.y < top + s.availHeight - 100;
+        window.resizeTo(w, h);
+        window.moveTo(onScreen ? b.x : Math.round(left + (s.availWidth - w) / 2),
+                      onScreen ? b.y : Math.round(top + (s.availHeight - h) / 2));
+      }
+
+      // `max` means it was maximized after it opened, not by Chrome.
+      let box = null, placed = false, last = '';
+      try { box = JSON.parse(localStorage.getItem(KEY)); } catch (_) {}
+      try {
+        if (!sessionStorage.getItem(KEY)) {
+          if (!box) { placed = !maximized(); place(firstSize()); }
+          else if (!box.max || !maximized()) place(box);
+        }
+        sessionStorage.setItem(KEY, '1');
+      } catch (_) { return; /* storage blocked: the window just opens at Chrome's size */ }
+
+      function save() {
+        if (maximized()) {
+          if (!box) return;
+          box.max = true;
+        } else if (!box && !placed) {
+          // It opened maximized, where a page can't always set the size. Now it can.
+          placed = true;
+          place(firstSize());
+          return;
+        } else {
+          if (window.outerWidth < 200 || window.outerHeight < 200) return;
+          box = { x: window.screenX, y: window.screenY, w: window.outerWidth, h: window.outerHeight };
+        }
+        const text = JSON.stringify(box);
+        if (text === last) return;
+        last = text;
+        try { localStorage.setItem(KEY, text); } catch (_) {}
+      }
+      // Checked on a timer, because moving a window fires no event, and because a window that's
+      // closing reports itself smaller than it was, so saving then would shrink it every time.
+      setInterval(save, 500);
     }
-    // Moving a window fires no event, so the position is checked once a second.
-    window.addEventListener('resize', save);
-    window.addEventListener('pagehide', save);
-    setInterval(save, 1000);
   })();
 
   // Pixelarticons 2.4.2 by Gerrit Halfmann (MIT, https://pixelarticons.com). One icon per

@@ -30,8 +30,11 @@ history of every design decision) is in git history if it's ever needed.
 - It was previously live at haven.ydnim.com. The SEO/ads work, About/Privacy/Terms/Updates pages, sitemap,
   robots, .htaccess and og-images were removed on purpose. Don't bring them back unless asked. Electron was
   tried and reversed, and a pywebview .exe like MinTorrent was considered and skipped.
-- shell.js's `rememberAppWindow` saves and restores the window's size (only when `display-mode: standalone`,
-  so normal tabs are untouched). It starts at 1200 x 960, the same as MinKitchen.
+- shell.js's `sizeAppWindow` centers the window at 1200 x 960 the first time (the same as MinKitchen), then opens it
+  where it was left. It only runs when `display-mode: standalone`, so normal tabs are untouched.
+  A freshly installed window copies the Chrome window it came from, maximized or not, and the page isn't
+  reloaded, so it waits for `display-mode` to change. It never saves while closing: Chrome then reports the
+  window smaller than it was.
 - **Everything also works under `file://`** (double-clicking `index.html`), which is handy for testing:
   - Use **relative paths only** (`../../vendor/x.js`), never root-absolute (`/vendor/x.js`),
     which resolves to the drive root under `file://`.
@@ -138,7 +141,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=25`, `shell.js?v=30`.
+  content changes. Currently `shell.css?v=25`, `shell.js?v=31`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
