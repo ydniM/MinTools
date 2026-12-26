@@ -40,6 +40,19 @@ if (-not $chrome) {
   return
 }
 
+# Windows remembers an icon by its file name, so the shortcut uses a copy whose name
+# changes whenever the picture does. If copying fails, it uses the icon in this folder.
+try {
+  $code = (Get-FileHash -LiteralPath $icon -Algorithm SHA256 -ErrorAction Stop).Hash.Substring(0, 8)
+  $icons = Join-Path $env:LOCALAPPDATA 'Min App Icons'
+  $copy = Join-Path $icons "MinTools $code.ico"
+  New-Item -ItemType Directory -Path $icons -Force -ErrorAction Stop | Out-Null
+  Copy-Item -LiteralPath $icon -Destination $copy -Force -ErrorAction Stop
+  $icon = $copy
+  Get-ChildItem -LiteralPath $icons -Filter 'MinTools *.ico' | Where-Object { $_.FullName -ne $copy } |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+} catch { }
+
 $url = ([System.Uri]$index).AbsoluteUri
 $shell = New-Object -ComObject WScript.Shell
 foreach ($dir in @([Environment]::GetFolderPath('Programs'))) {
@@ -52,6 +65,9 @@ foreach ($dir in @([Environment]::GetFolderPath('Programs'))) {
   if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = $icon }
   $lnk.Save()
 }
+
+# Asks Windows to redraw its icons now.
+Start-Process ie4uinit.exe -ArgumentList '-show' -WindowStyle Hidden -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "  Done. MinTools is in your Start menu (under All apps, or search for it)."
