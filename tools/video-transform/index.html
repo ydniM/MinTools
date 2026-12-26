@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="video">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#8CD5FF">
 <title>Video Transform | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   /* shell.css hides #previewCanvas until it has .active (the other video
      tools toggle it directly). Here #canvasStack owns show/hide, so the
@@ -43,13 +43,13 @@
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.7778" data-ratio-portrait="0.5625" data-label-landscape="Wide (16:9)" data-label-portrait="Wide (9:16)">Wide (16:9)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch wide crop between landscape (16:9) and portrait (9:16)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.3333" data-ratio-portrait="0.75" data-label-landscape="Standard (4:3)" data-label-portrait="Standard (3:4)">Standard (4:3)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch standard crop between landscape (4:3) and portrait (3:4)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
       </div>
@@ -78,15 +78,15 @@
       </div>
       <p class="hint-text" style="margin-top:8px;">Drag on the video to select a crop area, or use a quick position below. Arrow keys nudge a selected area.</p>
       <div class="position-grid" id="cropPositionGrid">
-        <button class="btn" data-anchor="top-left" title="Top left" aria-label="Position crop at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-center" title="Top center" aria-label="Position crop at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-right" title="Top right" aria-label="Position crop at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-left" title="Middle left" aria-label="Position crop at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="center" title="Center" aria-label="Position crop at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-right" title="Middle right" aria-label="Position crop at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-left" title="Bottom left" aria-label="Position crop at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-center" title="Bottom center" aria-label="Position crop at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-right" title="Bottom right" aria-label="Position crop at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-left" title="Top left" aria-label="Position crop at top left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" title="Top center" aria-label="Position crop at top center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" title="Top right" aria-label="Position crop at top right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" title="Middle left" aria-label="Position crop at middle left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="center" title="Center" aria-label="Position crop at center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" title="Middle right" aria-label="Position crop at middle right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" title="Bottom left" aria-label="Position crop at bottom left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" title="Bottom center" aria-label="Position crop at bottom center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" title="Bottom right" aria-label="Position crop at bottom right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 12h4v4h-4z"/></svg></span></button>
       </div>
       <div class="actions" style="margin-top:10px;">
         <button class="btn" id="clearCropBtn">Clear crop</button>
@@ -165,7 +165,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });

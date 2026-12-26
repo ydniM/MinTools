@@ -1,21 +1,20 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="image">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#FFA9DD">
 <title>Image Redact | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   .swatch{width:14px;height:14px;border-radius:var(--radius);flex-shrink:0;}
-  /* var(--pink-vivid), not var(--pink-live): matches the toolbar buttons' hover pink exactly. */
-  .swatch.pixelate{background:linear-gradient(135deg,var(--pink-vivid) 25%,transparent 25%,transparent 50%,var(--pink-vivid) 50%,var(--pink-vivid) 75%,transparent 75%);background-size:6px 6px;}
-  .swatch.blur{background:var(--pink-vivid);filter:blur(2px);}
+  .swatch.pixelate{background:linear-gradient(135deg,var(--text-color) 25%,transparent 25%,transparent 50%,var(--text-color) 50%,var(--text-color) 75%,transparent 75%);background-size:6px 6px;}
+  .swatch.blur{background:var(--text-color);filter:blur(2px);}
   .swatch.blackout{background:var(--blackout);border:var(--border-default);}
   #canvas{cursor:none;}
 </style>
@@ -44,15 +43,15 @@
       <legend>Shape</legend>
       <div class="modes" id="shapeModes" data-remember="shape">
         <button class="mode-btn active" data-shape="freehand">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17c3-1 3-8 6-8s2 9 5 9 2-11 5-11"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16H6V18H8V20H10V22H2V14H4V16ZM12 20H10V18H12V20ZM14 18H12V16H14V18ZM10 16H8V14H10V16ZM16 16H14V14H16V16ZM6 14H4V12H6V14ZM12 14H10V12H12V14ZM18 14H16V12H18V14ZM8 12H6V10H8V12ZM14 12H12V10H14V12ZM20 12H18V10H20V12ZM10 10H8V8H10V10ZM18 10H16V8H18V10ZM22 10H20V8H22V10ZM12 8H10V6H12V8ZM16 8H14V6H16V8ZM20 8H18V6H20V8ZM14 6H12V4H14V6ZM18 6H16V4H18V6ZM16 4H14V2H16V4Z"/></svg></span>
           Freehand
         </button>
         <button class="mode-btn" data-shape="ellipse">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h12v2H6zm0 18h12v2H6zM2 6h2v12H2zm18 0h2v12h-2zm-2-2h2v2h-2zm0 14h2v2h-2zM4 4h2v2H4zm0 14h2v2H4z"/></svg></span>
           Oval
         </button>
         <button class="mode-btn" data-shape="rectangle">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="6" width="16" height="12"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v2H2zM2 16h20v2H2zM2 8h2v8H2zM20 8h2v8h-2z"/></svg></span>
           Rectangle
         </button>
       </div>
@@ -66,10 +65,10 @@
     <div class="actions">
       <div class="history-row">
         <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20h-6v-2h6v2Zm2-2h-2v-8h2v8Zm-10-4H8v-2H6v-2H4V8h2V6h2V4h2v4h8v2h-8v4Z"/></svg></span>
         </button>
         <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H6v2h14zM4 10h2v8H4zm2 8h6v2H6zM18 6h-2v6h2zm-2-2h-2v8h2zm0 8h-2v2h2z"/></svg></span>
         </button>
       </div>
       <button class="btn" id="resetBtn" disabled>Reset image</button>
@@ -95,7 +94,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-redact' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-redact' });

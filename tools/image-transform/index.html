@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="image">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#FFA9DD">
 <title>Image Transform | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   #canvas{cursor:crosshair;}
   #canvas:focus-visible{outline:none;box-shadow:0 0 0 2px var(--accent);}
@@ -36,25 +36,25 @@
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.7778" data-ratio-portrait="0.5625" data-label-landscape="Wide (16:9)" data-label-portrait="Wide (9:16)">Wide (16:9)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch wide crop between landscape (16:9) and portrait (9:16)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.3333" data-ratio-portrait="0.75" data-label-landscape="Standard (4:3)" data-label-portrait="Standard (3:4)">Standard (4:3)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch standard crop between landscape (4:3) and portrait (3:4)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.5" data-ratio-portrait="0.6667" data-label-landscape="Photo (3:2)" data-label-portrait="Photo (2:3)">Photo (3:2)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch photo crop between landscape (3:2) and portrait (2:3)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
         <div class="ratio-row">
           <button class="mode-btn" data-ratio="1.25" data-ratio-portrait="0.8" data-label-landscape="Print (5:4)" data-label-portrait="Print (4:5)">Print (5:4)</button>
           <button class="btn orientation-btn" title="Switch between landscape and portrait" aria-label="Switch print crop between landscape (5:4) and portrait (4:5)">
-            <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="13" height="8" rx="1"/><rect x="17" y="3" width="5" height="18" rx="1"/></svg></span>
+            <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h12v2H2zM2 16h12v2H2zM2 12h2v4H2zM12 12h2v4h-2zM16 4h6v2H16zM16 16h6v2H16zM16 6h2v10H16zM20 6h2v10h-2z"/></svg></span>
           </button>
         </div>
       </div>
@@ -83,15 +83,15 @@
       </div>
       <p class="hint-text" style="margin-top:8px;">Drag on the image to select a crop area, or use a quick position below. Arrow keys nudge a selected area.</p>
       <div class="position-grid" id="cropPositionGrid">
-        <button class="btn" data-anchor="top-left" disabled title="Top left" aria-label="Position crop at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Position crop at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Position crop at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Position crop at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Position crop at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Position crop at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Position crop at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Position crop at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Position crop at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn" data-anchor="top-left" disabled title="Top left" aria-label="Position crop at top left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Position crop at top center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Position crop at top right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Position crop at middle left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Position crop at center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Position crop at middle right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Position crop at bottom left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Position crop at bottom center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Position crop at bottom right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 12h4v4h-4z"/></svg></span></button>
       </div>
       <div class="actions" style="margin-top:10px;">
         <button class="btn" id="applyCropBtn" disabled>Apply crop</button>
@@ -143,16 +143,16 @@
       <legend>Rotate &amp; flip</legend>
       <div class="rotate-row">
         <button class="btn" id="rotateLeftBtn" disabled title="Rotate left" aria-label="Rotate left">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8H4v2h14zm2 2h-2v10h2zM8 14h2v-2H8zm-2-2h2v-2H6zm0-4h2V6H6zM8 12h2V4H8z"/></svg></span>
         </button>
         <button class="btn" id="rotateRightBtn" disabled title="Rotate right" aria-label="Rotate right">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h14v2H6zm-2 2h2v10H4zm12 4h-2v-2h2zm2-2h-2v-2h2zm0-4h-2V6h2zM16 12h-2V4h2z"/></svg></span>
         </button>
         <button class="btn" id="flipHBtn" disabled title="Flip horizontal" aria-label="Flip horizontal">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"/><path d="M17 8l3 4-3 4"/><path d="M7 8l-3 4 3 4"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 7h2v4h-2zm0-6h2v4h-2zm0 12h2v4h-2zm0 6h2v4h-2zm-4-8h2v2H7zm10 0h-2v2h2zM5 13h2v2H5zm14 0h-2v2h2zM5 9h2v4H5zm14 0h-2v4h2zM3 7h2v10H3zm18 0h-2v10h2z"/></svg></span>
         </button>
         <button class="btn" id="flipVBtn" disabled title="Flip vertical" aria-label="Flip vertical">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18"/><path d="M8 17l4 3 4-3"/><path d="M8 7l4-3 4 3"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 11v2h-4v-2zm6 0v2h-4v-2zm-12 0v2H7v-2zm-6 0v2H1v-2zm8-4v2h-2V7zm0 10v-2h-2v2zm0-12v2H9V5zm0 14v-2H9v2zm2-14v2h-2V5zm0 14v-2h-2v2zm2-16v2H7V3zm0 18v-2H7v2z"/></svg></span>
         </button>
       </div>
     </fieldset>
@@ -160,10 +160,10 @@
     <div class="actions">
       <div class="history-row">
         <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20h-6v-2h6v2Zm2-2h-2v-8h2v8Zm-10-4H8v-2H6v-2H4V8h2V6h2V4h2v4h8v2h-8v4Z"/></svg></span>
         </button>
         <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
-          <span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></span>
+          <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H6v2h14zM4 10h2v8H4zm2 8h6v2H6zM18 6h-2v6h2zm-2-2h-2v8h2zm0 8h-2v2h2z"/></svg></span>
         </button>
       </div>
       <button class="btn" id="resetBtn" disabled>Reset image</button>
@@ -192,7 +192,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });

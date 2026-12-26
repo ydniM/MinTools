@@ -135,13 +135,12 @@ the identical thing, not before.
 ## Conventions
 
 - **Adding a tool:** add a `TOOLS` entry, keep each category sorted alphabetically by name,
-  then reassign tints by position within that category using the cycle pink, peach, lemon,
-  mint, sky, purple (restarting at pink per category). Existing tools changing color after an
-  insertion is expected.
+  and give it an `icon` from `ICONS` in shell.js (one icon per action, shared across
+  categories). The page needs `data-category` on `<html>` and that category's `theme-color`.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=19`, `shell.js?v=24`.
+  content changes. Currently `shell.css?v=20`, `shell.js?v=25`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -212,22 +211,31 @@ the identical thing, not before.
 
 ## Design system
 
-- Y2K holographic pastel, pop-art leaning: 2px borders, hard offset drop shadows, solid
-  heading color with a hard offset text shadow. No gradient-clipped text. No
-  `backdrop-filter` behind text (blurs it on HiDPI screens).
+- Refreshed 2026-12-26. Y2K pop-art in flat color: dark violet 2px outlines on panels, a
+  hard offset shadow in the category's color, pixel icons, and the wavy edge (header, and
+  the side of each homepage drawer). No gradients, blurs, or soft shadows.
+- **Color means category:** image pink, audio amber, video blue, document green, homepage
+  lavender. `data-category` on `<html>` (or on a drawer or menu group) sets `--tint` (fills),
+  `--tint-soft` (washes behind text) and `--accent` (text and icons on white). A page's
+  `theme-color` repeats its `--tint`, so the app window's title bar matches the header.
+- **Button states:** a chosen option is filled with `--tint`; the button that saves the result
+  (`.btn.primary`) is solid violet. Disabled controls go pale through `--border-color` and
+  `--text-disabled`, not opacity.
+- **Icons** are Pixelarticons 2.4.2 (MIT), pasted in as SVG with class `icon`. They sit on a
+  24-unit grid with 2-unit pixels, so show them at 12, 24, 36, 48 or 72px only. A few (text,
+  line, box, layouts, positions) are hand-drawn on the same grid.
+- `.modes` and `.actions` wrap, so short choices share a row and Download stays near.
 - IBM Plex Mono everywhere, weights 400 and 600 only.
-- Form-control edges (fields, selects, swatches, checkboxes, slider tracks) use
-  `--control-border` (3.3:1); panels and buttons keep the lighter `--border-color`. The
-  wordmark cursor blinks five times, then stays lit (WCAG 2.2.2).
+- Form-control edges use `--control-border` (3.7:1 on white). The wordmark cursor blinks five
+  times, then stays lit (WCAG 2.2.2).
 - Colors, shadows, sizes and fonts are tokens at the top of `shell.css`. Tokenize values that
   represent one real shared decision. Don't force coincidentally equal numbers into tokens.
 - All native chrome is restyled (range sliders, checkboxes, number steppers, scrollbars,
   `.scroll-indicator` replaces the page scrollbar). Every custom control needs hover, focus,
   and `:disabled` states, plus `forced-colors` handling where colors carry meaning.
-- The 6.45px header clearance on `main.tool-main` and the homepage's first child is measured,
-  not guessed (masked wavy edge). Re-measure if the header changes.
-- Layout: 240px toolbar column plus preview area on desktop; under 800px the preview stacks
-  first. 28px is the standard gap between major sections.
+- Layout: 300px toolbar column plus preview area on desktop; under 800px the preview stacks
+  first. The homepage and the bottom of every tool page share `renderToolSections`: one
+  drawer per category, four columns because the categories hold 8, 4, 12 and 7 tools.
 - Rejected, don't reintroduce: UPNG.js (made PNGs bigger; the hand-written encoder in Image
   Compress replaced it), a JSZip "any files" mode, native `text-decoration:wavy` for links,
   ffmpeg.wasm-scale dependencies (so no general video format conversion).

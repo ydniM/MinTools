@@ -1,21 +1,21 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="document">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#84E6B9">
 <title>Document Organize | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   /* Organize-only additions on top of shell.css's shared #pageGrid/.page-card. */
   .page-card{transition:var(--transition-hover);}
   .page-card.removed{opacity:0.35;}
-  .page-card.selected{border-color:var(--pink-soft);background:rgba(var(--pink-live-rgb),0.16);}
+  .page-card.selected{border-color:var(--text-color);background:var(--tint-soft);}
   .page-card-actions{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;}
   .page-select{display:flex;align-items:center;gap:4px;font-size:var(--font-size-small);}
 </style>
@@ -63,7 +63,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-organize' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-organize' });
@@ -198,10 +198,10 @@
         <span class="page-num">Page ${idx + 1}</span>
         <label class="page-select"><input type="checkbox" data-act="select" data-id="${p.id}" aria-label="Select page ${idx + 1}" ${p.selected ? 'checked' : ''}> Select</label>
         <div class="page-card-actions">
-          <button class="thumb-btn" data-act="up" data-id="${p.id}" ${idx === 0 ? 'disabled' : ''} title="Move earlier" aria-label="Move page ${idx + 1} earlier"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-          <button class="thumb-btn" data-act="down" data-id="${p.id}" ${idx === pages.length - 1 ? 'disabled' : ''} title="Move later" aria-label="Move page ${idx + 1} later"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
-          <button class="thumb-btn" data-act="rotate" data-id="${p.id}" title="Rotate 90°" aria-label="Rotate page ${idx + 1} 90 degrees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M21 12a9 9 0 1 1-3.5-7.1"/><path d="M21 3v6h-6"/></svg></button>
-          <button class="thumb-btn" data-act="toggle-remove" data-id="${p.id}" title="${p.removed ? 'Restore' : 'Remove'}" aria-label="${p.removed ? 'Restore' : 'Remove'} page ${idx + 1}">${p.removed ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M3 12a9 9 0 1 0 9-9"/><path d="M3 3v6h6"/></svg>' : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button>
+          <button class="thumb-btn" data-act="up" data-id="${p.id}" ${idx === 0 ? 'disabled' : ''} title="Move earlier" aria-label="Move page ${idx + 1} earlier"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20h2V4h-2zm2-12h2V6h-2zm2 2h2V8h-2zm2 2h2v-2h-2zm-6-4H9V6h2zM15 10H7V8h8zm2 2H5v-2h12z"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${p.id}" ${idx === pages.length - 1 ? 'disabled' : ''} title="Move later" aria-label="Move page ${idx + 1} later"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12h6v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2h6V4h2v8Z"/></svg></button>
+          <button class="thumb-btn" data-act="rotate" data-id="${p.id}" title="Rotate 90°" aria-label="Rotate page ${idx + 1} 90 degrees"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h14v2H6zm-2 2h2v10H4zm12 4h-2v-2h2zm2-2h-2v-2h2zm0-4h-2V6h2zM16 12h-2V4h2z"/></svg></button>
+          <button class="thumb-btn" data-act="toggle-remove" data-id="${p.id}" title="${p.removed ? 'Restore' : 'Remove'}" aria-label="${p.removed ? 'Restore' : 'Remove'} page ${idx + 1}">${p.removed ? '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8H4v2h14zm2 2h-2v10h2zM8 14h2v-2H8zm-2-2h2v-2H6zm0-4h2V6H6zM8 12h2V4H8z"/></svg>' : '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19H5V17H7V19ZM19 19H17V17H19V19ZM9 15V17H7V15H9ZM17 17H15V15H17V17ZM11 15H9V13H11V15ZM15 15H13V13H15V15ZM13 13H11V11H13V13ZM11 11H9V9H11V11ZM15 11H13V9H15V11ZM9 9H7V7H9V9ZM17 9H15V7H17V9ZM7 7H5V5H7V7ZM19 7H17V5H19V7Z"/></svg>'}</button>
         </div>
       </div>
     `).join('');

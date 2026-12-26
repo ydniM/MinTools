@@ -103,52 +103,82 @@ window.Haven = (function () {
     update();
   })();
 
-  // Sorted by name within each category. Tints follow position within the category:
-  // pink, peach, lemon, mint, sky, purple, then pink again. After adding a tool, re-sort its
-  // category and reassign that category's tints (see CLAUDE.md).
+  // Pixelarticons 2.4.2 by Gerrit Halfmann (MIT, https://pixelarticons.com). One icon per
+  // action, so Compress looks the same for images, videos, and documents.
+  const ICONS = {
+    adjust: 'M17 18h5v2h-5v2h-2v-6h2v2Zm-4 2H2v-2h11v2Zm-4-5H7v-2H2v-2h5V9h2v6Zm13-2H11v-2h11v2Zm-7-9h7v2h-7v2h-2V2h2v2Zm-4 2H2V4h9v2Z',
+    compress: 'M7 19h2v-2h2v-2h2v2h2v2h2v2H7v-2Zm13-6H4v-2h16v2Zm-3-8h-2v2h-2v2h-2V7H9V5H7V3h10v2Z',
+    convert: 'M5 21H3v-2h2v2Zm16 0h-6v-2h2v-2h2v-2h2v6ZM7 19H5v-2h2v2Zm2-2H7v-2h2v2Zm8 0h-2v-2h2v2Zm-2-2h-2v-2h2v2Zm-2-2h-2v-2h2v2Zm-2-2H9V9h2v2Zm4 0h-2V9h2v2ZM9 9H7V7h2v2Zm8 0h-2V7h2v2Zm4-6v6h-2V7h-2V5h-2V3h6ZM7 7H5V5h2v2ZM5 5H3V3h2v2Z',
+    merge: 'M15 1h6v2h-6zm-2 2h2v6h-2zm2 6h6v2h-6zm6-6h2v6h-2zM3 5h6v2H3zM1 7h2v14H1zm2 14h14v2H3zm14-6h2v6h-2zM3 13h14v2H3zM9 7h2v14H9z',
+    metadata: 'M16 22h-4v-2h4v2Zm-4-2h-2v-2h2v2Zm6 0h-2v-2h2v2Zm-8-2H8v-2h2v2Zm10 0h-2v-2h2v2ZM8 16H6v-2h2v2Zm14 0h-2v-4h2v4ZM6 14H4v-2h2v2Zm-2-2H2V4h2v8Zm16 0h-2v-2h2v2Zm-2-2h-2V8h2v2ZM8 8H6V6h2v2Zm8 0h-2V6h2v2Zm-2-2h-2V4h2v2Zm-2-2H4V2h8v2Z',
+    redact: 'M0 10h2v4H0zm24 0h-2v4h2zm-8 0h-2v2h2zm-6 0H8v4h2zM2 8h2v2H2zm0 8h2v-2H2zm20-8h-2v2h2zm0 8h-2v-2h2zM4 6h4v2H4zm0 12h4v-2H4zM20 6h-4v2h4zM10 4h6v2h-6zM8 20h8v-2H8zm4-12h2v2h-2zm-2 6h4v2h-4zM8 8h2v2H8zm2 2h2v4h-2zm2 2h2v2h-2zM6 6h2v2H6zM4 4h2v2H4zM2 2h2v2H2zm12 12h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2z',
+    transform: 'M18 16h4v2h-4v4h-2V8h2v8Zm-4 2H8v-2h6v2Zm-6-2H6v-6h2v6ZM8 6h8v2H2V6h4V2h2v4Z',
+    watermark: 'M4 4h16v2H4zM2 6h2v12H2zm2 12h16v2H4zM20 6h2v12h-2zm-8 2h6v2h-6zm4 2h2v4h-2zm-6 2h6v2h-6zm0-4h2v4h-2z',
+    edit: 'M5 3h6v2H5zM3 5h2v14H3zm16 8h2v6h-2zM5 19h14v2H5zm3-9h2v6H8zm2 4h4v2h-4zm0-6h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm-2 2h2v2h-2zm-4 0h2v2h-2z',
+    trim: 'M5 2h4v2H5zm0 12h4v2H5zm0-6h4v2H5zm0 12h4v2H5zM3 4h2v4H3zm0 12h2v4H3zM9 4h2v4H9zm0 12h2v4H9zm0-8h2v2H9zm2 2h2v2h-2zm-2 4h2v2H9zm2-2h2v2h-2zm2-2h2v2h-2zm2 4h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zM15 8h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2z',
+    speed: 'M5 19H3v-2h2v2Zm16 0h-2v-2h2v2ZM3 17H1v-6h2v6Zm11 0h-4v-4h4v4Zm9 0h-2v-6h2v6Zm-7-4h-2v-2h2v2ZM5 11H3V9h2v2Zm13 0h-2V9h2v2ZM9 9H5V7h4v2Zm11 0h-2V7h2v2Zm-5-2H9V5h6v2Z',
+    extract: 'M4 5h4v2H4zm4-2h8v2H8zm8 2h4v2h-4zM2 7h2v12H2zm2 12h16v2H4zM20 7h2v12h-2zM10 8h4v2h-4zm0 6h4v2h-4zm-2-4h2v4H8zm6 0h2v4h-2z',
+    gif: 'M17 5h2v2h-2zM5 17h2v2H5zm6-14h2v6h-2zM9 1h2v8H9zm0 8h2v2H9zm10 8H9v2h10zM5 7H3v10h2zM13 15h-2v6h2zm2-2h-2v8h2zm0 8h-2v2h2zM5 5h10v2H5zm14 12h2V7h-2z',
+    strip: 'M4 12h4v2H4zm-2 2h2v4H2zm2 4h4v2H4zM8 6h2v12H8zm10 0h2v12h-2zm-6 8h2v4h-2zm2-2h4v2h-4zm0 6h4v2h-4zM10 4h8v2h-8z',
+    subtitles: 'M3 4h18v2H3zm0 14h18v2H3zM1 6h2v12H1zm20 0h2v12h-2zm-6 8h4v2h-4zM5 10h4v2H5zm0 4h8v2H5zm6-4h8v2h-8z',
+    volume: 'M11 22H9v-2H7v-2h2V6H7V4h2V2h2v20Zm8 0h-6v-2h6v2Zm2-2h-2v-2h2v2ZM7 18H5v-2h2v2Zm10 0h-4v-2h4v2Zm6 0h-2V6h2v12ZM5 10H3v4h2v2H1V8h4v2Zm14 6h-2V8h2v8Zm-4-2h-2v-4h2v4ZM7 8H5V6h2v2Zm10 0h-4V6h4v2Zm4-2h-2V4h2v2Zm-2-2h-6V2h6v2Z',
+    ocr: 'M6 4H4v16h2zm10-2H6v2h10zm4 4h-2v14h2zm-2 14H6v2h12zM16 4h2v2h-2zm-4 0h2v6h-2zM12 8h6v2h-6zm-4 8h8v2H8zm0-4h8v2H8zm0-4h2v2H8z',
+    organize: 'M9 3H7v14h2zM5 7H3v14h2zm12-6H9v2h8zm4 4h-2v12h2zm-2 12H9v2h10zm-4 4H5v2h10zm2-18h2v2h-2zm-4 0h2v6h-2zM13 7h6v2h-6zM5 5h2v2H5zm10 14h2v2h-2z',
+    image: 'M4 2h16v2H4zm0 18h16v2H4zM2 4h2v16H2zm18 0h2v16h-2zm-4 8h2v2h-2zm-2 2h2v2h-2zm4 0h2v2h-2zm-8 0h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zM20 16h2v2h-2zM8 16h2v2H8zm-2 2h2v2H6zM8 6h2v2H8zM6 8h2v2H6zm2 2h2v2H8zm2-2h2v2h-2z',
+    audio: 'M14 13h7v2h-7zm2 6h3v2h-3zM14 13h2v8h-2zm5-6h2v12h-2zM3 13h7v2H3zm2 6h3v2H5zM3 7h2v12H3zm5 6h2v8H8zM7 3h10v2H7zM5 5h2v2H5zm12 0h2v2h-2z',
+    video: 'M20 17V7h2v10zm-2-2V9h2v6zM2 7h2v10H2zm14 0h2v10h-2zM4 5h12v2H4zm0 12h12v2H4z',
+    document: 'M6 4H4v16h2zm10-2H6v2h10zm4 4h-2v14h2zm-2 14H6v2h12zM16 4h2v2h-2zm-4 0h2v6h-2zM12 8h6v2h-6z'
+  };
+  function icon(name) {
+    return `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`;
+  }
+
+  // Sorted by name within each category. A tool's color comes from its category, and its
+  // icon is the ICONS entry named after its action.
   const TOOLS = [
-    { id: 'image-adjust',    name: 'Image Adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust', tint: 'pink', category: 'image' },
-    { id: 'image-compress',  name: 'Image Compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', tint: 'peach', category: 'image' },
-    { id: 'image-convert',   name: 'Image Convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', tint: 'lemon', category: 'image' },
-    { id: 'image-merge',     name: 'Image Merge',     desc: 'Combine images into one',              href: 'tools/image-merge', tint: 'mint', category: 'image' },
-    { id: 'image-metadata',  name: 'Image Metadata',  desc: 'View and remove hidden EXIF data',      href: 'tools/image-metadata', tint: 'sky', category: 'image' },
-    { id: 'image-redact',    name: 'Image Redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', tint: 'purple', category: 'image' },
-    { id: 'image-transform', name: 'Image Transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', tint: 'pink', category: 'image' },
-    { id: 'image-watermark', name: 'Image Watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', tint: 'peach', category: 'image' },
+    { id: 'image-adjust',    name: 'Image Adjust', icon: 'adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust', category: 'image' },
+    { id: 'image-compress',  name: 'Image Compress', icon: 'compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', category: 'image' },
+    { id: 'image-convert',   name: 'Image Convert', icon: 'convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', category: 'image' },
+    { id: 'image-merge',     name: 'Image Merge', icon: 'merge',     desc: 'Combine images into one',              href: 'tools/image-merge', category: 'image' },
+    { id: 'image-metadata',  name: 'Image Metadata', icon: 'metadata',  desc: 'View and remove hidden EXIF data',      href: 'tools/image-metadata', category: 'image' },
+    { id: 'image-redact',    name: 'Image Redact', icon: 'redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', category: 'image' },
+    { id: 'image-transform', name: 'Image Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', category: 'image' },
+    { id: 'image-watermark', name: 'Image Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', category: 'image' },
 
-    { id: 'audio-convert', name: 'Audio Convert', desc: 'Swap audio formats',          href: 'tools/audio-convert', tint: 'pink', category: 'audio' },
-    { id: 'audio-editor',  name: 'Audio Edit',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', tint: 'peach', category: 'audio' },
-    { id: 'audio-merge',   name: 'Audio Merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', tint: 'lemon', category: 'audio' },
-    { id: 'audio-speed',   name: 'Audio Speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed', tint: 'mint', category: 'audio' },
+    { id: 'audio-convert', name: 'Audio Convert', icon: 'convert', desc: 'Swap audio formats',          href: 'tools/audio-convert', category: 'audio' },
+    { id: 'audio-editor',  name: 'Audio Edit', icon: 'trim',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', category: 'audio' },
+    { id: 'audio-merge',   name: 'Audio Merge', icon: 'merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', category: 'audio' },
+    { id: 'audio-speed',   name: 'Audio Speed', icon: 'speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed', category: 'audio' },
 
-    { id: 'video-adjust',  name: 'Video Adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', tint: 'pink', category: 'video' },
-    { id: 'video-compress', name: 'Video Compress', desc: 'Shrink a video', href: 'tools/video-compress', tint: 'peach', category: 'video' },
-    { id: 'extract-frame', name: 'Video Extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', tint: 'lemon', category: 'video' },
-    { id: 'video-to-gif',  name: 'Video GIF',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', tint: 'mint', category: 'video' },
-    { id: 'video-merge',   name: 'Video Merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', tint: 'sky', category: 'video' },
-    { id: 'video-speed',   name: 'Video Speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', tint: 'purple', category: 'video' },
-    { id: 'video-strip',   name: 'Video Strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', tint: 'pink', category: 'video' },
-    { id: 'video-subtitles', name: 'Video Subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', tint: 'peach', category: 'video' },
-    { id: 'video-transform', name: 'Video Transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', tint: 'lemon', category: 'video' },
-    { id: 'video-trim',    name: 'Video Trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', tint: 'mint', category: 'video' },
-    { id: 'video-volume',  name: 'Video Volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', tint: 'sky', category: 'video' },
-    { id: 'video-watermark', name: 'Video Watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', tint: 'purple', category: 'video' },
+    { id: 'video-adjust',  name: 'Video Adjust', icon: 'adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', category: 'video' },
+    { id: 'video-compress', name: 'Video Compress', icon: 'compress', desc: 'Shrink a video', href: 'tools/video-compress', category: 'video' },
+    { id: 'extract-frame', name: 'Video Extract', icon: 'extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', category: 'video' },
+    { id: 'video-to-gif',  name: 'Video GIF', icon: 'gif',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', category: 'video' },
+    { id: 'video-merge',   name: 'Video Merge', icon: 'merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', category: 'video' },
+    { id: 'video-speed',   name: 'Video Speed', icon: 'speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', category: 'video' },
+    { id: 'video-strip',   name: 'Video Strip', icon: 'strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', category: 'video' },
+    { id: 'video-subtitles', name: 'Video Subtitles', icon: 'subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', category: 'video' },
+    { id: 'video-transform', name: 'Video Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', category: 'video' },
+    { id: 'video-trim',    name: 'Video Trim', icon: 'trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', category: 'video' },
+    { id: 'video-volume',  name: 'Video Volume', icon: 'volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', category: 'video' },
+    { id: 'video-watermark', name: 'Video Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', category: 'video' },
 
-    { id: 'document-compress', name: 'Document Compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', tint: 'pink', category: 'document' },
-    { id: 'document-convert',  name: 'Document Convert',  desc: 'PDF pages to JPEG/PNG, or images to PDF', href: 'tools/document-convert', tint: 'peach', category: 'document' },
-    { id: 'document-editor',   name: 'Document Edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor', tint: 'lemon', category: 'document' },
-    { id: 'document-merge',    name: 'Document Merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', tint: 'mint', category: 'document' },
-    { id: 'document-ocr',      name: 'Document OCR',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', tint: 'sky', category: 'document' },
-    { id: 'document-organize', name: 'Document Organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', tint: 'purple', category: 'document' },
-    { id: 'document-watermark', name: 'Document Watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', tint: 'pink', category: 'document' }
+    { id: 'document-compress', name: 'Document Compress', icon: 'compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', category: 'document' },
+    { id: 'document-convert',  name: 'Document Convert', icon: 'convert',  desc: 'PDF pages to JPEG/PNG, or images to PDF', href: 'tools/document-convert', category: 'document' },
+    { id: 'document-editor',   name: 'Document Edit', icon: 'edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor', category: 'document' },
+    { id: 'document-merge',    name: 'Document Merge', icon: 'merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', category: 'document' },
+    { id: 'document-ocr',      name: 'Document OCR', icon: 'ocr',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', category: 'document' },
+    { id: 'document-organize', name: 'Document Organize', icon: 'organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', category: 'document' },
+    { id: 'document-watermark', name: 'Document Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', category: 'document' }
   ];
 
-  // Homepage category order and labels.
+  // Category order and labels. Inside a category's own group a tool goes by its action alone.
+  const shortName = tool => tool.name.slice(tool.name.indexOf(' ') + 1);
   const CATEGORIES = [
-    { id: 'image', label: 'Image Tools' },
-    { id: 'audio', label: 'Audio Tools' },
-    { id: 'video', label: 'Video Tools' },
-    { id: 'document', label: 'Document Tools' }
+    { id: 'image', label: 'Image' },
+    { id: 'audio', label: 'Audio' },
+    { id: 'video', label: 'Video' },
+    { id: 'document', label: 'Document' }
   ];
 
   // formatClipTime keeps one decimal, for trim and scrub readouts. formatDuration rounds
@@ -282,11 +312,11 @@ window.Haven = (function () {
       const tools = TOOLS.filter(t => t.category === cat.id);
       if (!tools.length) return '';
       return `
-        <div class="tools-menu-group">
+        <div class="tools-menu-group" data-category="${cat.id}">
           <h3>${cat.label}</h3>
           <div class="tools-menu-links">
             ${tools.map(t => `
-              <a href="${root}${t.href}"${t.id === activeId ? ' aria-current="page"' : ''}><span class="tools-menu-dot tint-${t.tint}"></span>${t.name}</a>
+              <a href="${root}${t.href}"${t.id === activeId ? ' aria-current="page"' : ''}>${icon(t.icon)}${shortName(t)}</a>
             `).join('')}
           </div>
         </div>
@@ -300,11 +330,19 @@ window.Haven = (function () {
       <details class="tools-menu" id="toolsMenu">
         <summary class="tools-menu-btn" aria-label="All tools">
           Tools
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M6 9l6 6 6-6"/></svg>
+          <svg viewBox="0 0 24 24" fill="currentColor" shape-rendering="crispEdges" width="16" height="16" aria-hidden="true"><path d="M4 8h4v2H4zM6 10h4v2H6zM8 12h8v2H8zM10 14h4v2h-4zM14 10h4v2h-4zM16 8h4v2h-4z"/></svg>
         </summary>
         <div class="tools-menu-panel">${groups}</div>
       </details>
     `;
+
+    // The tool's own icon, next to its title and in the empty dropzone.
+    const tool = TOOLS.find(t => t.id === activeId);
+    if (tool) {
+      const title = document.querySelector('.tool-title');
+      if (title) title.insertAdjacentHTML('afterbegin', icon(tool.icon));
+      document.querySelectorAll('.dropzone').forEach(d => d.insertAdjacentHTML('afterbegin', icon(tool.icon)));
+    }
 
     // <details> doesn't close itself on an outside click or Escape:
     // handles both, and returns focus to the button on Escape so keyboard
@@ -321,40 +359,26 @@ window.Haven = (function () {
     });
   }
 
-  // Renders TOOLS in category sections. On a tool page (activeId given) that tool is left
-  // out, its own category comes first and is labeled "Other Image Tools" and so on.
-  // Empty categories are skipped.
+  // Renders every tool in one drawer per category. On a tool page (activeId given) that
+  // tool's own category comes first and the tool is marked as the current one.
   function renderToolSections(el, { root, activeId }) {
-    const activeTool = activeId ? TOOLS.find(t => t.id === activeId) : null;
-    const activeCategory = activeTool ? activeTool.category : null;
+    const active = TOOLS.find(t => t.id === activeId);
+    const isOwn = cat => !!active && cat.id === active.category;
+    const ordered = [...CATEGORIES.filter(isOwn), ...CATEGORIES.filter(c => !isOwn(c))];
 
-    // On a tool page, its own category leads (as "Other X tools").
-    // The most relevant tools should be the first thing below the fold,
-    // not buried after every other category. The homepage (no activeId)
-    // keeps the plain Image/Audio/Video order since nothing there is
-    // "more relevant" than anything else.
-    const orderedCategories = activeCategory
-      ? [CATEGORIES.find(c => c.id === activeCategory), ...CATEGORIES.filter(c => c.id !== activeCategory)]
-      : CATEGORIES;
-
-    el.innerHTML = orderedCategories.map(cat => {
-      const tools = TOOLS.filter(t => t.category === cat.id && t.id !== activeId);
-      if (!tools.length) return '';
-      const label = cat.id === activeCategory ? `Other ${cat.label}` : cat.label;
-      return `
-        <section class="tool-category">
-          <h2 class="other-tools-label">${label}</h2>
-          <nav class="nav-grid">
-            ${tools.map(t => `
-              <a class="nav-card tint-${t.tint}" href="${root}${t.href}">
-                <h3>${t.name}</h3>
-                <p>${t.desc}</p>
-              </a>
-            `).join('')}
-          </nav>
-        </section>
-      `;
-    }).join('');
+    el.innerHTML = ordered.map(cat => `
+      <section class="tool-drawer" data-category="${cat.id}">
+        <div class="drawer-label">${icon(cat.id)}<h2>${cat.label}</h2></div>
+        <nav class="drawer-tools" aria-label="${cat.label}">
+          ${TOOLS.filter(t => t.category === cat.id).map(t => `
+            <a href="${root}${t.href}"${t.id === activeId ? ' aria-current="page"' : ''}>
+              ${icon(t.icon)}
+              <div><h3>${shortName(t)}</h3><p>${t.desc}</p></div>
+            </a>
+          `).join('')}
+        </nav>
+      </section>
+    `).join('');
   }
 
   // lamejs takes at most 2 channels at up to 48 kHz. Anything more is rendered down
@@ -741,10 +765,10 @@ window.Haven = (function () {
     }
   }
 
-  const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M6 4l14 8-14 8V4z"/></svg>';
-  const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><rect x="5" y="4" width="5" height="16"/><rect x="14" y="4" width="5" height="16"/></svg>';
-  const VOLUME_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M17 8a5 5 0 0 1 0 8"/></svg>';
-  const MUTE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="14" height="14"><path d="M4 9v6h4l5 5V4L8 9H4z"/><path d="M16 9l5 6M21 9l-5 6"/></svg>';
+  const PLAY_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h2v16H7zM9 6h2v12H9zM11 7h2v10h-2zM13 8h2v8h-2zM15 10h2v4h-2zM17 11h2v2h-2z"/></svg>';
+  const PAUSE_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 20H4V4h6v16Zm8-16v16h-6V4h6Z"/></svg>';
+  const VOLUME_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 22H9v-2H7v-2h2V6H7V4h2V2h2v20Zm8 0h-6v-2h6v2Zm2-2h-2v-2h2v2ZM7 18H5v-2h2v2Zm10 0h-4v-2h4v2Zm6 0h-2V6h2v12ZM5 10H3v4h2v2H1V8h4v2Zm14 6h-2V8h2v8Zm-4-2h-2v-4h2v4ZM7 8H5V6h2v2Zm10 0h-4V6h4v2Zm4-2h-2V4h2v2Zm-2-2h-6V2h6v2Z"/></svg>';
+  const MUTE_ICON = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 22h-2v-2H9v-2h2V6H9V4h2V2h2v20Zm-4-4H7v-2h2v2Zm-2-8H5v4h2v2H3V8h4v2Zm10.001 5.224h-2v-2H17v-2h-1.999v-2h2v2H19v2h-1.999v2Zm3.999 0h-2v-2h2v2Zm0-4h-2v-2h2v2ZM9 8H7V6h2v2Z"/></svg>';
 
   // Shared playback bar for tools whose preview is drawn on a canvas (crop, rotate,
   // watermark), since a plain <video controls> can't have its frames redrawn with an

@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="document">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#84E6B9">
 <title>Document Watermark | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 </head>
 <body>
 
@@ -74,15 +74,15 @@
 
       <p class="hint-text" id="wmPositionHint" style="margin-top:8px;">Choose where the watermark sits on each page.</p>
       <div class="position-grid" id="wmPositionGrid">
-        <button class="btn active" data-anchor="top-left" disabled title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Place watermark at top center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Place watermark at top right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="8" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Place watermark at middle left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Place watermark at center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Place watermark at middle right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Place watermark at bottom left"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="6" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Place watermark at bottom center"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="12" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
-        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Place watermark at bottom right"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="18" cy="16" r="2.5" fill="currentColor" stroke="none"/></svg></span></button>
+        <button class="btn active" data-anchor="top-left" disabled title="Top left" aria-label="Place watermark at top left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-center" disabled title="Top center" aria-label="Place watermark at top center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="top-right" disabled title="Top right" aria-label="Place watermark at top right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 8h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-left" disabled title="Middle left" aria-label="Place watermark at middle left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="center" disabled title="Center" aria-label="Place watermark at center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="middle-right" disabled title="Middle right" aria-label="Place watermark at middle right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 10h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-left" disabled title="Bottom left" aria-label="Place watermark at bottom left"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM6 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-center" disabled title="Bottom center" aria-label="Place watermark at bottom center"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM10 12h4v4h-4z"/></svg></span></button>
+        <button class="btn" data-anchor="bottom-right" disabled title="Bottom right" aria-label="Place watermark at bottom right"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h20v2H2zM2 18h20v2H2zM2 6h2v12H2zM20 6h2v12h-2zM14 12h4v4h-4z"/></svg></span></button>
       </div>
 
       <div class="field" id="wmAngleField" style="margin-top:10px;display:none;">
@@ -113,7 +113,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-watermark' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-watermark' });

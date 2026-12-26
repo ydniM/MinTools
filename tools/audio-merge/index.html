@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="audio">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#FFCB5C">
 <title>Audio Merge | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   #previewAudio{display:none;}
 </style>
@@ -76,7 +76,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
@@ -195,13 +195,13 @@
     fileList.innerHTML = clips.map((item, idx) => `
       <li class="file-row reorderable selectable${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
         <div class="file-main" style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;">
-          <span class="clip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="16" height="16"><path d="M3 12h2l2-6 3 12 3-9 2 6h4"/></svg></span>
+          <span class="clip-icon" aria-hidden="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h2v5H3zm4 0h2v13H7zm4-3h2v16h-2zm4 0h2v13h-2zM5 5h2v2H5zm4 15h2v2H9zm4-18h2v2h-2zm4 15h2v2h-2zm2-5h2v5h-2zm2-2h2v2h-2zM1 12h2v2H1z"/></svg></span>
           <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.buffer ? formatTime(item.buffer.duration) : 'loading…'}</span></span>
         </div>
         <div class="row-actions" style="display:flex;gap:4px;flex-shrink:0;">
-          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
-          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+          <button class="thumb-btn" data-act="up" data-id="${item.id}" ${idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 20h2V4h-2zm2-12h2V6h-2zm2 2h2V8h-2zm2 2h2v-2h-2zm-6-4H9V6h2zM15 10H7V8h8zm2 2H5v-2h12z"/></svg></button>
+          <button class="thumb-btn" data-act="down" data-id="${item.id}" ${idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 12h6v2h-2v2h-2v2h-2v2h-2v-2H9v-2H7v-2H5v-2h6V4h2v8Z"/></svg></button>
+          <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19H5V17H7V19ZM19 19H17V17H19V19ZM9 15V17H7V15H9ZM17 17H15V15H17V17ZM11 15H9V13H11V15ZM15 15H13V13H15V15ZM13 13H11V11H13V13ZM11 11H9V9H11V11ZM15 11H13V9H15V11ZM9 9H7V7H9V9ZM17 9H15V7H17V9ZM7 7H5V5H7V7ZM19 7H17V5H19V7Z"/></svg></button>
         </div>
       </li>
     `).join('');

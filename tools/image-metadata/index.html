@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="image">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#FFA9DD">
 <title>Image Metadata | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   #metaTable{display:none;width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:var(--font-size-small);}
   #metaTable.active{display:table;}
@@ -21,7 +21,7 @@
   #metaWrap:not(:has(.active)){display:none;}
   #metaEmpty{display:none;}
   #metaEmpty.active{display:block;}
-  #gpsCallout{display:none;margin-top:14px;padding:10px 12px;border:var(--border-default);border-radius:var(--radius);background:rgba(var(--pink-live-rgb),0.16);border-color:var(--pink-soft);}
+  #gpsCallout{display:none;margin-top:14px;padding:10px 12px;border:var(--border-default);border-radius:var(--radius);background:var(--tint-soft);border-color:var(--text-color);}
   #gpsCallout.active{display:block;}
   #gpsCallout a{color:var(--link-color);}
 </style>
@@ -72,7 +72,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-metadata' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-metadata' });
@@ -304,7 +304,7 @@
           <img class="thumb" src="${item.url}" alt="">
           <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${Haven.formatBytes(item.size)}</span></span>
         </div>
-        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+        <button class="thumb-btn" data-act="remove" data-id="${item.id}" title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19H5V17H7V19ZM19 19H17V17H19V19ZM9 15V17H7V15H9ZM17 17H15V15H17V17ZM11 15H9V13H11V15ZM15 15H13V13H15V15ZM13 13H11V11H13V13ZM11 11H9V9H11V11ZM15 11H13V9H15V11ZM9 9H7V7H9V9ZM17 9H15V7H17V9ZM7 7H5V5H7V7ZM19 7H17V5H19V7Z"/></svg></button>
       </li>
     `).join('');
     imgCount.textContent = '(' + files.length + ')';

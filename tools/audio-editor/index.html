@@ -1,16 +1,16 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="audio">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#FFCB5C">
 <title>Audio Edit | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   /* Audio Edit's waveform has drag handles and an overlay, so its box stays local.
      Convert and Speed use .waveform-box from shell.css. */
@@ -19,10 +19,9 @@
     position:relative;
     width:100%;
     max-width:100%;
-    border:var(--border-default);
+    border:var(--border-control);
     border-radius:var(--radius);
-    background:var(--panel-bg-solid);
-    box-shadow:var(--shadow-panel);
+    background:var(--tint-soft);
     overflow:hidden;
   }
   #waveformWrap.active{display:block;}
@@ -106,7 +105,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
@@ -276,7 +275,7 @@
     });
 
     if (playheadTime !== undefined){
-      octx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--pink-live').trim();
+      octx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--playhead').trim();
       octx.lineWidth = 2;
       const px = timeToX(playheadTime);
       octx.beginPath();

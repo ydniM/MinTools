@@ -1,24 +1,24 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-category="document">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#FBF8FF">
+<meta name="theme-color" content="#84E6B9">
 <title>Document Edit | MinTools</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon.svg?v=1">
 <link rel="icon" type="image/png" sizes="32x32" href="../../favicon-32x32.png?v=1">
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=19">
+<link rel="stylesheet" href="../../shell.css?v=20">
 <style>
   /* minmax(0,1fr), not 1fr: a plain 1fr column can't shrink below its longest word, which
      pushed the grid wider than the toolbar and made it scroll sideways. */
   .tool-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;}
-  .tool-grid .mode-btn{flex-direction:column;justify-content:center;text-align:center;gap:4px;padding:8px 4px;min-width:0;}
+  .tool-grid .mode-btn{flex-direction:column;justify-content:center;text-align:center;gap:2px;padding:6px 4px;min-width:0;}
   .tool-grid .mode-btn.wide{grid-column:1 / -1;flex-direction:row;gap:8px;}
   .mark-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;}
-  .mark-row .mode-btn{justify-content:center;min-width:0;padding:10px 4px;}
+  .mark-row .mode-btn{min-width:0;}
   #fileSummary{overflow-wrap:anywhere;}
   .sig-saved{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
   .sig-saved img{
@@ -40,11 +40,10 @@
   /* Page bar: hidden until a PDF is loaded, like everything else in the preview area. */
   .page-nav{display:none;width:100%;align-items:center;justify-content:center;gap:12px;}
   .page-nav.active{display:flex;}
-  .page-nav .btn{padding:8px 14px;display:flex;align-items:center;}
-  .page-nav .shape-icon{width:16px;height:16px;}
+  .page-nav .btn{padding:4px 10px;display:flex;align-items:center;}
   .page-nav .page-count{font-family:var(--font-mono);font-size:var(--font-size-small);min-width:9ch;text-align:center;font-weight:600;}
   #pages.active{display:flex;}
-  .pdf-page{position:relative;flex-shrink:0;background:#fff;box-shadow:var(--shadow-pop);border:var(--border-default);box-sizing:content-box;}
+  .pdf-page{position:relative;flex-shrink:0;background:#fff;border:var(--border-control);box-sizing:content-box;}
   .pdf-page canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:0;}
 
   .page-layer{position:absolute;inset:0;cursor:crosshair;touch-action:none;}
@@ -74,10 +73,10 @@
   .anno img{position:absolute;inset:0;width:100%;height:100%;max-width:none;user-select:none;-webkit-user-drag:none;}
   .anno.text{white-space:pre;line-height:1.2;padding:0;outline:none;}
   .anno.text.editing{cursor:text;outline:1px dashed var(--sky-vivid);min-width:8px;min-height:1.2em;}
-  .anno.selected{outline:2px dashed var(--pink-vivid);outline-offset:2px;}
+  .anno.selected{outline:2px dashed var(--text-color);outline-offset:2px;}
   .resize-handle{
     display:none;position:absolute;right:-9px;bottom:-9px;width:12px;height:12px;
-    background:#fff;border:2px solid var(--pink-vivid);border-radius:2px;cursor:nwse-resize;
+    background:#fff;border:2px solid var(--text-color);border-radius:2px;cursor:nwse-resize;
   }
   .anno.selected:not(.editing) .resize-handle{display:block;}
   .draft{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;}
@@ -105,17 +104,17 @@
     <fieldset>
       <legend>Tool</legend>
       <div class="tool-grid" id="toolButtons">
-        <button class="mode-btn active wide" data-tool="select" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg></span>Select</button>
-        <button class="mode-btn" data-tool="text" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 5h14M12 5v15"/></svg></span>Text</button>
-        <button class="mode-btn" data-tool="date" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>Date</button>
-        <button class="mode-btn" data-tool="mark" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span>Mark</button>
-        <button class="mode-btn" data-tool="draw" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3-6 6 2 9-4s5-3 9-6"/></svg></span>Draw</button>
-        <button class="mode-btn" data-tool="highlight" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M3 21h18"/></svg></span>Highlight</button>
-        <button class="mode-btn" data-tool="line" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20L20 4"/></svg></span>Line</button>
-        <button class="mode-btn" data-tool="box" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1"/></svg></span>Box</button>
-        <button class="mode-btn" data-tool="whiteout" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1" stroke-dasharray="3 2"/></svg></span>White out</button>
-        <button class="mode-btn" data-tool="signature" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18c2-8 4-10 5-6s1 6 3 2 3-6 4-3 2 4 6 1"/><path d="M3 21h18"/></svg></span>Signature</button>
-        <button class="mode-btn" data-tool="initials" disabled><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V6l5 12V6"/><path d="M14 18l3-12 3 12M15 14h4"/></svg></span>Initials</button>
+        <button class="mode-btn active wide" data-tool="select" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h2v16H6zm2 0h2v2H8zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm2 2h2v2h-2zm-8 6h2v2H8zm2-2h2v2h-2zm2-2h6v2h-6z"/></svg></span>Select</button>
+        <button class="mode-btn" data-tool="text" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v4h-2V6h-5v12h2v2H9v-2h2V6H6v2H4z"/></svg></span>Text</button>
+        <button class="mode-btn" data-tool="date" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v2H5zm0 16h14v2H5zM3 10h2v10H3zm0-4h2v2H3zm16 0h2v2h-2zm0 4h2v10h-2zM3 8h18v2H3zm12-6h2v2h-2zM7 2h2v2H7z"/></svg></span>Date</button>
+        <button class="mode-btn" data-tool="mark" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 18H8v-2h2v2Zm-2-2H6v-2h2v2Zm4-2v2h-2v-2h2Zm-6 0H4v-2h2v2Zm8 0h-2v-2h2v2Zm2-2h-2v-2h2v2Zm2-2h-2V8h2v2Zm2-2h-2V6h2v2Z"/></svg></span>Mark</button>
+        <button class="mode-btn" data-tool="draw" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16H6V18H8V20H10V22H2V14H4V16ZM12 20H10V18H12V20ZM14 18H12V16H14V18ZM10 16H8V14H10V16ZM16 16H14V14H16V16ZM6 14H4V12H6V14ZM12 14H10V12H12V14ZM18 14H16V12H18V14ZM8 12H6V10H8V12ZM14 12H12V10H14V12ZM20 12H18V10H20V12ZM10 10H8V8H10V10ZM18 10H16V8H18V10ZM22 10H20V8H22V10ZM12 8H10V6H12V8ZM16 8H14V6H16V8ZM20 8H18V6H20V8ZM14 6H12V4H14V6ZM18 6H16V4H18V6ZM16 4H14V2H16V4Z"/></svg></span>Draw</button>
+        <button class="mode-btn" data-tool="highlight" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h10v2H7zM5 4h2v10H5zm12-2h2v12h-2zM13 2h2v6h-2zM9 2h2v4H9zm-4 8h14v2H5zm2 4h10v2H7zm2 2h2v4H9zm4 0h2v4h-2zm-4 4h6v2H9z"/></svg></span>Highlight</button>
+        <button class="mode-btn" data-tool="line" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h2v2h-2zM6 16h2v2h-2zM8 14h2v2h-2zM10 12h2v2h-2zM12 10h2v2h-2zM14 8h2v2h-2zM16 6h2v2h-2zM18 4h2v2h-2z"/></svg></span>Line</button>
+        <button class="mode-btn" data-tool="box" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20v2H2zM2 16h20v2H2zM2 8h2v8H2zM20 8h2v8h-2z"/></svg></span>Box</button>
+        <button class="mode-btn" data-tool="whiteout" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18h6v2H7v-2h6v-2h2v2Zm-8 0H5v-2h2v2Zm-2-2H3v-2h2v2Zm12 0h-2v-2h2v2ZM7 14H5v-2h2v2Zm8 0h-2v-2h2v2Zm4 0h-2v-2h2v2ZM9 12H7v-2h2v2Zm4 0h-2v-2h2v2Zm8 0h-2v-2h2v2Zm-10-2H9V8h2v2Zm8 0h-2V8h2v2Zm-6-2h-2V6h2v2Zm4 0h-2V6h2v2Zm-2-2h-2V4h2v2Z"/></svg></span>White out</button>
+        <button class="mode-btn" data-tool="signature" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 20h2v2H2zm6-2h6v2H8zm-2-2h2v2H6zm-2 2h2v2H4zm4-4h2v2H8zm2-2h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm0 8h2v2h-2zm2-2h2v2h-2zm2-2h2v2h-2zm2-6h2v6h-2zm-2-2h2v2h-2zM4 10h2v6H4zm2-2h2v2H6zm2-2h2v2H8zm2-2h2v2h-2zm2-2h6v2h-6z"/></svg></span>Signature</button>
+        <button class="mode-btn" data-tool="initials" disabled><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12H16V5H18V21H16V14H8V21H6V5H8V12ZM16 5H8V3H16V5Z"/></svg></span>Initials</button>
       </div>
       <p class="hint-text" id="toolHint" style="margin-top:10px;">Load a PDF to start.</p>
     </fieldset>
@@ -123,9 +122,9 @@
     <fieldset id="markField" style="display:none;">
       <legend>Mark</legend>
       <div class="mark-row" id="markButtons">
-        <button class="mode-btn active" data-mark="check" title="Check mark" aria-label="Check mark"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12l5 5L20 6"/></svg></span></button>
-        <button class="mode-btn" data-mark="cross" title="Cross" aria-label="Cross"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></span></button>
-        <button class="mode-btn" data-mark="dot" title="Dot" aria-label="Dot"><span class="shape-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></svg></span></button>
+        <button class="mode-btn active" data-mark="check" title="Check mark" aria-label="Check mark"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 18H8v-2h2v2Zm-2-2H6v-2h2v2Zm4-2v2h-2v-2h2Zm-6 0H4v-2h2v2Zm8 0h-2v-2h2v2Zm2-2h-2v-2h2v2Zm2-2h-2V8h2v2Zm2-2h-2V6h2v2Z"/></svg></span></button>
+        <button class="mode-btn" data-mark="cross" title="Cross" aria-label="Cross"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19H5V17H7V19ZM19 19H17V17H19V19ZM9 15V17H7V15H9ZM17 17H15V15H17V17ZM11 15H9V13H11V15ZM15 15H13V13H15V15ZM13 13H11V11H13V13ZM11 11H9V9H11V11ZM15 11H13V9H15V11ZM9 9H7V7H9V9ZM17 9H15V7H17V9ZM7 7H5V5H7V7ZM19 7H17V5H19V7Z"/></svg></span></button>
+        <button class="mode-btn" data-mark="dot" title="Dot" aria-label="Dot"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8z"/></svg></span></button>
       </div>
     </fieldset>
 
@@ -193,8 +192,8 @@
     <fieldset>
       <legend>Edit</legend>
       <div class="history-row" style="margin-top:10px;">
-        <button class="btn" id="undoBtn" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></span></button>
-        <button class="btn" id="redoBtn" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></span></button>
+        <button class="btn" id="undoBtn" disabled title="Undo (Ctrl+Z)" aria-label="Undo"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20h-6v-2h6v2Zm2-2h-2v-8h2v8Zm-10-4H8v-2H6v-2H4V8h2V6h2V4h2v4h8v2h-8v4Z"/></svg></span></button>
+        <button class="btn" id="redoBtn" disabled title="Redo (Ctrl+Y)" aria-label="Redo"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H6v2h14zM4 10h2v8H4zm2 8h6v2H6zM18 6h-2v6h2zm-2-2h-2v8h2zm0 8h-2v2h2z"/></svg></span></button>
       </div>
       <div class="actions" style="margin-top:8px;">
         <button class="btn" id="deleteBtn" disabled>Delete selected</button>
@@ -224,9 +223,9 @@
       <input type="file" id="fileInput" accept="application/pdf">
     </div>
     <div class="page-nav" id="pageNav">
-      <button class="btn" id="prevPageBtn" disabled title="Previous page (Page Up)" aria-label="Previous page"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span></button>
+      <button class="btn" id="prevPageBtn" disabled title="Previous page (Page Up)" aria-label="Previous page"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 13v-2h2v2H8Zm2-2V9h2v2h-2Zm0 4v-2h2v2h-2Zm2-6V7h2v2h-2Zm0 8v-2h2v2h-2Zm2-10V5h2v2h-2Zm0 12v-2h2v2h-2Z"/></svg></span></button>
       <span class="page-count" id="pageCount" aria-live="polite">Page 1 of 1</span>
-      <button class="btn" id="nextPageBtn" disabled title="Next page (Page Down)" aria-label="Next page"><span class="shape-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></button>
+      <button class="btn" id="nextPageBtn" disabled title="Next page (Page Down)" aria-label="Next page"><span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 13v-2h-2v2h2Zm-2-2V9h-2v2h2Zm0 4v-2h-2v2h2Zm-2-6V7h-2v2h2Zm0 8v-2h-2v2h2ZM10 7V5H8v2h2Zm0 12v-2H8v2h2Z"/></svg></span></button>
     </div>
     <div id="pages"></div>
   </section>
@@ -234,7 +233,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=24"></script>
+<script src="../../shell.js?v=25"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-editor' });
