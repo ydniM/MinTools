@@ -28,7 +28,9 @@ history of every design decision) is in git history if it's ever needed.
 - **Opened from a Chrome app-window shortcut** (`chrome.exe --app="file:///…/index.html"`,
   in her Start menu only, with `favicon.ico` as its icon; she doesn't want a desktop copy). Chrome doesn't reliably
   remember that window's size for a file:// page, so shell.js's `rememberAppWindow` saves
-  and restores it (only when `display-mode: standalone`, so normal tabs are untouched).
+  and restores it (only when `display-mode: standalone`, so normal tabs are untouched). It starts
+  at 1200 x 960, the same as MinKitchen. Chrome ignores `theme-color` in this kind of window,
+  so the title bar follows the Windows accent color.
   `Make Shortcut.bat` in the root (re)creates the shortcut: double-click it, no Terminal
   needed. It's a batch/PowerShell hybrid that locates itself, so it works wherever the
   folder lives.
@@ -140,7 +142,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=24`, `shell.js?v=28`.
+  content changes. Currently `shell.css?v=25`, `shell.js?v=29`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -217,7 +219,7 @@ the identical thing, not before.
 - **Color means category:** image pink, audio amber, video blue, document green, homepage
   lavender. `data-category` on `<html>` (or on a drawer or menu group) sets `--tint` (fills),
   `--tint-soft` (washes behind text) and `--accent` (text and icons on white). A page's
-  `theme-color` repeats its `--tint`, so the app window's title bar matches the header.
+  `theme-color` repeats its `--tint`.
 - **Button states:** a chosen option is filled with `--tint`; the button that saves the result
   (`.btn.primary`) is solid violet. Disabled controls go pale through `--border-color` and
   `--text-disabled`, not opacity.
@@ -232,9 +234,10 @@ the identical thing, not before.
   times, then stays lit (WCAG 2.2.2).
 - Colors, shadows, sizes and fonts are tokens at the top of `shell.css`. Tokenize values that
   represent one real shared decision. Don't force coincidentally equal numbers into tokens.
-- All native chrome is restyled (range sliders, checkboxes, number steppers, scrollbars,
-  and one thin gray `.scroll-indicator` stands in for all of them: it moves to whatever is
-  scrolling, then fades; only the sideways one, for a zoomed PDF, can be dragged). Every
+- Scrollbars are the browser's own, styled with `::-webkit-scrollbar` in shell.css. Mindy needs
+  to click and drag them, so never hide them or draw them with a script. The page's track is
+  always there and continues the header, so change its 62px if the header's height changes.
+- All native chrome is restyled (range sliders, checkboxes, number steppers). Every
   custom control needs hover, focus, and `:disabled` states, plus `forced-colors` handling
   where colors carry meaning.
 - Layout: 300px toolbar column plus preview area on desktop; under 800px the preview stacks

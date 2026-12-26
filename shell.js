@@ -40,17 +40,25 @@ window.Haven = (function () {
 
   // When the site runs in its own app window (the Chrome --app shortcut), it remembers the
   // window's size and position, since Chrome doesn't reliably do that for a page opened
-  // from a file. Ordinary browser tabs are never touched. The window is put back once,
+  // from a file. It opens at 1200 x 960, the same as MinKitchen, until it's resized. Ordinary browser tabs are never touched. The window is put back once,
   // when it first opens, not on every move between tools.
   (function rememberAppWindow() {
     if (!window.matchMedia || !matchMedia('(display-mode: standalone)').matches) return;
-    const KEY = 'mmt-app-window';
+    const KEY = 'mintools-window', OLD_KEY = 'mmt-app-window';
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (saved && !sessionStorage.getItem(KEY)) {
-        // Skip the position if it would land off every screen (a monitor was unplugged).
+      if (!sessionStorage.getItem(KEY)) {
         const s = window.screen;
         const left = s.availLeft || 0, top = s.availTop || 0;
+        let saved = JSON.parse(localStorage.getItem(KEY) || 'null');
+        if (!saved) {
+          // Windows counts an invisible edge around a window as part of it: all but 1px of the frame.
+          const edge = Math.min(7, Math.max(0, (window.outerWidth - window.innerWidth) / 2 - 1));
+          const old = JSON.parse(localStorage.getItem(OLD_KEY) || 'null') || {};
+          saved = { x: old.x ?? window.screenX, y: old.y ?? window.screenY, w: 1200 + 2 * edge, h: Math.min(960 + edge, s.availHeight) };
+          saved.y = Math.max(top, Math.min(saved.y, top + s.availHeight - saved.h));
+          localStorage.removeItem(OLD_KEY);
+        }
+        // Skip the position if it would land off every screen (a monitor was unplugged).
         const onScreen = saved.x + saved.w > left + 100 && saved.x < left + s.availWidth - 100 &&
                          saved.y >= top - 20 && saved.y < top + s.availHeight - 100;
         window.resizeTo(saved.w, saved.h);
@@ -71,89 +79,6 @@ window.Haven = (function () {
     window.addEventListener('resize', save);
     window.addEventListener('pagehide', save);
     setInterval(save, 1000);
-  })();
-
-  // One thin bar stands in for every native scrollbar (hidden in shell.css). It moves to
-  // whatever is scrolling: the page, a file list, the Tools menu, a text box, or a zoomed
-  // PDF page, which scrolls sideways.
-  (function initScrollIndicator() {
-    const bar = document.createElement('div');
-    bar.className = 'scroll-indicator';
-    document.body.appendChild(bar);
-    const page = document.documentElement;
-    const INSET = 3, SIZE = 5;
-    let box = page, sideways = false, perPixel = 0, hideTimer = null, drag = null;
-
-    const isBig = (el, across) => across ? el.scrollWidth > el.clientWidth + 1 : el.scrollHeight > el.clientHeight + 1;
-    const scrollsSideways = el => el !== page && isBig(el, true) && getComputedStyle(el).overflowX === 'auto' && !isBig(el, false);
-    const hide = () => bar.classList.remove('visible');
-
-    function show(el) {
-      box = el;
-      sideways = scrollsSideways(el);
-      if (!sideways && !isBig(el, false)) { hide(); return; }
-      // The part of the box that's in view, so the bar is never past the window's edge or
-      // drawn over the sticky header.
-      const header = document.querySelector('.shell-header');
-      const ceiling = el === page || !header || header.contains(el) ? 0 : header.getBoundingClientRect().bottom;
-      const r = el === page ? { left: 0, top: 0 } : el.getBoundingClientRect();
-      const left = Math.max(0, r.left + (el === page ? 0 : el.clientLeft));
-      const top = Math.max(ceiling, r.top + (el === page ? 0 : el.clientTop));
-      const right = Math.min(page.clientWidth, r.left + el.clientLeft + el.clientWidth);
-      const bottom = Math.min(page.clientHeight, r.top + el.clientTop + el.clientHeight);
-      const track = sideways ? right - left : bottom - top;
-      if (track <= 0) { hide(); return; }
-      const view = sideways ? el.clientWidth : el.clientHeight;
-      const all = sideways ? el.scrollWidth : el.scrollHeight;
-      const length = Math.min(track, Math.max(30, view / all * track));
-      const at = (sideways ? el.scrollLeft : el.scrollTop) / (all - view) * (track - length);
-      perPixel = track > length ? (all - view) / (track - length) : 0;
-      bar.classList.toggle('sideways', sideways);
-      bar.style.width = (sideways ? length : SIZE) + 'px';
-      bar.style.height = (sideways ? SIZE : length) + 'px';
-      // A file list's rows reach its edge, so its bar goes in the space beside them.
-      const inset = el.matches('.file-list') ? -INSET - SIZE : INSET;
-      bar.style.left = (sideways ? left + at : right - inset - SIZE) + 'px';
-      bar.style.top = (sideways ? bottom - INSET - SIZE : top + at) + 'px';
-      bar.classList.add('visible');
-      clearTimeout(hideTimer);
-      hideTimer = setTimeout(() => { if (!drag) hide(); }, 1000);
-    }
-
-    // Scroll events don't bubble, but they can be caught on the way down. A text field
-    // scrolls while it's typed in too, and has no bar of its own.
-    document.addEventListener('scroll', e => {
-      const el = e.target === document ? page : e.target;
-      if (el.tagName !== 'INPUT') show(el);
-    }, { capture: true, passive: true });
-    window.addEventListener('resize', () => show(page));
-    // Opening the Tools menu shows whether there's more below. Closing it takes the bar along.
-    document.addEventListener('toggle', e => {
-      if (!e.target.matches('.tools-menu')) return;
-      if (e.target.open) show(e.target.querySelector('.tools-menu-panel'));
-      else if (e.target.contains(box)) hide();
-    }, true);
-
-    // Moving the mouse over something that scrolls sideways brings its bar up to be dragged.
-    document.addEventListener('pointermove', e => {
-      if (drag) { box.scrollLeft = drag.scroll + (e.clientX - drag.x) * perPixel; return; }
-      if (e.pointerType !== 'mouse' || e.buttons) return;
-      if (e.target === bar) { show(box); return; }
-      for (let el = e.target; el && el !== document.body && el !== page; el = el.parentElement) {
-        if (isBig(el, true) && scrollsSideways(el)) { show(el); return; }
-      }
-    }, { passive: true });
-    bar.addEventListener('pointerdown', e => {
-      if (!sideways) return;
-      e.preventDefault();
-      drag = { x: e.clientX, scroll: box.scrollLeft };
-      bar.setPointerCapture(e.pointerId);
-    });
-    const drop = () => { if (drag) { drag = null; show(box); } };
-    bar.addEventListener('pointerup', drop);
-    bar.addEventListener('pointercancel', drop);
-
-    show(page);
   })();
 
   // Pixelarticons 2.4.2 by Gerrit Halfmann (MIT, https://pixelarticons.com). One icon per

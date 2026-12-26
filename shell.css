@@ -24,8 +24,9 @@
   --text-color:#33197A;
   /* Edges of fields, buttons and slider tracks: 3.7:1 on white. */
   --control-border:#8E73DB;
-  /* The same neutral gray as MinReader's scrollbar. */
-  --scrollbar:rgba(28,26,31,.45);
+  /* The same neutral gray in every Min app. */
+  --scrollbar:rgba(28,26,31,.55);
+  --scrollbar-hover:rgba(28,26,31,.75);
   /* Hairlines and disabled edges. */
   --border-color:#CFC2F2;
   --text-disabled:#9A8CC4;
@@ -72,27 +73,24 @@ html{
   touch-action:manipulation; /* remove the ~300ms double-tap-zoom delay on taps */
   -webkit-tap-highlight-color:transparent;
 }
-/* No native scrollbars anywhere: they have arrows, and they squeeze what they scroll.
-   .scroll-indicator is one thin bar that shows on whatever is scrolling, then fades. Its
-   place and size come from initScrollIndicator in shell.js. */
-*{scrollbar-width:none;}
-*::-webkit-scrollbar{display:none;}
-.scroll-indicator{
-  position:fixed;
-  width:5px;
-  height:5px;
-  border-radius:var(--radius);
-  background:var(--scrollbar);
-  opacity:0;
-  transition:opacity .25s ease;
-  pointer-events:none;
-  z-index:1000;
+/* The browser's own scrollbars, so they can always be clicked and dragged. They're 14px wide
+   to grab, but the transparent border makes the bar itself look 8px wide. */
+@media (hover:hover) and (pointer:fine){
+  *::-webkit-scrollbar{width:14px;height:14px;}
+  *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner{background:transparent;}
+  *::-webkit-scrollbar-thumb{
+    min-width:44px;
+    min-height:44px;
+    border:3px solid transparent;
+    border-radius:7px;
+    background:var(--scrollbar) padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active{background-color:var(--scrollbar-hover);}
+  /* The page's track is always there, so nothing moves sideways between pages. It carries on
+     the header's color and line, since the header stops beside it. */
+  html{overflow-y:scroll;}
+  body::-webkit-scrollbar-track{background:linear-gradient(var(--tint) 62px, var(--text-color) 0 64px, var(--bg) 0);}
 }
-.scroll-indicator.visible{opacity:1;}
-/* A sideways bar can be dragged, since a plain mouse wheel only scrolls up and down. The
-   ::before makes it easier to grab. */
-.scroll-indicator.sideways.visible{pointer-events:auto;cursor:grab;touch-action:none;}
-.scroll-indicator.sideways::before{content:'';position:absolute;inset:-8px 0;}
 html,body{margin:0;padding:0;}
 body{
   background:var(--bg);
@@ -137,7 +135,7 @@ b, strong{font-weight:600;}
 /* ---------- Header ---------- */
 
 /* Filled with the category's color, so the page says what kind of tool this is. Each
-   page's theme-color matches it, which colors the app window's title bar the same. */
+   page's theme-color matches it. */
 header.shell-header{
   background:var(--tint);
   position:sticky;
@@ -580,6 +578,10 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   padding:0;
   list-style:none;
 }
+/* The scrollbar goes in the space beside the list, so the rows stay as wide as everything else. */
+@media (hover:hover) and (pointer:fine){
+  .file-list{margin-right:-14px;scrollbar-gutter:stable;}
+}
 /* An empty list shouldn't add its own margin on top of the action row's. */
 .file-list:empty{margin-top:0;}
 .file-row{
@@ -806,5 +808,5 @@ section.other-tools{max-width:var(--content-width);margin:0 auto;padding:0 32px 
   .field input[type=range]::-webkit-slider-runnable-track,
   .video-controls input[type=range]::-webkit-slider-runnable-track{background:CanvasText;}
   .progress-fill{background:Highlight;}
-  .scroll-indicator{background:CanvasText;}
+  *::-webkit-scrollbar-thumb{background-color:CanvasText;}
 }
