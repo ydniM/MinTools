@@ -352,7 +352,7 @@ fieldset{border:none;margin:0;padding:0;min-width:0;}
 .lock-row{display:flex;align-items:center;gap:8px;font-size:var(--font-size-small);margin-top:6px;min-height:24px;cursor:pointer;}
 .lock-row:has(:disabled){color:var(--text-disabled);cursor:not-allowed;}
 /* Shown by Haven.rememberSettings when a tool's options differ from its defaults. */
-.reset-settings{align-self:flex-start;text-align:left;background:none;border:none;padding:2px 0;margin:0;font-family:inherit;font-size:var(--font-size-small);color:var(--text-color);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
+.reset-settings{align-self:flex-start;text-align:left;background:none;border:none;padding:2px 0;min-height:24px;margin:0;font-family:inherit;font-size:var(--font-size-small);color:var(--text-color);text-decoration:underline;text-underline-offset:3px;cursor:pointer;}
 .reset-settings:hover{text-decoration-thickness:2px;}
 
 /* ---------- Fields ---------- */
@@ -523,7 +523,6 @@ input[type=file]{display:none;}
   flex-direction:column;
   align-items:center;
   justify-content:center;
-  gap:6px;
   cursor:pointer;
   text-align:center;
   padding:20px;
@@ -535,12 +534,11 @@ input[type=file]{display:none;}
 .dropzone .drop-title{font-weight:600;font-size:var(--font-size-title);line-height:1.4;}
 .dropzone .hint{font-size:var(--font-size-small);color:var(--text-soft);}
 /* On tools with a tall toolbar the dropzone is taller than the window, so its centered
-   text sat below the fold. Sticky bottom insets pull it up to the middle of the window
-   while it would be lower, and leave it centered on shorter dropzones. */
-.dropzone .icon, .dropzone .drop-title, .dropzone .hint{position:sticky;}
-.dropzone .hint{bottom:calc(50vh - 70px);}
-.dropzone .drop-title{bottom:calc(50vh - 40px);}
-.dropzone .icon{width:72px;height:72px;margin-bottom:8px;color:var(--accent);bottom:calc(50vh + 12px);}
+   text sat below the fold. A sticky bottom inset pulls it up to the middle of the window
+   while it would be lower, and leaves it centered on shorter dropzones. The parts move as
+   one block, so they can't slide over each other when the text wraps. */
+.drop-content{display:flex;flex-direction:column;align-items:center;gap:6px;position:sticky;bottom:calc(50vh - 70px);}
+.dropzone .icon{width:72px;height:72px;margin-bottom:8px;color:var(--accent);}
 
 #canvasWrap{display:none;max-width:100%;line-height:0;}
 #canvasWrap.active{display:block;flex:1 1 420px;min-width:0;max-width:600px;margin:0 auto;text-align:center;}
@@ -599,7 +597,6 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    squeezes the name down to a single letter. */
 .file-row .name-stack{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35;}
 .file-row .name-stack .name{flex:none;}
-.file-row .name-stack .hint-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;}
 /* Rows with move buttons: in the narrow toolbar the buttons drop below the name, which
    they used to squeeze to three letters. Names wrap, so clips and photos that only
    differ at the end can be told apart. */

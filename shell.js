@@ -341,7 +341,13 @@ window.Haven = (function () {
     if (tool) {
       const title = document.querySelector('.tool-title');
       if (title) title.insertAdjacentHTML('afterbegin', icon(tool.icon));
-      document.querySelectorAll('.dropzone').forEach(d => d.insertAdjacentHTML('afterbegin', icon(tool.icon)));
+      document.querySelectorAll('.dropzone').forEach(d => {
+        const content = document.createElement('div');
+        content.className = 'drop-content';
+        content.innerHTML = icon(tool.icon);
+        content.append(...d.querySelectorAll('.drop-title, .hint'));
+        d.prepend(content);
+      });
     }
 
     // <details> doesn't close itself on an outside click or Escape:

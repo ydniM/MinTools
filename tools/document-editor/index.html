@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=2">
 <link rel="icon" href="../../favicon.ico?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="../../shell.css?v=20">
+<link rel="stylesheet" href="../../shell.css?v=21">
 <style>
   /* minmax(0,1fr), not 1fr: a plain 1fr column can't shrink below its longest word, which
      pushed the grid wider than the toolbar and made it scroll sideways. */
@@ -36,7 +36,9 @@
     background:#fff;border:var(--border-default);border-radius:var(--radius);padding:4px;
   }
 
-  #pages{display:none;width:100%;overflow-x:auto;flex-direction:column;align-items:center;padding:4px 4px 8px;}
+  /* safe: a zoomed page wider than the panel starts at its left edge. Plain center pushes
+     that edge out past where scrolling can reach. */
+  #pages{display:none;width:100%;overflow-x:auto;flex-direction:column;align-items:safe center;padding:4px 4px 8px;}
   /* Page bar: hidden until a PDF is loaded, like everything else in the preview area. */
   .page-nav{display:none;width:100%;align-items:center;justify-content:center;gap:12px;}
   .page-nav.active{display:flex;}
@@ -233,7 +235,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=25"></script>
+<script src="../../shell.js?v=26"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-editor' });
