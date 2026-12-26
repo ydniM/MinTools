@@ -68,23 +68,19 @@
 [data-category="document"]{--tint:#84E6B9;--tint-soft:#DDF8EB;--accent:#0B6B49;}
 
 *{box-sizing:border-box;}
-/* Hides the native scrollbar so the page can't reflow narrower when one appears.
-   .scroll-indicator below replaces the lost scroll cue with an overlay that never
-   occupies layout space. */
 html{
   touch-action:manipulation; /* remove the ~300ms double-tap-zoom delay on taps */
   -webkit-tap-highlight-color:transparent;
-  scrollbar-width:none;
-  /* Inherited, so it colors every list, menu and text box that scrolls. */
-  scrollbar-color:var(--scrollbar) transparent;
 }
-html::-webkit-scrollbar{width:0;height:0;background:transparent;}
-/* Height, top and visibility are driven by initScrollIndicator in shell.js. */
+/* No native scrollbars anywhere: they have arrows, and they squeeze what they scroll.
+   .scroll-indicator is one thin bar that shows on whatever is scrolling, then fades. Its
+   place and size come from initScrollIndicator in shell.js. */
+*{scrollbar-width:none;}
+*::-webkit-scrollbar{display:none;}
 .scroll-indicator{
   position:fixed;
-  top:0;
-  right:3px;
   width:5px;
+  height:5px;
   border-radius:var(--radius);
   background:var(--scrollbar);
   opacity:0;
@@ -93,6 +89,10 @@ html::-webkit-scrollbar{width:0;height:0;background:transparent;}
   z-index:1000;
 }
 .scroll-indicator.visible{opacity:1;}
+/* A sideways bar can be dragged, since a plain mouse wheel only scrolls up and down. The
+   ::before makes it easier to grab. */
+.scroll-indicator.sideways.visible{pointer-events:auto;cursor:grab;touch-action:none;}
+.scroll-indicator.sideways::before{content:'';position:absolute;inset:-8px 0;}
 html,body{margin:0;padding:0;}
 body{
   background:var(--bg);
@@ -228,7 +228,6 @@ header.shell-header::after{
   display:grid;
   grid-template-columns:repeat(4,1fr);
   gap:16px;
-  scrollbar-width:thin;
 }
 .tools-menu-group h3{
   font-size:var(--font-size-base);
@@ -580,7 +579,6 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   margin:8px 0 0;
   padding:0;
   list-style:none;
-  scrollbar-width:thin;
 }
 /* An empty list shouldn't add its own margin on top of the action row's. */
 .file-list:empty{margin-top:0;}
@@ -808,4 +806,5 @@ section.other-tools{max-width:var(--content-width);margin:0 auto;padding:0 32px 
   .field input[type=range]::-webkit-slider-runnable-track,
   .video-controls input[type=range]::-webkit-slider-runnable-track{background:CanvasText;}
   .progress-fill{background:Highlight;}
+  .scroll-indicator{background:CanvasText;}
 }
