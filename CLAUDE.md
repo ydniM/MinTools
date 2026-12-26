@@ -80,7 +80,9 @@ tools/video-to-gif/vendor/        gif.js 0.2.0 (MIT), single consumer
 
 ## Shared helpers (shell.js, `window.Haven`)
 
-`TOOLS`, `CATEGORIES`, `renderHeader`, `renderToolSections`, `wireDropzone`,
+`TOOLS`, `CATEGORIES`, `renderHeader`, `renderToolSections`, `wireDropzone` (also takes Ctrl+V paste of files
+anywhere on the page, except during a video export; a pasted "image.png" is renamed
+"Pasted image <date time>.png"; each page has exactly one wireDropzone),
 `wireFileList` (batch file list: select, remove, confirmed Clear all), `downloadSequentially`
 (400ms apart; repeated output names get " (2)" etc.), `escapeHtml` (use for every file name
 put into an innerHTML template), `flattenOnWhite` (draw onto white before any JPEG
@@ -133,7 +135,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=18`, `shell.js?v=22`.
+  content changes. Currently `shell.css?v=18`, `shell.js?v=23`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy

@@ -53,7 +53,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images here, or press Enter to choose files">
       <div class="drop-title">Drop your images here</div>
-      <div class="hint">Or click to choose files.</div>
+      <div class="hint">Or click to choose files, or paste with Ctrl+V.</div>
       <input type="file" id="imageInput" accept="image/*" multiple>
     </div>
     <div id="canvasWrap"><canvas id="canvas" role="img" aria-label="Image preview"></canvas></div>
@@ -66,7 +66,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=22"></script>
+<script src="../../shell.js?v=23"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-convert' });

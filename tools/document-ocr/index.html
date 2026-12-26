@@ -48,7 +48,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop images or PDFs here, or press Enter to choose files">
       <div class="drop-title">Drop images or PDFs here</div>
-      <div class="hint">Or click to choose files.</div>
+      <div class="hint">Or click to choose files, or paste with Ctrl+V.</div>
       <input type="file" id="fileInput" accept="image/*,application/pdf" multiple>
     </div>
     <div id="ocrPreview" aria-label="Preview of the selected file"></div>
@@ -65,7 +65,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=22"></script>
+<script src="../../shell.js?v=23"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-ocr' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-ocr' });

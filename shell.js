@@ -514,9 +514,11 @@ window.Haven = (function () {
   // from 50 ms early to under one frame. It taps a captured copy of the stream, because
   // createMediaElementSource would take over the element's own sound for good and leave
   // the preview mute after the first export.
+  let recordingCount = 0;
   async function recordCanvasFromVideo(video, canvas, ctx, { drawFrame, startTime = 0, endTime, fps = 30, videoBitsPerSecond, audioBitsPerSecond, gain, sourceFile } = {}) {
     const wasMuted = video.muted;
     video.muted = true;
+    recordingCount++;
     const tracks = [];
     let audioCtx = null;
     let onEnded = null;
@@ -631,6 +633,7 @@ window.Haven = (function () {
       if (ext === 'webm') blob = await fixWebmDuration(blob, performance.now() - startedAt - pausedMs);
       return { blob, mimeType, ext };
     } finally {
+      recordingCount--;
       clearInterval(stallTimer);
       if (visibilityHandler) document.removeEventListener('visibilitychange', visibilityHandler);
       if (onEnded) video.removeEventListener('ended', onEnded);
@@ -843,6 +846,30 @@ window.Haven = (function () {
       if (fileInput.files && fileInput.files.length) deliver(fileInput.files);
       fileInput.value = '';
     });
+    // Ctrl+V anywhere on the page works like a drop: a screenshot, an image copied from a
+    // web page, or files copied in File Explorer. Each page has one main dropzone. Text
+    // pastes are left alone, so typing into a field still works.
+    document.addEventListener('paste', e => {
+      const files = e.clipboardData ? Array.from(e.clipboardData.files || []) : [];
+      if (!files.length) return;
+      e.preventDefault();
+      // Video exports lock their file list (inert) or record through recordCanvasFromVideo;
+      // a paste then would swap the source mid-recording, like clicking another file did.
+      if (recordingCount > 0 || document.querySelector('.file-list[inert]')) {
+        alert('Wait for the export to finish, then paste again.');
+        return;
+      }
+      deliver(files.map(namePastedImage));
+    });
+  }
+
+  // A copied screenshot or web image arrives named just "image.png", which would make every
+  // download "image (compressed).png". It gets the time of the paste instead.
+  function namePastedImage(file) {
+    if (!/^image\.\w+$/i.test(file.name)) return file;
+    const d = new Date(), p = n => String(n).padStart(2, '0');
+    const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}`;
+    return new File([file], `Pasted image ${stamp}.${file.name.split('.').pop()}`, { type: file.type, lastModified: Date.now() });
   }
 
   // Undo and redo for a tool's main canvas. Snapshots include width and height because

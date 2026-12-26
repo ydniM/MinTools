@@ -81,7 +81,7 @@
   <section class="preview-area">
     <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a PDF here, or press Enter to choose a file">
       <div class="drop-title" id="dropTitle">Drop your PDF here</div>
-      <div class="hint" id="dropHint">Or click to choose a file.</div>
+      <div class="hint" id="dropHint">Or click to choose a file, or paste with Ctrl+V.</div>
       <input type="file" id="fileInput" accept="application/pdf">
     </div>
     <p class="hint-text" id="pdfSummary" style="display:none;"></p>
@@ -91,7 +91,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=22"></script>
+<script src="../../shell.js?v=23"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
@@ -156,7 +156,7 @@
     fileInput.accept = isPdfToImg ? 'application/pdf' : 'image/*';
     fileInput.multiple = !isPdfToImg;
     dropTitle.textContent = isPdfToImg ? 'Drop your PDF here' : 'Drop your images here';
-    dropHint.textContent = 'Or click to choose ' + (isPdfToImg ? 'a file' : 'files') + '.';
+    dropHint.textContent = 'Or click to choose ' + (isPdfToImg ? 'a file' : 'files') + ', or paste with Ctrl+V.';
     mergeControls.style.display = isPdfToImg ? 'none' : 'block';
     formatField.style.display = isPdfToImg ? 'flex' : 'none';
     resolutionField.style.display = isPdfToImg ? 'flex' : 'none';
