@@ -867,6 +867,13 @@ window.Haven = (function () {
   // isBusy (optional) says when a new file has to wait, for tools that work on their one
   // file for a while. hasChanges (optional) says when opening another file would throw
   // away work that hasn't been downloaded, so it asks first.
+  // Marks a preview over 2.5 times as tall as it is wide as a .strip (see shell.css). Setting
+  // canvas.width or height changes the attribute, so this sees every new image and crop.
+  document.querySelectorAll('#canvasWrap.wide #canvas').forEach(c => {
+    const update = () => c.classList.toggle('strip', c.height > c.width * 2.5);
+    new MutationObserver(update).observe(c, { attributes: true, attributeFilter: ['width', 'height'] });
+  });
+
   function wireDropzone(dropzone, fileInput, onFiles, { isBusy, hasChanges } = {}) {
     dropzone.addEventListener('click', () => fileInput.click());
     dropzone.addEventListener('keydown', e => {

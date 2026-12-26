@@ -571,7 +571,7 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   display:flex;
   flex-direction:column;
   gap:6px;
-  max-height:280px;
+  max-height:360px;
   overflow-y:auto;
   overscroll-behavior:contain; /* scrolling the list doesn't chain to the page */
   margin:8px 0 0;
@@ -592,18 +592,16 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
   padding:7px 10px;
   font-size:var(--font-size-small);
 }
-.file-row .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1;}
-/* Name on top, detail (size, page count, duration) underneath, so the detail never
-   squeezes the name down to a single letter. */
+/* Names wrap, so files that only differ at the end can be told apart. */
+.file-row .name{overflow-wrap:anywhere;min-width:0;flex:1;}
+/* Name on top, detail (size, page count, duration) underneath. */
 .file-row .name-stack{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35;}
 .file-row .name-stack .name{flex:none;}
 /* Rows with move buttons: in the narrow toolbar the buttons drop below the name, which
-   they used to squeeze to three letters. Names wrap, so clips and photos that only
-   differ at the end can be told apart. */
+   they used to squeeze to three letters. */
 .file-row.reorderable{flex-wrap:wrap;}
 .file-row.reorderable .file-main{flex:1 1 180px;}
 .file-row.reorderable .row-actions{margin-left:auto;}
-.file-row.reorderable .name{white-space:normal;overflow-wrap:anywhere;}
 /* These rows are taller, so the list is too: about five files before it scrolls. */
 .file-list:has(> .reorderable){max-height:460px;}
 .file-row.selectable{cursor:pointer;}
@@ -693,6 +691,10 @@ canvas{max-width:100%;height:auto;display:block;margin:0 auto;border-radius:var(
    tools #sourceVideo never gets .active, so it stays hidden there. */
 #previewCanvas, #previewVideo, #sourceVideo{display:none;max-width:100%;border-radius:var(--radius);}
 #previewCanvas.active, #previewVideo.active, #sourceVideo.active{display:block;}
+/* A vertical phone video or photo at the panel's full width was taller than the window,
+   which put the play button out of sight. shell.js leaves .strip pictures (long
+   screenshots) at full width, since fitted to the window they'd be too thin to read. */
+#previewCanvas, #previewVideo, #sourceVideo, #canvasWrap.wide canvas:not(.strip){max-height:max(300px, calc(100vh - 210px));}
 .time-readout{
   display:flex;
   justify-content:space-between;

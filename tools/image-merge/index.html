@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=2">
 <link rel="icon" href="../../favicon.ico?v=2">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="../../shell.css?v=21">
+<link rel="stylesheet" href="../../shell.css?v=22">
 </head>
 <body>
 
@@ -126,7 +126,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=26"></script>
+<script src="../../shell.js?v=27"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-merge' });
@@ -491,8 +491,8 @@
 
   // ---------- merge rendering ----------
   // Vertical/horizontal: each image is scaled to the narrowest width or
-  // shortest height in the set, preserving aspect ratio, so nothing gets
-  // upscaled and edges line up cleanly. Grid: every cell has to be the same
+  // shortest height in the set, preserving aspect ratio, so edges
+  // line up cleanly and only a much smaller image gets upscaled (smallestUsual). Grid: every cell has to be the same
   // size. "Crop to fill" center-crops each image to fill its cell, like a
   // photo grid. "Show whole" fits each image inside its cell, centered, with
   // the background color around it. "Fill rows" is the exception, see below.
@@ -554,15 +554,24 @@
   // images. boxes hold { img, x, y, w, h } plus an optional source crop.
   const scaledGap = (gap, f) => gap > 0 ? Math.max(1, Math.round(gap * f)) : 0;
 
+  // The smallest size in the set, leaving out images under a third of the typical one. One
+  // icon or old thumbnail among phone photos used to shrink the whole merge to its size. It
+  // gets enlarged instead.
+  function smallestUsual(sizes){
+    const sorted = [...sizes].sort((a, b) => a - b);
+    const typical = sorted[Math.floor((sorted.length - 1) / 2)];
+    return sorted.find(s => s * 3 >= typical);
+  }
+
   function layoutRows(gap){
     const ratios = images.map(i => i.img.naturalWidth / i.img.naturalHeight);
     const rows = splitRows(ratios, gridRows);
     const sums = rows.map(([a, b]) => ratios.slice(a, b).reduce((s, r) => s + r, 0));
     const rowHeight = (r, w, g) => (w - g * (rows[r][1] - rows[r][0] + 1)) / sums[r];
     const heightFor = (w, g) => rows.reduce((s, _, r) => s + rowHeight(r, w, g), 0) + g * (rows.length + 1);
-    // The widest output where no image is drawn bigger than it really is.
-    const full = Math.min(...rows.map(([a, b], r) =>
-      Math.min(...images.slice(a, b).map(i => i.img.naturalHeight)) * sums[r] + gap * (b - a + 1)));
+    // The widest output where no image of a usual size is drawn bigger than it really is.
+    const full = smallestUsual(rows.flatMap(([a, b], r) =>
+      images.slice(a, b).map(i => i.img.naturalHeight * sums[r] + gap * (b - a + 1))));
     const f = scaleFor(full, heightFor(full, gap));
     const g = scaledGap(gap, f);
     const width = Math.max(1, Math.floor(full * f));
@@ -595,15 +604,15 @@
     let cellW, cellH;
     if (gridFit === 'contain'){
       // Cells take the typical (median) shape of the set, so most images fill
-      // their cell, and the cell is no bigger than any image in either
-      // direction, so nothing gets upscaled.
+      // their cell, and the cell is no bigger than any usual image in
+      // either direction.
       const ratios = images.map(i => i.img.naturalHeight / i.img.naturalWidth).sort((a, b) => a - b);
       const ratio = ratios[Math.floor(ratios.length / 2)];
-      cellW = Math.floor(Math.min(...images.map(i => Math.min(i.img.naturalWidth, i.img.naturalHeight / ratio))));
+      cellW = Math.floor(smallestUsual(images.map(i => Math.min(i.img.naturalWidth, i.img.naturalHeight / ratio))));
       cellH = Math.floor(cellW * ratio);
     } else {
-      cellW = Math.min(...images.map(i => i.img.naturalWidth));
-      cellH = Math.min(...images.map(i => i.img.naturalHeight));
+      cellW = smallestUsual(images.map(i => i.img.naturalWidth));
+      cellH = smallestUsual(images.map(i => i.img.naturalHeight));
     }
     const f = scaleFor(cols * cellW + gap * (cols + 1), rows * cellH + gap * (rows + 1));
     const g = scaledGap(gap, f);
@@ -631,7 +640,7 @@
   // every image shares, "along" is the one they're lined up on.
   function layoutStrip(gap){
     const vertical = direction === 'vertical';
-    const across = Math.min(...images.map(i => vertical ? i.img.naturalWidth : i.img.naturalHeight));
+    const across = smallestUsual(images.map(i => vertical ? i.img.naturalWidth : i.img.naturalHeight));
     const ratios = images.map(i => vertical ? i.img.naturalHeight / i.img.naturalWidth : i.img.naturalWidth / i.img.naturalHeight);
     const total = ratios.reduce((s, r) => s + r, 0);
     const gaps = gap * (images.length + 1);
