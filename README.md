@@ -2,16 +2,11 @@
 
 ## Setup
 
-1. Put the folder somewhere, like `Documents\Miscellaneous\Projects\MinTools`.
-2. Double-click `Make Shortcut.bat` to add it to the Start menu. It opens in its own Chrome window.
+1. Open https://ydnim.github.io/MinTools/ in Chrome.
+2. Click the install icon at the right end of the address bar, then **Install**. It's then in the Start menu and opens in its own window.
 
-## Updating
-
-Download the repo as a ZIP (**Code**, **Download ZIP**) and copy the files over the old ones.
-
-If the folder moved, run `Make Shortcut.bat` again.
+It updates itself.
 
 ## Removing
 
-1. Press **Windows key + R**, type `shell:programs`, press Enter, and delete the **MinTools** shortcut.
-2. Delete the folder.
+In the MinTools window, click **⋮**, then **Uninstall MinTools**.

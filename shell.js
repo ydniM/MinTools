@@ -38,9 +38,19 @@ window.Haven = (function () {
     else run();
   })();
 
-  // When the site runs in its own app window (the Chrome --app shortcut), it remembers the
-  // window's size and position, since Chrome doesn't reliably do that for a page opened
-  // from a file. It opens at 1200 x 960, the same as MinKitchen, until it's resized. Ordinary browser tabs are never touched. The window is put back once,
+  // Lets Chrome install the site as an app. Neither part works on a page opened from a file.
+  (function allowInstalling() {
+    if (location.protocol === 'file:') return;
+    const root = document.querySelector('script[src*="shell.js"]').getAttribute('src').replace(/shell\.js.*$/, '');
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = root + 'Manifest.json';
+    document.head.appendChild(link);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register(root + 'Service%20Worker.js').catch(() => {});
+  })();
+
+  // When the site runs in its own app window, it remembers the window's size and position,
+  // since Chrome doesn't always. It opens at 1200 x 960, the same as MinKitchen, until it's resized. Ordinary browser tabs are never touched. The window is put back once,
   // when it first opens, not on every move between tools.
   (function rememberAppWindow() {
     if (!window.matchMedia || !matchMedia('(display-mode: standalone)').matches) return;
@@ -114,40 +124,40 @@ window.Haven = (function () {
   // Sorted by name within each category. A tool's color comes from its category, and its
   // icon is the ICONS entry named after its action.
   const TOOLS = [
-    { id: 'image-adjust',    name: 'Image Adjust', icon: 'adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust', category: 'image' },
-    { id: 'image-compress',  name: 'Image Compress', icon: 'compress',  desc: 'Shrink an image',                      href: 'tools/image-compress', category: 'image' },
-    { id: 'image-convert',   name: 'Image Convert', icon: 'convert',   desc: 'Swap image formats',                   href: 'tools/image-convert', category: 'image' },
-    { id: 'image-merge',     name: 'Image Merge', icon: 'merge',     desc: 'Combine images into one',              href: 'tools/image-merge', category: 'image' },
-    { id: 'image-metadata',  name: 'Image Metadata', icon: 'metadata',  desc: 'View and remove hidden EXIF data',      href: 'tools/image-metadata', category: 'image' },
-    { id: 'image-redact',    name: 'Image Redact', icon: 'redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact', category: 'image' },
-    { id: 'image-transform', name: 'Image Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform', category: 'image' },
-    { id: 'image-watermark', name: 'Image Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark', category: 'image' },
+    { id: 'image-adjust',    name: 'Image Adjust', icon: 'adjust',    desc: 'Brightness, contrast, saturation, and filters', href: 'tools/image-adjust/', category: 'image' },
+    { id: 'image-compress',  name: 'Image Compress', icon: 'compress',  desc: 'Shrink an image',                      href: 'tools/image-compress/', category: 'image' },
+    { id: 'image-convert',   name: 'Image Convert', icon: 'convert',   desc: 'Swap image formats',                   href: 'tools/image-convert/', category: 'image' },
+    { id: 'image-merge',     name: 'Image Merge', icon: 'merge',     desc: 'Combine images into one',              href: 'tools/image-merge/', category: 'image' },
+    { id: 'image-metadata',  name: 'Image Metadata', icon: 'metadata',  desc: 'View and remove hidden EXIF data',      href: 'tools/image-metadata/', category: 'image' },
+    { id: 'image-redact',    name: 'Image Redact', icon: 'redact',    desc: 'Blur, pixelate, or black out an image', href: 'tools/image-redact/', category: 'image' },
+    { id: 'image-transform', name: 'Image Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip',        href: 'tools/image-transform/', category: 'image' },
+    { id: 'image-watermark', name: 'Image Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark',      href: 'tools/image-watermark/', category: 'image' },
 
-    { id: 'audio-convert', name: 'Audio Convert', icon: 'convert', desc: 'Swap audio formats',          href: 'tools/audio-convert', category: 'audio' },
-    { id: 'audio-editor',  name: 'Audio Edit', icon: 'trim',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor', category: 'audio' },
-    { id: 'audio-merge',   name: 'Audio Merge', icon: 'merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge', category: 'audio' },
-    { id: 'audio-speed',   name: 'Audio Speed', icon: 'speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed', category: 'audio' },
+    { id: 'audio-convert', name: 'Audio Convert', icon: 'convert', desc: 'Swap audio formats',          href: 'tools/audio-convert/', category: 'audio' },
+    { id: 'audio-editor',  name: 'Audio Edit', icon: 'trim',    desc: 'Trim, fade, and adjust volume', href: 'tools/audio-editor/', category: 'audio' },
+    { id: 'audio-merge',   name: 'Audio Merge', icon: 'merge',   desc: 'Combine audio clips into one', href: 'tools/audio-merge/', category: 'audio' },
+    { id: 'audio-speed',   name: 'Audio Speed', icon: 'speed',   desc: 'Speed up, slow down, or reverse a clip', href: 'tools/audio-speed/', category: 'audio' },
 
-    { id: 'video-adjust',  name: 'Video Adjust', icon: 'adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust', category: 'video' },
-    { id: 'video-compress', name: 'Video Compress', icon: 'compress', desc: 'Shrink a video', href: 'tools/video-compress', category: 'video' },
-    { id: 'extract-frame', name: 'Video Extract', icon: 'extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame', category: 'video' },
-    { id: 'video-to-gif',  name: 'Video GIF', icon: 'gif',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif', category: 'video' },
-    { id: 'video-merge',   name: 'Video Merge', icon: 'merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge', category: 'video' },
-    { id: 'video-speed',   name: 'Video Speed', icon: 'speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed', category: 'video' },
-    { id: 'video-strip',   name: 'Video Strip', icon: 'strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip', category: 'video' },
-    { id: 'video-subtitles', name: 'Video Subtitles', icon: 'subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles', category: 'video' },
-    { id: 'video-transform', name: 'Video Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform', category: 'video' },
-    { id: 'video-trim',    name: 'Video Trim', icon: 'trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim', category: 'video' },
-    { id: 'video-volume',  name: 'Video Volume', icon: 'volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume', category: 'video' },
-    { id: 'video-watermark', name: 'Video Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark', category: 'video' },
+    { id: 'video-adjust',  name: 'Video Adjust', icon: 'adjust',  desc: 'Brightness, contrast, saturation, and filters', href: 'tools/video-adjust/', category: 'video' },
+    { id: 'video-compress', name: 'Video Compress', icon: 'compress', desc: 'Shrink a video', href: 'tools/video-compress/', category: 'video' },
+    { id: 'extract-frame', name: 'Video Extract', icon: 'extract', desc: 'Grab a still image from a video', href: 'tools/extract-frame/', category: 'video' },
+    { id: 'video-to-gif',  name: 'Video GIF', icon: 'gif',     desc: 'Turn a clip into an animated GIF', href: 'tools/video-to-gif/', category: 'video' },
+    { id: 'video-merge',   name: 'Video Merge', icon: 'merge',   desc: 'Combine video clips into one',   href: 'tools/video-merge/', category: 'video' },
+    { id: 'video-speed',   name: 'Video Speed', icon: 'speed',   desc: 'Speed up or slow down a clip',   href: 'tools/video-speed/', category: 'video' },
+    { id: 'video-strip',   name: 'Video Strip', icon: 'strip',   desc: 'Pull the audio track out of a video', href: 'tools/video-strip/', category: 'video' },
+    { id: 'video-subtitles', name: 'Video Subtitles', icon: 'subtitles', desc: 'Burn text captions into a video', href: 'tools/video-subtitles/', category: 'video' },
+    { id: 'video-transform', name: 'Video Transform', icon: 'transform', desc: 'Crop, resize, rotate, or flip', href: 'tools/video-transform/', category: 'video' },
+    { id: 'video-trim',    name: 'Video Trim', icon: 'trim',    desc: "Cut a clip down to size",       href: 'tools/video-trim/', category: 'video' },
+    { id: 'video-volume',  name: 'Video Volume', icon: 'volume',  desc: 'Turn a video’s volume up or down', href: 'tools/video-volume/', category: 'video' },
+    { id: 'video-watermark', name: 'Video Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/video-watermark/', category: 'video' },
 
-    { id: 'document-compress', name: 'Document Compress', icon: 'compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress', category: 'document' },
-    { id: 'document-convert',  name: 'Document Convert', icon: 'convert',  desc: 'PDF pages to JPEG/PNG, or images to PDF', href: 'tools/document-convert', category: 'document' },
-    { id: 'document-editor',   name: 'Document Edit', icon: 'edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor', category: 'document' },
-    { id: 'document-merge',    name: 'Document Merge', icon: 'merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge', category: 'document' },
-    { id: 'document-ocr',      name: 'Document OCR', icon: 'ocr',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr', category: 'document' },
-    { id: 'document-organize', name: 'Document Organize', icon: 'organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize', category: 'document' },
-    { id: 'document-watermark', name: 'Document Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark', category: 'document' }
+    { id: 'document-compress', name: 'Document Compress', icon: 'compress', desc: 'Shrink a PDF’s file size', href: 'tools/document-compress/', category: 'document' },
+    { id: 'document-convert',  name: 'Document Convert', icon: 'convert',  desc: 'PDF pages to JPEG/PNG, or images to PDF', href: 'tools/document-convert/', category: 'document' },
+    { id: 'document-editor',   name: 'Document Edit', icon: 'edit',     desc: 'Fill out, sign, and mark up a PDF', href: 'tools/document-editor/', category: 'document' },
+    { id: 'document-merge',    name: 'Document Merge', icon: 'merge',    desc: 'Combine PDF files into one',    href: 'tools/document-merge/', category: 'document' },
+    { id: 'document-ocr',      name: 'Document OCR', icon: 'ocr',      desc: 'Extract text from an image or PDF', href: 'tools/document-ocr/', category: 'document' },
+    { id: 'document-organize', name: 'Document Organize', icon: 'organize', desc: 'Reorder, rotate, or split PDF pages', href: 'tools/document-organize/', category: 'document' },
+    { id: 'document-watermark', name: 'Document Watermark', icon: 'watermark', desc: 'Stamp a text or image watermark', href: 'tools/document-watermark/', category: 'document' }
   ];
 
   // Category order and labels. Inside a category's own group a tool goes by its action alone.

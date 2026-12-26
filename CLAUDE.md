@@ -19,24 +19,20 @@ history of every design decision) is in git history if it's ever needed.
 
 ## How it's used
 
-- **A single-user local tool, opened straight off disk** (`file://`, double-clicking
-  `index.html`). No server, no hosting, no build step, no app wrapper. It was previously live
-  at haven.ydnim.com. That hosting, the SEO/ads work, the About/Privacy/Terms/Updates pages,
-  sitemap, robots, .htaccess, og-images and the DreamHost deploy workflow were all removed on
-  purpose. Don't bring any of them back unless asked. Electron was tried and explicitly
-  reversed: don't reintroduce it.
-- **Opened from a Chrome app-window shortcut** (`chrome.exe --app="file:///…/index.html"`,
-  in her Start menu only, with `favicon.ico` as its icon; she doesn't want a desktop copy). Chrome doesn't reliably
-  remember that window's size for a file:// page, so shell.js's `rememberAppWindow` saves
-  and restores it (only when `display-mode: standalone`, so normal tabs are untouched). It starts
-  at 1200 x 960, the same as MinKitchen. Chrome ignores `theme-color` in this kind of window,
-  so the title bar follows the Windows accent color.
-  `Make Shortcut.bat` in the root (re)creates the shortcut: double-click it, no Terminal
-  needed. It's a batch/PowerShell hybrid that locates itself, so it works wherever the
-  folder lives.
-  A pywebview .exe like MinTorrent was considered and skipped: downloads would need custom
-  handling and every change would need a rebuild.
-- **Everything must work under `file://`.** This is the main technical constraint:
+- **Hosted on GitHub Pages** at https://ydnim.github.io/MinTools/, straight from `main` (no build
+  step, no server, `.nojekyll`). Moved there on 2026-12-26 so Mindy could install it in Chrome: only an
+  installed app's title bar uses the page's `theme-color`. The repo is public for that reason. A push to
+  `main` is live about a minute later, so test first.
+- `Manifest.json`, `Service Worker.js` and `allowInstalling` (shell.js) make it installable. The service
+  worker always asks for the newest files and falls back to its own copies when offline.
+- It shares its web origin with MinReader, whose access key is in localStorage. So no outside scripts, and
+  put file names and file contents into the page only through `escapeHtml` or `textContent`.
+- It was previously live at haven.ydnim.com. The SEO/ads work, About/Privacy/Terms/Updates pages, sitemap,
+  robots, .htaccess and og-images were removed on purpose. Don't bring them back unless asked. Electron was
+  tried and reversed, and a pywebview .exe like MinTorrent was considered and skipped.
+- shell.js's `rememberAppWindow` saves and restores the window's size (only when `display-mode: standalone`,
+  so normal tabs are untouched). It starts at 1200 x 960, the same as MinKitchen.
+- **Everything also works under `file://`** (double-clicking `index.html`), which is handy for testing:
   - Use **relative paths only** (`../../vendor/x.js`), never root-absolute (`/vendor/x.js`),
     which resolves to the drive root under `file://`.
   - Browsers **block workers and `fetch()` of local files** from `file://` pages. Classic
@@ -45,14 +41,14 @@ history of every design decision) is in git history if it's ever needed.
     then start the worker from an in-memory `Blob` URL. See Document OCR and Video GIF.
   - `Haven.initLocalFileLinks()` (shell.js) rewrites internal folder links to point at
     `index.html` under `file://`, since folder URLs don't resolve without a server.
-  - **Test under `file://`, not only `python -m http.server`.** Bugs hid for weeks because
+  - **Test both ways,** from a server under `/MinTools/` and from `file://`. Bugs once hid for weeks because
     every test ran on a server, where these restrictions don't apply.
 
 ## Structure
 
 ```
 index.html            homepage: categorized grid of every tool
-Make Shortcut.bat     makes the Chrome app-window shortcut (Start menu only)
+Manifest.json, Service Worker.js, Icon-*.png   installing it in Chrome
 shell.css             shared design tokens + shared component styles
 shell.js              window.Haven: TOOLS list, header, shared helpers
 fonts/                IBM Plex Mono 400 + 600 (self-hosted)
@@ -142,7 +138,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=25`, `shell.js?v=29`.
+  content changes. Currently `shell.css?v=25`, `shell.js?v=30`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -206,7 +202,7 @@ the identical thing, not before.
   `.name-stack`, and give `.name` a `title` with the full file name. Rows with move buttons
   use `.reorderable`, `.file-main` and `.row-actions`, so the buttons drop below the name in
   the narrow toolbar.
-- **Before calling a change done:** load every touched page under `file://` with zero console
+- **Before calling a change done:** load every touched page from a server and under `file://` with zero console
   errors, run each touched tool end to end with a real file (load, main action, download,
   and "Download all" for batch tools), check the output file itself, and screenshot the page
   after loading a file to confirm the preview actually shows it.
