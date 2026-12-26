@@ -224,6 +224,8 @@ the identical thing, not before.
 - **Icons** are Pixelarticons 2.4.2 (MIT), pasted in as SVG with class `icon`. They sit on a
   24-unit grid with 2-unit pixels, so show them at 12, 24, 36, 48 or 72px only. A few (text,
   line, box, layouts, positions) are hand-drawn on the same grid.
+- **App icon** (`favicon.*`): a pixel toolbox on a 16 by 16 grid, one drawer per category color.
+  Bump its own `?v=` on every page when it changes.
 - `.modes` and `.actions` wrap, so short choices share a row and Download stays near.
 - IBM Plex Mono everywhere, weights 400 and 600 only.
 - Form-control edges use `--control-border` (3.7:1 on white). The wordmark cursor blinks five
