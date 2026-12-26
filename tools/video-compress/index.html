@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=18">
+<link rel="stylesheet" href="../../shell.css?v=19">
 </head>
 <body>
 
@@ -267,11 +267,29 @@
 
   function even(n) { return Math.max(2, Math.round(n / 2) * 2); }
 
-  // Output dimensions: never upscale; scale to the chosen target height, width follows aspect.
+  // Target size has no resolution choice, so when the bitrate left for the picture would
+  // turn it blocky, the video is made smaller instead. "Blocky" is under what the Smallest
+  // file level uses, unless the source gets by on little too, like a screen recording: then
+  // it's under half the source's own bitrate. Sizes are the usual ones, by the shorter side.
+  const FIT_SIDES = [1440, 1080, 720, 480, 360, 240];
+  function dimsForBitrate(videoBps, srcSize) {
+    const sw = sourceVideo.videoWidth, sh = sourceVideo.videoHeight;
+    const short = Math.min(sw, sh);
+    const needed = Math.min(sw * sh * FPS * BPP[1], sourceVideoBps(srcSize) / 2);
+    let side = short;
+    for (const s of FIT_SIDES) {
+      if (videoBps >= needed * (side / short) ** 2) break;
+      if (s < side) side = s;
+    }
+    return { w: even(sw * side / short), h: even(sh * side / short), side: side < short ? side : 0 };
+  }
+
+  // Output dimensions in quality mode: never upscale; scale to the chosen target height,
+  // width follows aspect.
   function computeOutputDims() {
     const sw = sourceVideo.videoWidth, sh = sourceVideo.videoHeight;
     const targetH = parseInt(resolutionSelect.value, 10);
-    if (mode === 'target' || !targetH || targetH >= sh) return { w: even(sw), h: even(sh) };
+    if (!targetH || targetH >= sh) return { w: even(sw), h: even(sh) };
     return { w: even(sw * targetH / sh), h: even(targetH) };
   }
 
@@ -335,14 +353,6 @@
     downloadAllBtn.disabled = busy || files.length < 2 || targetBlank() || allTargetTooBig();
   }
 
-  function settingsSummary() {
-    if (mode === 'quality') {
-      const { h } = computeOutputDims();
-      return 'compressed' + (h < sourceVideo.videoHeight ? ' ' + h + 'p' : '');
-    }
-    return 'compressed';
-  }
-
   function refreshReadout() {
     // The level's name updates even with no video yet, so a remembered level reads right.
     qualityOut.textContent = LEVEL_LABEL[qualitySlider.value];
@@ -366,6 +376,10 @@
     }
     const orig = activeSize();
     let msg = 'The result should be at most about ' + Haven.formatBytes(estimatedBytes(orig)) + '.';
+    if (mode === 'target') {
+      const { w, h, side } = dimsForBitrate(computeBitrate(orig).videoBitsPerSecond, orig);
+      if (side) msg += ` To fit, the picture is made smaller: ${w} × ${h}.`;
+    }
     if (mode === 'target' && computeBitrate(orig).videoBitsPerSecond <= MIN_VIDEO_BPS) msg += ' At this size the video may look blocky.';
     if (mode === 'quality' && orig > 0 && estimatedBytes(orig) >= orig) msg += ' That may come out bigger than this file, in which case nothing is saved.';
     estimateOut.textContent = msg;
@@ -394,10 +408,9 @@
   const MAX_TRIES = 3;
   async function exportCurrent(file, originalSize, onRetry) {
     const cmp = originalSize === undefined ? (activeSize() || Infinity) : originalSize;
-    const { w, h } = computeOutputDims();
+    const byTarget = mode === 'target';
     const { videoBitsPerSecond, audioBitsPerSecond } = computeBitrate(cmp);
-    const summary = settingsSummary();
-    const targetBytes = mode === 'target' ? parseFloat(targetSize.value) * 1024 * 1024 : Infinity;
+    const targetBytes = byTarget ? parseFloat(targetSize.value) * 1024 * 1024 : Infinity;
     const audioBytes = audioBitsPerSecond * (sourceVideo.duration || 0) / 8;
     let vbps = videoBitsPerSecond;
     let best = null;
@@ -405,6 +418,8 @@
       // A fresh load for each retry: a second recording from the same element has come
       // out short and silent before (see Video Speed).
       if (attempt > 1) await loadIntoPreview(file);
+      const { w, h, side } = byTarget ? dimsForBitrate(vbps, cmp) : computeOutputDims();
+      const shrunk = byTarget ? side : h < sourceVideo.videoHeight ? h : 0;
       renderCanvas.width = w;
       renderCanvas.height = h;
       const result = await Haven.recordCanvasFromVideo(sourceVideo, renderCanvas, rctx, {
@@ -412,20 +427,20 @@
         videoBitsPerSecond: vbps,
         audioBitsPerSecond
       });
-      if (!best || result.blob.size < best.blob.size) best = result;
+      if (!best || result.blob.size < best.blob.size) best = { ...result, summary: 'compressed' + (shrunk ? ` ${shrunk}p` : '') };
       if (result.blob.size <= targetBytes * 1.05 || attempt === MAX_TRIES || vbps <= MIN_VIDEO_BPS) break;
       const ratio = (targetBytes - audioBytes) / Math.max(1, result.blob.size - audioBytes);
       vbps = Math.max(MIN_VIDEO_BPS, Math.round(vbps * Math.max(0.05, ratio) * 0.95));
       if (onRetry) onRetry(result.blob.size, attempt + 1);
     }
-    return { blob: best.blob, ext: best.ext, summary, tooBig: best.blob.size >= cmp,
+    return { blob: best.blob, ext: best.ext, summary: best.summary, tooBig: best.blob.size >= cmp,
       overTarget: best.blob.size > targetBytes * 1.05 };
   }
   function retryNote(size) {
     return `That came out at ${Haven.formatBytes(size)}, over the ${targetSize.value} MB target, so it's compressing again at a lower setting…`;
   }
   function overTargetNote() {
-    return ` Chrome's video encoder couldn't get it under ${targetSize.value} MB. Compressing by quality at a lower resolution would help.`;
+    return ` Chrome's video encoder couldn't get it under ${targetSize.value} MB. Try a larger target size.`;
   }
 
   exportBtn.addEventListener('click', async () => {

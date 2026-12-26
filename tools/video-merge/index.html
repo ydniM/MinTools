@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="../../favicon-16x16.png?v=1">
 <link rel="icon" href="../../favicon.ico?v=1">
 <link rel="apple-touch-icon" sizes="180x180" href="../../apple-touch-icon.png?v=1">
-<link rel="stylesheet" href="../../shell.css?v=18">
+<link rel="stylesheet" href="../../shell.css?v=19">
 </head>
 <body>
 
@@ -34,8 +34,8 @@
     <fieldset id="formatFieldset">
       <legend>Format</legend>
       <div class="modes" id="formatModes" data-remember="format">
-        <button class="mode-btn active" data-format="webm">WebM</button>
-        <button class="mode-btn" data-format="mp4">MP4</button>
+        <button class="mode-btn active" data-format="mp4">MP4</button>
+        <button class="mode-btn" data-format="webm">WebM</button>
       </div>
       <p class="hint-text" style="margin-top:8px;">If the MP4 comes out broken, it’s saved as WebM instead.</p>
     </fieldset>
@@ -103,7 +103,7 @@
   // Warns before leaving the page with clips loaded (and reordered/added
   // to, potentially) that haven't been merged & downloaded yet.
   Haven.warnBeforeUnload(() => clips.length >= 2 && !downloaded);
-  let outputFormat = 'webm'; // webm | mp4
+  let outputFormat = 'mp4'; // mp4 | webm
   let selectedId = null;
 
   formatButtons.forEach(btn => {
@@ -172,12 +172,12 @@
 
   function renderFileList(){
     fileList.innerHTML = clips.map((item, idx) => `
-      <li class="file-row selectable${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
-        <div style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;flex:1;">
+      <li class="file-row reorderable selectable${item.id === selectedId ? ' active' : ''}" data-id="${item.id}">
+        <div class="file-main" style="display:flex;align-items:center;gap:8px;overflow:hidden;min-width:0;">
           ${item.thumbnail ? `<img class="thumb" src="${item.thumbnail}" alt="">` : ''}
           <span class="name-stack"><span class="name" title="${Haven.escapeHtml(item.name)}">${Haven.escapeHtml(item.name)}</span><span class="hint-text">${item.duration !== undefined ? formatTime(item.duration) : 'loading…'}</span></span>
         </div>
-        <div style="display:flex;gap:4px;flex-shrink:0;">
+        <div class="row-actions" style="display:flex;gap:4px;flex-shrink:0;">
           <button class="thumb-btn" data-act="up" data-id="${item.id}" ${busy || idx === 0 ? 'disabled' : ''} title="Move up" aria-label="Move ${Haven.escapeHtml(item.name)} up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
           <button class="thumb-btn" data-act="down" data-id="${item.id}" ${busy || idx === clips.length - 1 ? 'disabled' : ''} title="Move down" aria-label="Move ${Haven.escapeHtml(item.name)} down"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></button>
           <button class="thumb-btn" data-act="remove" data-id="${item.id}" ${busy ? 'disabled' : ''} title="Remove" aria-label="Remove ${Haven.escapeHtml(item.name)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="12" height="12"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -462,6 +462,9 @@
         v.onloadedmetadata = () => res({ w: v.videoWidth, h: v.videoHeight });
         v.onerror = () => res({ w: 0, h: 0 });
       });
+      // Let go of the file before its URL goes away, or Chrome logs an error for it.
+      v.removeAttribute('src');
+      v.load();
       return dims.w > 0 && dims.h > 0;
     } finally {
       URL.revokeObjectURL(url);

@@ -141,7 +141,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=18`, `shell.js?v=24`.
+  content changes. Currently `shell.css?v=19`, `shell.js?v=24`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -202,7 +202,9 @@ the identical thing, not before.
 - **Batch tools select the first file in list order** once it has loaded, not whichever file
   finished decoding first.
 - **In file lists,** put a row's detail (size, pages, duration) under the name in a
-  `.name-stack`, and give `.name` a `title` with the full file name.
+  `.name-stack`, and give `.name` a `title` with the full file name. Rows with move buttons
+  use `.reorderable`, `.file-main` and `.row-actions`, so the buttons drop below the name in
+  the narrow toolbar.
 - **Before calling a change done:** load every touched page under `file://` with zero console
   errors, run each touched tool end to end with a real file (load, main action, download,
   and "Download all" for batch tools), check the output file itself, and screenshot the page
@@ -261,11 +263,12 @@ the identical thing, not before.
   at 2x on a slow machine (the clip comes out long).
 - Document Compress turns pages into pictures, so text is no longer selectable.
 - Image Metadata reads and strips JPEG only.
-- Video Merge falls back to WebM if an MP4 export comes out without a video track.
+- Video Merge saves MP4 by default, like the other video tools, and falls back to WebM if an MP4 export comes out without a video track.
 - MediaRecorder's bitrate is only a request: on her PC (Windows, hardware H.264) a 19.5 MB
   Video Compress target came out 38.3 MB, while headless software encoding lands close.
   File size mode re-records with the bitrate scaled by the overshoot (over 5%, up to three
-  tries, smallest kept).
+  tries, smallest kept). It also lowers the resolution by itself when the target leaves too
+  few bits for the full size (`dimsForBitrate`), and the file name then says so (`480p`).
 - Document Edit writes text with the standard PDF fonts (Helvetica, Times, Courier), which
   only cover Western European characters; anything else saves as "?" and the status says
   so. Fillable fields work for normal (AcroForm) PDFs, not XFA forms.
