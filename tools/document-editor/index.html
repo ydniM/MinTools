@@ -235,7 +235,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=31"></script>
+<script src="../../shell.js?v=32"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-editor' });
@@ -308,13 +308,14 @@
   const hasChanges = () => dirty;
   Haven.warnBeforeUnload(hasChanges);
 
-  // ---------- history (undo/redo over the added objects) ----------
+  // ---------- history (undo/redo over the added objects and the form fields) ----------
   let history = [], historyIndex = -1;
   function commit(){
     clearTimeout(styleCommitTimer);
     styleCommitTimer = null;
     history = history.slice(0, historyIndex + 1);
-    history.push(JSON.stringify(objects));
+    const values = Object.entries(fields).map(([name, f]) => [name, f.value, f.touched]);
+    history.push(JSON.stringify({ objects, values }));
     if (history.length > 60) history.shift();
     historyIndex = history.length - 1;
     dirty = true;
@@ -323,12 +324,21 @@
   function restore(i){
     const before = new Map(objects.map(o => [o.id, JSON.stringify(o)]));
     historyIndex = i;
-    objects = JSON.parse(history[i]);
+    const step = JSON.parse(history[i]);
+    objects = step.objects;
     // Undo or redo may change something on another page, so show that page.
     const after = new Map(objects.map(o => [o.id, JSON.stringify(o)]));
     let changedPage = null;
     for (const [id, json] of after) if (before.get(id) !== json){ changedPage = JSON.parse(json).page; break; }
     if (changedPage === null) for (const [id, json] of before) if (!after.has(id)){ changedPage = JSON.parse(json).page; break; }
+    step.values.forEach(([name, value, touched]) => {
+      const f = fields[name];
+      const changed = JSON.stringify(f.value) !== JSON.stringify(value);
+      if (changed) setFieldValue(name, value);
+      f.touched = touched;
+      if (!changed) return;
+      if (changedPage === null && !f.pages.includes(currentPage)) changedPage = f.pages[0];
+    });
     selectedId = null; editingId = null;
     renderAllObjects();
     if (changedPage !== null && changedPage !== currentPage) showPage(changedPage);
@@ -849,9 +859,6 @@
     const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
     if (editingId && e.key === 'Escape'){ e.preventDefault(); t.blur(); return; }
     if (typing) return;
-    const ctrl = e.ctrlKey || e.metaKey;
-    if (ctrl && e.key.toLowerCase() === 'z' && !e.shiftKey){ e.preventDefault(); undoBtn.click(); return; }
-    if (ctrl && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))){ e.preventDefault(); redoBtn.click(); return; }
     const obj = selectedObj();
     if (e.key === 'Escape'){ if (obj) select(null); else setTool('select'); return; }
     if (e.key === 'PageDown'){ e.preventDefault(); showPage(currentPage + 1); return; }
@@ -896,6 +903,7 @@
   let draft = null;       // the one being made, { src, w, h }
   let makingNew = false;  // true while replacing a saved one
   let padHasInk = false;
+  let padSteps = [];     // the pad before each stroke, for Ctrl+Z
 
   Object.keys(STORE_KEYS).forEach(kind => {
     try {
@@ -918,6 +926,7 @@
   function resetMaker(){
     sctx.clearRect(0, 0, sigPad.width, sigPad.height);
     padHasInk = false;
+    padSteps = [];
     sigTypeInput.value = '';
     sigImage = null;
     draft = null;
@@ -1030,6 +1039,7 @@
   sigPad.addEventListener('pointerdown', e => {
     padDrawing = true;
     sigPad.setPointerCapture(e.pointerId);
+    padSteps.push(sctx.getImageData(0, 0, sigPad.width, sigPad.height));
     const q = padPoint(e);
     sctx.strokeStyle = TOOL_INFO[sigKind].color;
     sctx.lineWidth = sigKind === 'initials' ? 6 : 4;
@@ -1050,6 +1060,19 @@
   };
   sigPad.addEventListener('pointerup', endPad);
   sigPad.addEventListener('pointercancel', endPad);
+
+  // While a signature is being drawn, Ctrl+Z takes back its last stroke instead of
+  // changing the page. Runs before the shortcuts in shell.js.
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z') return;
+    if (!padSteps.length || !sigPad.checkVisibility() || e.target.closest('input[type=text], textarea')) return;
+    e.preventDefault();
+    if (padDrawing) return;
+    sctx.putImageData(padSteps.pop(), 0, 0);
+    padHasInk = padSteps.length > 0;
+    draft = trimToSignature(sigPad);
+    updateSignatureUi();
+  }, true);
 
   function makeTypedSignature(){
     const text = sigTypeInput.value.trim();
@@ -1134,10 +1157,11 @@
         if (kind === 'list' && !Array.isArray(value)) value = value ? [value] : [];
         if (kind === 'dropdown' && Array.isArray(value)) value = value[0] || '';
         fields[name] = { kind, value: value == null ? (kind === 'text' || kind === 'dropdown' ? '' : value) : value,
-          widgets: [], touched: false, readOnly: !!a.readOnly, autoSize: autoFontSize(a),
+          widgets: [], pages: [], touched: false, readOnly: !!a.readOnly, autoSize: autoFontSize(a),
           options: a.options || [] };
         fieldCount++;
       }
+      if (!fields[name].pages.includes(pageIndex)) fields[name].pages.push(pageIndex);
     });
   }
 
@@ -1167,6 +1191,7 @@
         el.style.fontSize = ((da.fontSize > 0 ? da.fontSize : autoFontSize(a)) * p.scale) + 'px';
         el.style.textAlign = ['left', 'center', 'right'][a.textAlignment] || 'left';
         el.addEventListener('input', () => setFieldValue(a.fieldName, el.value, el));
+        el.addEventListener('change', commit); // on leaving the box, so all the typing is one step
       } else if (f.kind === 'checkbox' || f.kind === 'radio'){
         el = document.createElement('button');
         el.type = 'button';
@@ -1178,7 +1203,9 @@
           const mine = el.dataset.export;
           // A check box unchecks when clicked again. A radio button stays on.
           if (f.kind === 'checkbox') setFieldValue(a.fieldName, f.value === mine ? null : mine);
+          else if (f.value === mine) return;
           else setFieldValue(a.fieldName, mine);
+          commit();
         });
       } else {
         el = document.createElement('select');
@@ -1190,8 +1217,10 @@
         });
         const da = a.defaultAppearanceData || {};
         el.style.fontSize = ((da.fontSize > 0 ? da.fontSize : Math.min(12, h * 0.68)) * p.scale) + 'px';
-        el.addEventListener('change', () => setFieldValue(a.fieldName,
-          f.kind === 'list' ? [...el.selectedOptions].map(o => o.value) : el.value, el));
+        el.addEventListener('change', () => {
+          setFieldValue(a.fieldName, f.kind === 'list' ? [...el.selectedOptions].map(o => o.value) : el.value, el);
+          commit();
+        });
       }
       el.classList.add('pdf-field');
       el.dataset.field = a.fieldName;

@@ -124,6 +124,11 @@ format), `encodeWav`,
 the file list (`inert`) and the settings while it runs, because pausing cut the recording
 short and picking another file swapped the source mid-recording.
 
+**Keyboard shortcuts** (`initShortcuts`, shell.js) work by clicking the page's own buttons, found by id: Ctrl+Z
+(`backBtn`, `undoBtn`), Ctrl+Y or Ctrl+Shift+Z (`forwardBtn`, `redoBtn`), Ctrl+S (`SAVE_BUTTONS`), and Space
+(`playPauseBtn`, `playBtn`). A new tool that uses those ids gets them for free. Text boxes keep the browser's own
+Ctrl+Z, and nothing is undone in the middle of a drag. Image Transform adds Enter and Escape for a crop, and Video Transform Escape.
+
 shell.js also mirrors `.active` into `aria-pressed` (`.mode-btn`, `.position-grid .btn`) and
 `aria-current` (`.file-row`), makes `.file-row.selectable` reachable with Tab and Enter, and
 copies a slider's label `<span>` into `aria-valuetext`. So give every `.field` label a `for`,
@@ -141,7 +146,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=25`, `shell.js?v=31`.
+  content changes. Currently `shell.css?v=25`, `shell.js?v=32`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -289,6 +294,8 @@ the identical thing, not before.
 
 ## Document Edit notes
 
+- Undo and redo cover the form fields too (one step per box filled in). While a signature is being drawn, Ctrl+Z takes back
+  its last stroke.
 - Fills form fields, and adds text, today's date, marks, freehand ink, highlights, lines,
   boxes, white out, and a signature (drawn, typed, or from an image). Everything stays
   movable and resizable until download.

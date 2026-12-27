@@ -159,10 +159,10 @@
 
     <div class="actions">
       <div class="history-row">
-        <button class="btn" id="backBtn" disabled title="Undo" aria-label="Undo">
+        <button class="btn" id="backBtn" disabled title="Undo (Ctrl+Z)" aria-label="Undo">
           <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 20h-6v-2h6v2Zm2-2h-2v-8h2v8Zm-10-4H8v-2H6v-2H4V8h2V6h2V4h2v4h8v2h-8v4Z"/></svg></span>
         </button>
-        <button class="btn" id="forwardBtn" disabled title="Redo" aria-label="Redo">
+        <button class="btn" id="forwardBtn" disabled title="Redo (Ctrl+Y)" aria-label="Redo">
           <span class="shape-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8H6v2h14zM4 10h2v8H4zm2 8h6v2H6zM18 6h-2v6h2zm-2-2h-2v8h2zm0 8h-2v2h2z"/></svg></span>
         </button>
       </div>
@@ -192,7 +192,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=31"></script>
+<script src="../../shell.js?v=32"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });
@@ -597,12 +597,16 @@
       applyCropBtn.disabled = false;
       canvas.focus(); // so arrow keys can nudge the selection right away
     } else {
-      pendingCrop = null;
-      applyCropBtn.disabled = true;
-      clearOverlay();
-      cropWidthInput.value = canvas.width;
-      cropHeightInput.value = canvas.height;
+      dropCrop();
     }
+  }
+
+  function dropCrop(){
+    pendingCrop = null;
+    applyCropBtn.disabled = true;
+    clearOverlay();
+    cropWidthInput.value = canvas.width;
+    cropHeightInput.value = canvas.height;
   }
 
   // Arrow keys nudge a pending crop selection by 5px (or 1px with Shift,
@@ -619,6 +623,13 @@
     pendingCrop.x = Math.max(0, Math.min(pendingCrop.x + d[0] * step, canvas.width - pendingCrop.w));
     pendingCrop.y = Math.max(0, Math.min(pendingCrop.y + d[1] * step, canvas.height - pendingCrop.h));
     drawCropPreview(pendingCrop);
+  });
+
+  // Enter applies the crop and Escape drops it, unless a button or box has the focus.
+  document.addEventListener('keydown', e => {
+    if (!pendingCrop || isDraggingCrop || (e.target !== canvas && e.target !== document.body)) return;
+    if (e.key === 'Enter'){ e.preventDefault(); applyCropBtn.click(); }
+    else if (e.key === 'Escape') dropCrop();
   });
 
   canvas.addEventListener('mousedown', onDown);

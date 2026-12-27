@@ -1723,5 +1723,60 @@ window.Haven = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initA11y);
   else initA11y();
 
+  // Keyboard shortcuts for every tool. Each one clicks the button already on the page, so it
+  // does exactly what the button does, and nothing while the button is disabled or hidden.
+  const SAVE_BUTTONS = '#downloadBtn, #exportBtn, #convertBtn, #createPdfBtn, #downloadAllPagesBtn, #downloadSelectedBtn, #downloadTxtBtn';
+
+  // Text boxes keep the browser's own Ctrl+Z and Space. Sliders, check boxes and color
+  // pickers are inputs too, but hold no text.
+  function isTyping(el) {
+    return el.isContentEditable || el.matches('textarea, input:not([type=range], [type=checkbox], [type=radio], [type=color], [type=file], [type=button])');
+  }
+
+  function initShortcuts() {
+    // Undoing halfway through a drag would leave the rest of the stroke on the wrong image.
+    let dragging = false;
+    ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(type =>
+      document.addEventListener(type, e => { dragging = type !== 'pointercancel' && e.buttons > 0; }, true));
+
+    const ready = selector => Array.from(document.querySelectorAll(selector)).find(b => !b.disabled && b.checkVisibility());
+
+    document.addEventListener('keydown', e => {
+      const target = e.target;
+      if (e.defaultPrevented || e.altKey || !(target instanceof Element)) return;
+      const key = e.key.toLowerCase();
+
+      if (e.ctrlKey || e.metaKey) {
+        const undo = key === 'z' && !e.shiftKey;
+        const redo = (key === 'z' && e.shiftKey) || (key === 'y' && !e.shiftKey);
+        if (undo || redo) {
+          const selector = undo ? '#backBtn, #undoBtn' : '#forwardBtn, #redoBtn';
+          if (isTyping(target) || !document.querySelector(selector)) return;
+          e.preventDefault();
+          const btn = !dragging && ready(selector);
+          if (btn) btn.click();
+        } else if (key === 's' && !e.shiftKey && document.querySelector(SAVE_BUTTONS)) {
+          e.preventDefault();
+          if (e.repeat || dragging) return;
+          // Leaving a text box is what applies its value, as clicking the button would.
+          if (isTyping(target)) target.blur();
+          const btn = ready(SAVE_BUTTONS);
+          if (btn) btn.click();
+        }
+        return;
+      }
+
+      // Space keeps its usual job on buttons, lists and links.
+      if (key === ' ' && !e.shiftKey && !isTyping(target)
+        && !target.closest('button, a, select, summary, [role=button], .file-row, input:not([type=range])')) {
+        const btn = ready('#playPauseBtn, #playBtn');
+        if (!btn) return;
+        e.preventDefault();
+        if (!e.repeat) btn.click();
+      }
+    });
+  }
+  initShortcuts();
+
   return { TOOLS, escapeHtml, flattenOnWhite, drawWaveform, formatBytes, formatClipTime, formatDuration, baseName, downloadSequentially, renderHeader, renderToolSections, wireDropzone, confirmDiscard, wireFileList, strokeHalo, createCanvasHistory, encodeWav, encodeMp3, rememberSettings, MP4_TYPES, defaultRecorderBitrates, recordCanvasFromVideo, wireVideoControls, warnBeforeUnload, fixWebmDuration, finiteDuration, seekTo, waitForOpaqueFrame, keepImageFormat, canvasToBlob, saveCanvasKeepingFormat, copyJpegExif, decodeAudio, isLosslessAudio, readId3Tag, sourceKbps, nearestBitrate, openPdf, pdfLockedMessage, copyPagesWithForm };
 })();
