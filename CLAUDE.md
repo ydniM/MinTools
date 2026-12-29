@@ -155,7 +155,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=26`, `shell.js?v=33`.
+  content changes. Currently `shell.css?v=27`, `shell.js?v=33`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy
@@ -250,7 +250,7 @@ the identical thing, not before.
 - Scrollbars are the browser's own, styled with `::-webkit-scrollbar` in shell.css: 8px wide to look at and 14px to grab, like in
   every Min app, in the page's own category color. Mindy needs
   to click and drag them, so never hide them or draw them with a script. The page's track is
-  always there and continues the header, so change its 62px if the header's height changes.
+  always there and continues the header, wave and all, so change its 56px and 66.5px if the header's height changes.
 - All native chrome is restyled (range sliders, checkboxes, number steppers). Every
   custom control needs hover, focus, and `:disabled` states, plus `forced-colors` handling
   where colors carry meaning.

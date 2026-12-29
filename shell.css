@@ -85,9 +85,13 @@ html{
   }
   *::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active{background-color:color-mix(in oklab, var(--tint) 35%, var(--accent));}
   /* The page's track is always there, so nothing moves sideways between pages. It carries on
-     the header's color and line, since the header stops beside it. */
+     the header's color and wave, since the header stops beside it. */
   html{overflow-y:scroll;}
-  body::-webkit-scrollbar-track{background:linear-gradient(var(--tint) 62px, var(--text-color) 0 64px, var(--bg) 0);}
+  body::-webkit-scrollbar-track{
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,14 L0,14 Z' fill='%23F6F1FF'/%3E%3Cpath d='M-14,7 Q-7,14 0,7 T14,7 T28,7 T42,7' stroke='%2333197A' stroke-width='2' fill='none'/%3E%3C/svg%3E") 0 56px / 28px 14px no-repeat,
+      linear-gradient(var(--tint) 66.5px, var(--bg) 0);
+  }
 }
 html,body{margin:0;padding:0;}
 body{
@@ -136,6 +140,7 @@ b, strong{font-weight:600;}
    page's theme-color matches it. */
 header.shell-header{
   background:var(--tint);
+  box-shadow:1px 2px var(--tint); /* covers pale lines beside the scrollbar and above the wave at some zoom levels */
   position:sticky;
   top:0;
   z-index:10;
@@ -146,7 +151,7 @@ header.shell-header{
   gap:12px;
 }
 /* Wavy edge: the masked half carries the header's color down to the wave, and the wave
-   itself is stroked on top. */
+   itself is stroked on top. It's lined up from the right, where the scrollbar's track carries it on. */
 header.shell-header::before, header.shell-header::after{
   content:'';
   position:absolute;
@@ -158,11 +163,11 @@ header.shell-header::before, header.shell-header::after{
 }
 header.shell-header::before{
   background:var(--tint);
-  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
-  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z'/%3E%3C/svg%3E") right top / 28px 14px repeat-x;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M0,7 Q7,0 14,7 T28,7 L28,0 L0,0 Z'/%3E%3C/svg%3E") right top / 28px 14px repeat-x;
 }
 header.shell-header::after{
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M-14,7 Q-7,14 0,7 T14,7 T28,7 T42,7' stroke='%2333197A' stroke-width='2' fill='none'/%3E%3C/svg%3E") top / 28px 14px repeat-x;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='14' viewBox='0 0 28 14'%3E%3Cpath d='M-14,7 Q-7,14 0,7 T14,7 T28,7 T42,7' stroke='%2333197A' stroke-width='2' fill='none'/%3E%3C/svg%3E") right top / 28px 14px repeat-x;
 }
 .wordmark a{
   display:block;

@@ -247,4 +247,33 @@ module.exports = ({ test, Tool, browser, base, serve, ROOT, equal, assert, near,
     await t.page.keyboard.press('Control+z'); equal(await ink(), 0, 'ink after both');
     assert(await t.disabled('#sigSaveBtn'), 'an empty signature can be saved');
   });
+
+  test('the header wave carries on above the scrollbar', async () => {
+    // Playwright hides scrollbars unless it's told not to.
+    const own = await browser.browserType().launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    try {
+      for (const width of [1200, 1187, 1009, 1366, 700]) {
+        const page = await own.newPage({ viewport: { width, height: 1900 } });
+        await page.goto(base + 'index.html');
+        equal(await page.evaluate(() => innerWidth - document.documentElement.clientWidth), 14, 'scrollbar width');
+        const shot = await page.screenshot({ clip: { x: width - 56, y: 56, width: 56, height: 14 } });
+        // Where the dark line is in each column, from the header into the scrollbar's track.
+        const line = await page.evaluate(async src => {
+          const img = new Image(); img.src = src; await img.decode();
+          const c = document.createElement('canvas'); c.width = 56; c.height = 14;
+          const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+          const d = g.getImageData(0, 0, 56, 14).data;
+          return Array.from({ length: 56 }, (_, x) => {
+            let sum = 0, at = 0;
+            for (let y = 0; y < 14; y++) { const dark = Math.max(0, 150 - d[(y * 56 + x) * 4]); sum += dark; at += dark * y; }
+            return at / sum;
+          });
+        }, 'data:image/png;base64,' + shot.toString('base64'));
+        // The wave repeats every 28px, so each column matches the one 28px before it.
+        const off = Math.max(...line.slice(28).map((y, x) => Math.abs(y - line[x])));
+        assert(off < 0.5, `the wave breaks at ${width}px wide (${off.toFixed(1)}px off)`);
+        await page.close();
+      }
+    } finally { await own.close(); }
+  });
 };
