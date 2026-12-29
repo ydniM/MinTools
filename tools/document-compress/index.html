@@ -61,7 +61,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-compress' });
@@ -177,18 +177,28 @@
     noun: 'file'
   });
 
-  function showEmptyState(){
-    dropzone.style.display = 'flex';
+  function closeFile(){
     resultPanel.classList.remove('active');
-    qualityFieldset.disabled = true;
     downloadBtn.disabled = true;
     exportStatus.textContent = '';
+  }
+
+  function showEmptyState(){
+    closeFile();
+    dropzone.style.display = 'flex';
+    qualityFieldset.disabled = true;
     renderFileList();
   }
 
   function selectFile(idx){
     const item = files[idx];
-    if (!item || item.pageCount == null) return;
+    if (!item) return;
+    if (item.pageCount == null){
+      // The open file was removed and this one is still loading, so nothing is open for now.
+      if (activeIndex === -1) closeFile();
+      renderFileList();
+      return;
+    }
     activeIndex = idx;
     dropzone.style.display = 'none';
     resultPanel.classList.add('active');

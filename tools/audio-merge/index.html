@@ -76,7 +76,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-merge' });
@@ -101,6 +101,7 @@
 
   let clips = []; // { id, file, name, type, size, url, buffer }
   let downloaded = false;
+  let busy = false;
 
   // Warns before leaving the page with clips loaded (and reordered/added
   // to, potentially) that haven't been merged & downloaded yet.
@@ -179,9 +180,11 @@
 
   function updateSummary(){
     clipCount.textContent = '(' + clips.length + ')';
-    clearAllBtn.disabled = clips.length === 0;
+    clearAllBtn.disabled = busy || clips.length === 0;
+    addMoreBtn.disabled = busy;
+    fileList.inert = busy;
     // Merging needs 2+ clips: a single clip has nothing to merge with.
-    downloadBtn.disabled = clips.length < 2 || clips.some(c => !c.buffer);
+    downloadBtn.disabled = busy || clips.length < 2 || clips.some(c => !c.buffer);
     if (clips.length){
       totalDuration.style.display = 'block';
       const total = clips.reduce((s, c) => s + (c.buffer ? c.buffer.duration : 0), 0);
@@ -283,8 +286,10 @@
 
   // ---------- merge + export ----------
   downloadBtn.addEventListener('click', async () => {
-    if (clips.length < 2 || clips.some(c => !c.buffer)) return;
-    downloadBtn.disabled = true;
+    if (busy || clips.length < 2 || clips.some(c => !c.buffer)) return;
+    busy = true;
+    updateSummary();
+    const ext = format;
     try {
       const numChannels = Math.max(...clips.map(c => c.buffer.numberOfChannels));
       const sampleRate = Math.max(...clips.map(c => c.buffer.sampleRate));
@@ -303,10 +308,9 @@
       mergeStatus.style.display = 'block';
       mergeStatus.textContent = 'Merging…';
       const rendered = await offlineCtx.startRendering();
-      const blob = format === 'mp3'
+      const blob = ext === 'mp3'
         ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { mergeStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; })
         : Haven.encodeWav(rendered);
-      const ext = format === 'mp3' ? 'mp3' : 'wav';
       await Haven.downloadSequentially([{ name: 'merged.' + ext, blob }]);
       downloaded = true;
       mergeStatus.style.display = 'none';
@@ -315,6 +319,7 @@
       mergeStatus.style.display = 'block';
       mergeStatus.textContent = "Couldn't merge these clips. Please try again.";
     } finally {
+      busy = false;
       updateSummary();
     }
   });

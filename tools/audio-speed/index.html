@@ -88,7 +88,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-speed' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-speed' });
@@ -374,11 +374,12 @@
   async function renderCurrent(onProgress){
     const buffer = currentBuffer();
     const keepPitch = keepPitchCheckbox.checked;
-    if (previewCache && previewCache.buffer === buffer && previewCache.speed === speed && previewCache.keepPitch === keepPitch){
+    const atSpeed = speed;
+    if (previewCache && previewCache.buffer === buffer && previewCache.speed === atSpeed && previewCache.keepPitch === keepPitch){
       return previewCache.rendered;
     }
-    const rendered = await renderSpeed(buffer, speed, keepPitch, onProgress);
-    previewCache = { buffer, speed, keepPitch, rendered };
+    const rendered = await renderSpeed(buffer, atSpeed, keepPitch, onProgress);
+    previewCache = { buffer, speed: atSpeed, keepPitch, rendered };
     return rendered;
   }
 
@@ -420,6 +421,14 @@
     source.onended = () => { if (previewSource === source) stopPreview(); };
   });
 
+  // The format, quality and file name for the settings as they are now. Read once when a
+  // save starts, since the settings can change while it runs.
+  function exportSettings(){
+    const ext = document.querySelector('#formatModes .mode-btn.active').dataset.format;
+    const done = [speed !== 1 ? speed + 'x' : '', reverseCheckbox.checked ? 'reversed' : ''].filter(Boolean).join(' ');
+    return { ext, bitrate: parseInt(bitrateSelect.value, 10), ending: ' (' + (done || 'edited') + ').' + ext };
+  }
+
   // ---------- single-file export ----------
   downloadBtn.addEventListener('click', async () => {
     if (activeIndex === -1 || !audioBuffer) return;
@@ -428,20 +437,18 @@
     downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
     const { file } = files[activeIndex];
+    const name = originalName;
+    const { ext, bitrate, ending } = exportSettings();
     try {
       const rendered = await renderCurrent(p => showProgress('Changing speed…', p));
-
-      const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
-      if (format === 'mp3'){
+      if (ext === 'mp3'){
         batchStatus.style.display = 'block';
         batchStatus.textContent = 'Saving as MP3…';
       }
-      const blob = format === 'mp3'
-        ? await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; }, await Haven.readId3Tag(file))
+      const blob = ext === 'mp3'
+        ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `Saving as MP3… ${Math.round(p * 100)}%`; }, await Haven.readId3Tag(file))
         : Haven.encodeWav(rendered);
-      const ext = format === 'mp3' ? 'mp3' : 'wav';
-      const suffix = (speed !== 1 ? speed + 'x' : '') + (reverseCheckbox.checked ? (speed !== 1 ? ' reversed' : 'reversed') : '');
-      await Haven.downloadSequentially([{ name: originalName + ' (' + (suffix || 'edited') + ').' + ext, blob }]);
+      await Haven.downloadSequentially([{ name: name + ending, blob }]);
       downloaded = true;
     } catch (err){
       console.error(err);
@@ -466,13 +473,10 @@
     downloadAllBtn.disabled = true;
     downloadBtn.disabled = true;
     batchStatus.style.display = 'block';
-    const format = document.querySelector('#formatModes .mode-btn.active').dataset.format;
-    const bitrate = parseInt(bitrateSelect.value, 10);
-    const ext = format === 'mp3' ? 'mp3' : 'wav';
+    const { ext, bitrate, ending } = exportSettings();
     const reverse = reverseCheckbox.checked;
     const keepPitch = keepPitchCheckbox.checked;
     const curSpeed = speed;
-    const suffix = (curSpeed !== 1 ? curSpeed + 'x' : '') + (reverse ? (curSpeed !== 1 ? ' reversed' : 'reversed') : '');
     const results = [];
     const failed = [];
     try {
@@ -484,10 +488,10 @@
           const decoded = item.audioBuffer || await Haven.decodeAudio(item.file);
           const srcBuffer = reverse ? buildReversed(decoded) : decoded;
           const rendered = await renderSpeed(srcBuffer, curSpeed, keepPitch, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; });
-          const blob = format === 'mp3'
+          const blob = ext === 'mp3'
             ? await Haven.encodeMp3(rendered, bitrate, p => { batchStatus.textContent = `${label} ${Math.round(p * 100)}%`; }, await Haven.readId3Tag(item.file))
             : Haven.encodeWav(rendered);
-          results.push({ name: Haven.baseName(item.name) + ' (' + (suffix || 'edited') + ').' + ext, blob });
+          results.push({ name: Haven.baseName(item.name) + ending, blob });
         } catch (err){
           console.error(err);
           failed.push(item.name);
@@ -583,7 +587,13 @@
 
   function selectFile(idx){
     const item = files[idx];
-    if (!item || !item.audioBuffer) return;
+    if (!item) return;
+    if (!item.audioBuffer){
+      // The open file was removed and this one is still loading, so nothing is open for now.
+      if (activeIndex === -1) closeFile();
+      renderFileList();
+      return;
+    }
     stopPreview();
     activeIndex = idx;
     originalName = Haven.baseName(item.name);
@@ -603,26 +613,30 @@
     renderFileList();
   }
 
+  function closeFile(){
+    stopPreview();
+    activeIndex = -1;
+    audioBuffer = null;
+    reversedBuffer = null;
+    previewCache = null;
+    fileInfo.style.display = 'none';
+    playBtn.disabled = true;
+    downloadBtn.disabled = true;
+    durationOut.textContent = '';
+  }
+
   // Full reset: empties the file list. Speed, reverse and keep pitch stay as
   // they are, since they're remembered settings. Shared by "Clear all" and
   // by removing the last remaining file, so both paths land on the same
   // empty state.
   function showEmptyState(){
-    stopPreview();
+    closeFile();
     files = [];
-    activeIndex = -1;
-    audioBuffer = null;
-    reversedBuffer = null;
-    previewCache = null;
     dropzone.style.display = 'flex';
-    fileInfo.style.display = 'none';
     speedFieldset.disabled = true;
     formatFieldset.disabled = true;
-    playBtn.disabled = true;
-    downloadBtn.disabled = true;
     downloadAllBtn.disabled = true;
     batchStatus.style.display = 'none';
-    durationOut.textContent = '';
     formatManual = false;
     fileInput.value = '';
     renderFileList();

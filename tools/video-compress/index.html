@@ -90,7 +90,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-compress' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-compress' });
@@ -339,13 +339,15 @@
 
   // In target mode a target at or above the file's own size has nothing to compress.
   function targetTooBig() {
-    const orig = activeSize();
-    return mode === 'target' && orig > 0 && parseFloat(targetSize.value) * 1024 * 1024 >= orig;
+    return underTarget(activeSize());
+  }
+
+  function underTarget(size) {
+    return mode === 'target' && size > 0 && parseFloat(targetSize.value) * 1024 * 1024 >= size;
   }
 
   function allTargetTooBig() {
-    const target = parseFloat(targetSize.value) * 1024 * 1024;
-    return mode === 'target' && files.length > 0 && files.every(f => f.size > 0 && target >= f.size);
+    return files.length > 0 && files.every(f => underTarget(f.size));
   }
 
   function updateExportBtn() {
@@ -472,11 +474,13 @@
     const startIndex = activeIndex;
     const results = [];
     let skipped = 0;
+    let alreadyUnder = 0;
     let overTargetCount = 0;
     const failed = [];
     try {
       for (let i = 0; i < files.length; i++) {
         const item = files[i];
+        if (underTarget(item.size)) { alreadyUnder++; continue; }
         exportStatus.textContent = `File ${i + 1} of ${files.length}: loading…`;
         try {
           await loadIntoPreview(item.file);
@@ -500,8 +504,10 @@
         exportStatus.textContent = (skipped ? 'Nothing to download: every file was already smaller than the compressed result.' : "Couldn't compress any of those videos.")
           + (skipped ? failedNote : '');
       } else {
-        const skippedNote = skipped === 1 ? " 1 was skipped because compressing didn't make it smaller."
-          : skipped ? ` ${skipped} were skipped because compressing didn't make them smaller.` : '';
+        const skippedNote = (skipped === 1 ? " 1 was skipped because compressing didn't make it smaller."
+          : skipped ? ` ${skipped} were skipped because compressing didn't make them smaller.` : '')
+          + (alreadyUnder === 1 ? ` 1 was skipped because it's already under ${targetSize.value} MB.`
+            : alreadyUnder ? ` ${alreadyUnder} were skipped because they're already under ${targetSize.value} MB.` : '');
         exportStatus.textContent = `Downloading ${results.length} file${results.length === 1 ? '' : 's'}…` + skippedNote + failedNote;
         await Haven.downloadSequentially(results);
         const overNote = overTargetCount === 1 ? ` 1 came out over ${targetSize.value} MB because Chrome's video encoder wouldn't go lower.`

@@ -192,7 +192,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-transform' });
@@ -672,12 +672,12 @@
   widthInput.addEventListener('input', () => {
     if (!lockAspect.checked) return;
     const w = parseInt(widthInput.value, 10);
-    if (w > 0) heightInput.value = Math.round(w / aspectRatio);
+    if (w > 0) heightInput.value = Math.max(1, Math.round(w / aspectRatio));
   });
   heightInput.addEventListener('input', () => {
     if (!lockAspect.checked) return;
     const h = parseInt(heightInput.value, 10);
-    if (h > 0) widthInput.value = Math.round(h * aspectRatio);
+    if (h > 0) widthInput.value = Math.max(1, Math.round(h * aspectRatio));
   });
 
   applyResizeBtn.addEventListener('click', () => {

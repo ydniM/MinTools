@@ -165,7 +165,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-transform' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-transform' });
@@ -359,6 +359,7 @@
       btn.dataset.portrait = 'false';
       if (btn.dataset.labelLandscape) btn.textContent = btn.dataset.labelLandscape;
       cropRatio = btn.dataset.ratio === 'free' ? null : parseFloat(btn.dataset.ratio);
+      refitCrop();
     });
   });
 
@@ -370,8 +371,25 @@
       presetBtn.dataset.portrait = goingPortrait ? 'true' : 'false';
       presetBtn.textContent = goingPortrait ? presetBtn.dataset.labelPortrait : presetBtn.dataset.labelLandscape;
       cropRatio = goingPortrait ? parseFloat(presetBtn.dataset.ratioPortrait) : parseFloat(presetBtn.dataset.ratio);
+      refitCrop();
     });
   });
+
+  // Reshapes the crop to a newly picked ratio around the same center, with about the same
+  // area. The same recipe as Image Transform.
+  function refitCrop(){
+    if (!crop || !cropRatio) return;
+    const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
+    let w = Math.sqrt(crop.w * crop.h * cropRatio);
+    let h = w / cropRatio;
+    if (w > overlay.width){ w = overlay.width; h = w / cropRatio; }
+    if (h > overlay.height){ h = overlay.height; w = h * cropRatio; }
+    const x = Math.max(0, Math.min(cx - w / 2, overlay.width - w));
+    const y = Math.max(0, Math.min(cy - h / 2, overlay.height - h));
+    crop = { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
+    drawCropOverlay();
+    syncCropSizeInputs(crop);
+  }
 
   // Mirrors the current crop box's size into the width/height fields, so
   // they always reflect whatever's actually drawn on the canvas: whether
@@ -565,6 +583,8 @@
       };
       previewCanvas.focus(); // so arrow keys can nudge the selection right away
     }
+    // A click or a tiny slip leaves the crop as it was, so the boxes show that again.
+    if (crop) syncCropSizeInputs(crop); else resetCropSizeFieldsToFull();
     drawCropOverlay();
   }
 
@@ -584,7 +604,6 @@
   const NUDGE_STEP = 5, NUDGE_STEP_FINE = 1;
   previewCanvas.addEventListener('keydown', e => {
     if (!crop || exporting) return;
-    if (e.key === 'Escape'){ clearCropBtn.click(); return; }
     const deltas = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     const d = deltas[e.key];
     if (!d) return;
@@ -593,6 +612,12 @@
     crop.x = Math.max(0, Math.min(crop.x + d[0] * step, overlay.width - crop.w));
     crop.y = Math.max(0, Math.min(crop.y + d[1] * step, overlay.height - crop.h));
     drawCropOverlay();
+  });
+
+  // Escape drops the crop, unless a box has the focus.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !crop || exporting || e.target.closest('input, select, textarea, .tools-menu')) return;
+    clearCropBtn.click();
   });
 
   clearCropBtn.addEventListener('click', () => {
@@ -637,14 +662,14 @@
   resizeWidthInput.addEventListener('input', () => {
     if (lockAspect.checked){
       const w = parseInt(resizeWidthInput.value, 10);
-      if (w > 0) resizeHeightInput.value = Math.round(w / aspectRatio);
+      if (w > 0) resizeHeightInput.value = Math.max(1, Math.round(w / aspectRatio));
     }
     resizeChanged();
   });
   resizeHeightInput.addEventListener('input', () => {
     if (lockAspect.checked){
       const h = parseInt(resizeHeightInput.value, 10);
-      if (h > 0) resizeWidthInput.value = Math.round(h * aspectRatio);
+      if (h > 0) resizeWidthInput.value = Math.max(1, Math.round(h * aspectRatio));
     }
     resizeChanged();
   });

@@ -336,7 +336,7 @@ window.Haven = (function () {
     }).join('');
 
     el.innerHTML = `
-      <div class="wordmark">
+      <div class="wordmark"${root === './' ? ' role="heading" aria-level="1"' : ''}>
         <a href="${root}"><span class="site-name"><span class="site-name-prompt">&gt;</span> MinTools<span class="site-name-cursor">_</span></span></a>
       </div>
       <details class="tools-menu" id="toolsMenu">
@@ -381,6 +381,7 @@ window.Haven = (function () {
   // tool's own category comes first and the tool is marked as the current one.
   function renderToolSections(el, { root, activeId }) {
     const active = TOOLS.find(t => t.id === activeId);
+    if (active) el.setAttribute('aria-label', 'All tools');
     const isOwn = cat => !!active && cat.id === active.category;
     const ordered = [...CATEGORIES.filter(isOwn), ...CATEGORIES.filter(c => !isOwn(c))];
 
@@ -868,6 +869,8 @@ window.Haven = (function () {
     function setEnabled(on) {
       if (playPauseBtn) playPauseBtn.disabled = !on;
       if (scrubber) scrubber.disabled = !on;
+      if (muteBtn) muteBtn.disabled = !on;
+      if (volumeSlider) volumeSlider.disabled = !on;
     }
 
     return { updateTimeLabel, updateScrubber, setEnabled };
@@ -1099,6 +1102,8 @@ window.Haven = (function () {
           setActiveIndex(-1);
           onEmpty();
         } else if (idx === activeIndex || activeIndex === -1) {
+          // Nothing is open until selectFile says so: the next file may still be loading.
+          setActiveIndex(-1);
           selectFile(Math.min(idx, remaining.length - 1));
         } else if (idx < activeIndex) {
           setActiveIndex(activeIndex - 1);

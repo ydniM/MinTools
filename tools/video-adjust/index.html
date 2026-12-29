@@ -79,7 +79,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-adjust' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-adjust' });
@@ -122,9 +122,8 @@
   let busy = false;
   Haven.warnBeforeUnload(() => files.length > 0 && !downloaded);
 
-  // grayscale/sepia/invert stay selected until Reset or a new video loads
-  // (unlike Image Adjust's one-shot filters): this tool has no undo
-  // history, everything just describes the current live/exported state.
+  // The picked filter stays on until Reset. This tool has no undo history: the settings
+  // describe what the preview shows and what gets saved.
   const CSS_FILTERS = { none: '', grayscale: ' grayscale(1)', sepia: ' sepia(1)', invert: ' invert(1)' };
   let filterMode = 'none';
 
@@ -150,9 +149,10 @@
   }
 
   function updateSliderOutputs(){
-    brightnessOut.textContent = brightnessSlider.value + '%';
-    contrastOut.textContent = contrastSlider.value + '%';
-    saturationOut.textContent = saturationSlider.value + '%';
+    const signed = s => (s.value > 0 ? '+' : '') + s.value + '%';
+    brightnessOut.textContent = signed(brightnessSlider);
+    contrastOut.textContent = signed(contrastSlider);
+    saturationOut.textContent = signed(saturationSlider);
   }
 
   [brightnessSlider, contrastSlider, saturationSlider].forEach(s => {

@@ -235,7 +235,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-editor' });
@@ -858,7 +858,7 @@
     const t = e.target;
     const typing = t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName);
     if (editingId && e.key === 'Escape'){ e.preventDefault(); t.blur(); return; }
-    if (typing) return;
+    if (typing || e.altKey || e.ctrlKey || e.metaKey) return;
     const obj = selectedObj();
     if (e.key === 'Escape'){ if (obj) select(null); else setTool('select'); return; }
     if (e.key === 'PageDown'){ e.preventDefault(); showPage(currentPage + 1); return; }

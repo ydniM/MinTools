@@ -67,7 +67,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'video-merge' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'video-merge' });
@@ -145,6 +145,12 @@
     videoControls.classList.remove('active');
   }
 
+  function showEmptyState(){
+    clearPreview();
+    previewCanvas.classList.remove('active');
+    dropzone.style.display = 'flex';
+  }
+
   function ensureAudioCtx(){
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     return audioCtx;
@@ -203,7 +209,7 @@
       clips.splice(idx, 1);
       if (id === selectedId){
         if (clips.length) selectClip(clips[0].id);
-        else clearPreview();
+        else showEmptyState();
       }
     } else if (btn.dataset.act === 'up' && idx > 0){
       [clips[idx - 1], clips[idx]] = [clips[idx], clips[idx - 1]];
@@ -272,10 +278,9 @@
         URL.revokeObjectURL(item.url);
         if (item.id === selectedId){
           if (clips.length) selectClip(clips[0].id);
-          else clearPreview();
+          else showEmptyState();
         }
         renderFileList();
-        if (!clips.length) dropzone.style.display = 'flex';
         alert(`Couldn't open ${item.name}. It may be damaged or use a format Chrome can't play.`);
       };
     });
@@ -285,10 +290,8 @@
     if (!confirm(`Remove all ${clips.length} clip${clips.length === 1 ? '' : 's'} from this list?`)) return;
     clips.forEach(c => URL.revokeObjectURL(c.url));
     clips = [];
-    clearPreview();
+    showEmptyState();
     renderFileList();
-    dropzone.style.display = 'flex';
-    previewCanvas.classList.remove('active');
   });
 
   // ---------- merge + export ----------

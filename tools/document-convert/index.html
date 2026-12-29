@@ -91,7 +91,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'document-convert' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'document-convert' });
@@ -399,6 +399,7 @@
   // Renders one page to an image file. The canvas is emptied straight
   // after encoding, so only one full-size page is in memory at a time.
   async function pageToFile(pageNum){
+    const name = pdfName;
     const canvas = await renderFullRes(pageNum);
     const mime = formatSelect.value;
     const ext = mime === 'image/png' ? 'png' : 'jpg';
@@ -406,7 +407,7 @@
     const scaledDown = canvas.scaledDown;
     canvas.width = canvas.height = 0;
     if (!blob) throw new Error('The browser could not encode page ' + pageNum + '.');
-    return { name: Haven.baseName(pdfName) + ' (page ' + pageNum + ').' + ext, blob, scaledDown };
+    return { name: Haven.baseName(name) + ' (page ' + pageNum + ').' + ext, blob, scaledDown };
   }
 
   pageGrid.addEventListener('click', async e => {

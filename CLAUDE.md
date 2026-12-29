@@ -24,7 +24,8 @@ history of every design decision) is in git history if it's ever needed.
   installed app's title bar uses the page's `theme-color`. The repo is public for that reason. A push to
   `main` is live about a minute later, so test first.
 - `Manifest.json`, `Service Worker.js` and `allowInstalling` (shell.js) make it installable. The service
-  worker always asks for the newest files and falls back to its own copies when offline.
+  worker always asks for the newest files and falls back to its own copies when offline. It keeps one copy of each file,
+  so older `?v=` copies don't pile up.
 - It shares its web origin with MinReader, whose access key is in localStorage. So no outside scripts, and
   put file names and file contents into the page only through `escapeHtml` or `textContent`.
 - It was previously live at haven.ydnim.com. The SEO/ads work, About/Privacy/Terms/Updates pages, sitemap,
@@ -76,8 +77,16 @@ tools/video-to-gif/vendor/        gif.js 0.2.0 (MIT), single consumer
   passed in directly. It is patched to `t.code`. If tesseract.js is ever upgraded, regenerate
   the bundle (core + `\n;\n` + worker, JSON-encoded into `window.MMT_OCR_WORKER_SOURCE`) and
   check whether the patch is still needed.
-- `.claude/launch.json` starts a local static server for Claude Code's preview.
-  `.claude/settings.local.json` is personal and gitignored.
+- `Tests/` holds the tests (see Testing).
+
+## Testing
+
+- `node "Tests/Run Tests.js"` runs every tool in Chromium with made-up files, from a server and from `file://`, and
+  checks the saved files. It takes about a minute. Add part of a test's name to run only those, or `fixed` for only the
+  old bugs. `SITE=<folder>` tests another copy, which shows whether a new check fails before its fix.
+- It needs Playwright, ffmpeg, and python3 with pypdf. `Make Files.js` makes the files, `Every Tool.js` has each tool's main
+  job, and `Fixed Bugs.js` has one check for each bug. Add a check there for every fix.
+- During a save, settings and files can still change. Read the format, quality, and name once when it starts, never after an `await`.
 
 ## Shared helpers (shell.js, `window.Haven`)
 
@@ -120,7 +129,7 @@ and restores them by replaying input/change or a click; adds a "Reset to default
 button; don't mark controls whose default is worked out from the input, like auto output
 format), `encodeWav`,
 `formatBytes`, `formatClipTime`, `formatDuration`, `baseName`.
-`wireVideoControls` returns `setEnabled`: every export locks the play button and scrubber,
+`wireVideoControls` returns `setEnabled`: every export locks the play button, scrubber, mute and volume,
 the file list (`inert`) and the settings while it runs, because pausing cut the recording
 short and picking another file swapped the source mid-recording.
 
@@ -146,7 +155,7 @@ the identical thing, not before.
 - **Consolidate by family of operation.** Prefer adding a mode to an existing tool (Adjust
   gained filters, Merge gained a grid layout) over a new page per small feature.
 - **Cache busting:** bump `?v=` on `shell.css` / `shell.js` sitewide whenever either file's
-  content changes. Currently `shell.css?v=25`, `shell.js?v=32`.
+  content changes. Currently `shell.css?v=25`, `shell.js?v=33`.
 - **Downloads** are named `original name (verb).ext`, e.g. `beach (compressed).jpg`. Merge
   tools use a fixed name like `merged.png`.
 - **Output follows the input's format** unless she picks one. A lossless format for a lossy

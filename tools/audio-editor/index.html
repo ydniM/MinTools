@@ -105,7 +105,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'audio-editor' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'audio-editor' });
@@ -467,6 +467,8 @@
     if (!audioBuffer) return;
     stopPreview();
     downloadBtn.disabled = true;
+    // Read once here, since the settings and the file can change while this one is saved.
+    const file = sourceFile, name = originalName, ext = format, kbps = parseInt(bitrateSelect.value, 10);
     try {
       const duration = trimEnd - trimStart;
       const offlineCtx = new OfflineAudioContext(audioBuffer.numberOfChannels, Math.ceil(duration * audioBuffer.sampleRate), audioBuffer.sampleRate);
@@ -474,15 +476,15 @@
       source.start(0, trimStart, duration);
       const rendered = await offlineCtx.startRendering();
       let blob;
-      if (format === 'mp3'){
+      if (ext === 'mp3'){
         showStatus('Saving as MP3…');
-        blob = await Haven.encodeMp3(rendered, parseInt(bitrateSelect.value, 10), p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`),
-          await Haven.readId3Tag(sourceFile));
+        blob = await Haven.encodeMp3(rendered, kbps, p => showStatus(`Saving as MP3… ${Math.round(p * 100)}%`),
+          await Haven.readId3Tag(file));
       } else {
         blob = Haven.encodeWav(rendered);
       }
-      await Haven.downloadSequentially([{ name: originalName + ' (edited).' + format, blob }]);
-      dirty = false;
+      await Haven.downloadSequentially([{ name: name + ' (edited).' + ext, blob }]);
+      if (sourceFile === file) dirty = false;
       showStatus('');
     } catch (err){
       console.error(err);

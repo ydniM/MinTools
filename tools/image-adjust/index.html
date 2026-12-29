@@ -87,7 +87,7 @@
 
 <section class="other-tools" id="other-tools"></section>
 
-<script src="../../shell.js?v=32"></script>
+<script src="../../shell.js?v=33"></script>
 <script>
   Haven.renderHeader(document.getElementById('shell-header'), { root: '../../', activeId: 'image-adjust' });
   Haven.renderToolSections(document.getElementById('other-tools'), { root: '../../', activeId: 'image-adjust' });
@@ -412,8 +412,6 @@
     clearAll: () => {
       files.forEach(i => URL.revokeObjectURL(i.url));
       files = [];
-      canvasHistory.clear();
-      resetSliders();
     },
     onEmpty: showEmptyState,
     renderFileList,
@@ -422,6 +420,8 @@
 
   function showEmptyState(){
     hasImage = false;
+    canvasHistory.clear();
+    resetSliders();
     canvasWrap.classList.remove('active');
     dropzone.style.display = 'flex';
     [resetBtn, removeActiveBtn, downloadBtn, autoAdjustBtn].forEach(el => el.disabled = true);
