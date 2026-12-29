@@ -24,9 +24,6 @@
   --text-color:#33197A;
   /* Edges of fields, buttons and slider tracks: 3.7:1 on white. */
   --control-border:#8E73DB;
-  /* The same neutral gray in every Min app. */
-  --scrollbar:rgba(28,26,31,.55);
-  --scrollbar-hover:rgba(28,26,31,.75);
   /* Hairlines and disabled edges. */
   --border-color:#CFC2F2;
   --text-disabled:#9A8CC4;
@@ -74,7 +71,8 @@ html{
   -webkit-tap-highlight-color:transparent;
 }
 /* The browser's own scrollbars, so they can always be clicked and dragged. They're 14px wide
-   to grab, but the transparent border makes the bar itself look 8px wide. */
+   to grab, but the transparent border makes the bar itself look 8px wide. Its color is the page's own,
+   darkened so it still shows beside the header. */
 @media (hover:hover) and (pointer:fine){
   *::-webkit-scrollbar{width:14px;height:14px;}
   *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner{background:transparent;}
@@ -83,9 +81,9 @@ html{
     min-height:44px;
     border:3px solid transparent;
     border-radius:7px;
-    background:var(--scrollbar) padding-box;
+    background:color-mix(in oklab, var(--tint) 65%, var(--accent)) padding-box;
   }
-  *::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active{background-color:var(--scrollbar-hover);}
+  *::-webkit-scrollbar-thumb:hover, *::-webkit-scrollbar-thumb:active{background-color:color-mix(in oklab, var(--tint) 35%, var(--accent));}
   /* The page's track is always there, so nothing moves sideways between pages. It carries on
      the header's color and line, since the header stops beside it. */
   html{overflow-y:scroll;}
